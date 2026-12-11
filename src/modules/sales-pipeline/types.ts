@@ -12,6 +12,14 @@ export type PipelineStage = {
   is_active: boolean;
 };
 
+/** Linha de crm.company_settings: regras do funil ajustáveis pelo admin (sem linha = padrão do app). */
+export type CompanySettings = {
+  company_id: string;
+  stalled_days: number;
+  proposal_stage_keys: string[];
+  updated_at: string;
+};
+
 export type LeadSource = { id: string; name: string; is_active: boolean };
 
 /** Linha de crm.company_directory(): membro comercial com nome do perfil compartilhado. */

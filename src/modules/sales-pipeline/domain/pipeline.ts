@@ -6,13 +6,50 @@ import { onlyDigits } from "../../../lib/brazil.ts";
 import { fortalezaDayBoundary } from "../../../lib/datetime.ts";
 
 export { formatPhone, onlyDigits, telHref } from "../../../lib/brazil.ts";
-import type { Opportunity, PipelineStage } from "../types.ts";
+import type { CompanySettings, Opportunity, PipelineStage } from "../types.ts";
 
 /** Dias sem movimentação para considerar a oportunidade parada (padrão confirmado em 11/12; ficará ajustável por empresa, ver FUTURE). */
 export const STALLED_DAYS = 7;
 
 /** Etapas em que a proposta está pendente (em elaboração ou aguardando resposta). */
 export const PROPOSAL_STAGE_KEYS = ["proposal_drafting", "proposal_sent"] as const;
+
+/**
+ * Regras do funil que o admin ajusta por empresa (crm.company_settings).
+ * Sem linha no banco valem as constantes acima (decisão D16).
+ */
+export type PipelineRules = {
+  /** Dias sem mudar de etapa para a oportunidade aberta contar como parada. */
+  stalledDays: number;
+  /** stage_key das etapas que contam como "proposta pendente". */
+  proposalStageKeys: readonly string[];
+};
+
+export const DEFAULT_PIPELINE_RULES: PipelineRules = {
+  stalledDays: STALLED_DAYS,
+  proposalStageKeys: PROPOSAL_STAGE_KEYS,
+};
+
+/** Converte a linha de company_settings (ou null) nas regras usadas pelo funil. */
+export function rulesFromSettings(settings: CompanySettings | null | undefined): PipelineRules {
+  if (!settings) return DEFAULT_PIPELINE_RULES;
+  const days = Number(settings.stalled_days);
+  return {
+    stalledDays: Number.isInteger(days) && days >= 1 ? days : STALLED_DAYS,
+    proposalStageKeys: Array.isArray(settings.proposal_stage_keys) ? settings.proposal_stage_keys : PROPOSAL_STAGE_KEYS,
+  };
+}
+
+/** Limites aceitos pelo banco para "dias para parada". */
+export const STALLED_DAYS_MIN = 1;
+export const STALLED_DAYS_MAX = 365;
+
+/** Valida o que o admin digitou na tela de configurações. Devolve a mensagem ou null. */
+export function validateStalledDays(value: number) {
+  return Number.isInteger(value) && value >= STALLED_DAYS_MIN && value <= STALLED_DAYS_MAX
+    ? null
+    : `Informe um número inteiro de ${STALLED_DAYS_MIN} a ${STALLED_DAYS_MAX} dias.`;
+}
 
 const DAY_MS = 86_400_000;
 
@@ -30,17 +67,17 @@ function isOpenIn(o: Opportunity, byId: StageIndex) {
   return byId.get(o.stage_id)?.stage_type === "open";
 }
 
-export function isStalled(o: Opportunity, byId: StageIndex, now: Date) {
-  return isOpenIn(o, byId) && daysSince(o.last_movement_at, now) >= STALLED_DAYS;
+export function isStalled(o: Opportunity, byId: StageIndex, now: Date, rules: PipelineRules = DEFAULT_PIPELINE_RULES) {
+  return isOpenIn(o, byId) && daysSince(o.last_movement_at, now) >= rules.stalledDays;
 }
 
 export function isOverdue(o: Opportunity, byId: StageIndex, now: Date) {
   return isOpenIn(o, byId) && o.next_activity_at !== null && new Date(o.next_activity_at).getTime() < now.getTime();
 }
 
-export function isProposalPending(o: Opportunity, byId: StageIndex) {
+export function isProposalPending(o: Opportunity, byId: StageIndex, rules: PipelineRules = DEFAULT_PIPELINE_RULES) {
   const key = byId.get(o.stage_id)?.stage_key;
-  return key !== null && key !== undefined && (PROPOSAL_STAGE_KEYS as readonly string[]).includes(key);
+  return key !== null && key !== undefined && rules.proposalStageKeys.includes(key);
 }
 
 // ---------------------------------------------------------------------------
@@ -48,16 +85,25 @@ export function isProposalPending(o: Opportunity, byId: StageIndex) {
 // ---------------------------------------------------------------------------
 export type PipelineFocus = "all" | "stalled" | "overdue" | "proposals" | "lost";
 
-export const FOCUS_OPTIONS: { value: PipelineFocus; label: string; hint: string }[] = [
-  { value: "all", label: "Todas", hint: "Todas as oportunidades" },
-  { value: "stalled", label: "Paradas", hint: `Sem movimentação há ${STALLED_DAYS} dias ou mais` },
-  { value: "overdue", label: "Atrasadas", hint: "Próxima atividade vencida" },
-  { value: "proposals", label: "Propostas pendentes", hint: "Em elaboração ou aguardando resposta" },
-  { value: "lost", label: "Perdidas", hint: "Vendas perdidas e seus motivos" },
-];
+export type FocusOption = { value: PipelineFocus; label: string; hint: string };
 
-export function focusOf(value: PipelineFocus) {
-  return FOCUS_OPTIONS.find((f) => f.value === value) ?? FOCUS_OPTIONS[0];
+/** Opções do foco rápido; o texto de "Paradas" acompanha os dias configurados. */
+export function focusOptions(rules: PipelineRules = DEFAULT_PIPELINE_RULES): FocusOption[] {
+  return [
+    { value: "all", label: "Todas", hint: "Todas as oportunidades" },
+    { value: "stalled", label: "Paradas", hint: `Sem movimentação há ${rules.stalledDays} dias ou mais` },
+    { value: "overdue", label: "Atrasadas", hint: "Próxima atividade vencida" },
+    { value: "proposals", label: "Propostas pendentes", hint: "Em elaboração ou aguardando resposta" },
+    { value: "lost", label: "Perdidas", hint: "Vendas perdidas e seus motivos" },
+  ];
+}
+
+/** Opções com as regras padrão (use focusOptions(rules) para as da empresa). */
+export const FOCUS_OPTIONS: FocusOption[] = focusOptions();
+
+export function focusOf(value: PipelineFocus, rules: PipelineRules = DEFAULT_PIPELINE_RULES) {
+  const options = focusOptions(rules);
+  return options.find((f) => f.value === value) ?? options[0];
 }
 
 export type PipelineFilters = {
@@ -98,7 +144,10 @@ function inPeriod(o: Opportunity, from: string | null, to: string | null) {
   return true;
 }
 
-export function filterOpportunities(list: Opportunity[], f: PipelineFilters, stages: PipelineStage[], currentUserId: string, now: Date) {
+export function filterOpportunities(
+  list: Opportunity[], f: PipelineFilters, stages: PipelineStage[], currentUserId: string, now: Date,
+  rules: PipelineRules = DEFAULT_PIPELINE_RULES,
+) {
   const byId = stageIndex(stages);
   return list.filter((o) => {
     if (f.owner === "mine" && o.owner_id !== currentUserId) return false;
@@ -106,9 +155,9 @@ export function filterOpportunities(list: Opportunity[], f: PipelineFilters, sta
     if (!["all", "mine", "none"].includes(f.owner) && o.owner_id !== f.owner) return false;
     if (f.sourceId !== "all" && o.lead_source_id !== f.sourceId) return false;
     if (!inPeriod(o, f.from, f.to)) return false;
-    if (f.focus === "stalled" && !isStalled(o, byId, now)) return false;
+    if (f.focus === "stalled" && !isStalled(o, byId, now, rules)) return false;
     if (f.focus === "overdue" && !isOverdue(o, byId, now)) return false;
-    if (f.focus === "proposals" && !isProposalPending(o, byId)) return false;
+    if (f.focus === "proposals" && !isProposalPending(o, byId, rules)) return false;
     if (f.focus === "lost" && byId.get(o.stage_id)?.stage_type !== "lost") return false;
     return matchesSearch(o, f.search);
   });
@@ -141,7 +190,9 @@ export type PipelineStats = {
 const money = (v: number | null) => (v === null || Number.isNaN(Number(v)) ? 0 : Number(v));
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-export function computeStats(list: Opportunity[], stages: PipelineStage[], now: Date): PipelineStats {
+export function computeStats(
+  list: Opportunity[], stages: PipelineStage[], now: Date, rules: PipelineRules = DEFAULT_PIPELINE_RULES,
+): PipelineStats {
   const byId = stageIndex(stages);
   const s: PipelineStats = { openCount: 0, openValue: 0, wonCount: 0, wonValue: 0, lostCount: 0, conversionRate: null, stalledCount: 0, overdueCount: 0 };
   for (const o of list) {
@@ -149,7 +200,7 @@ export function computeStats(list: Opportunity[], stages: PipelineStage[], now: 
     if (type === "open") {
       s.openCount += 1;
       s.openValue += money(o.estimated_value);
-      if (isStalled(o, byId, now)) s.stalledCount += 1;
+      if (isStalled(o, byId, now, rules)) s.stalledCount += 1;
       if (isOverdue(o, byId, now)) s.overdueCount += 1;
     } else if (type === "won") {
       s.wonCount += 1;
