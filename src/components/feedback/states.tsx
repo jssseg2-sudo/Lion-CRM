@@ -29,12 +29,12 @@ export function EmptyState({ icon: Icon = Inbox, title, description, children, c
   icon?: LucideIcon; title: string; description?: ReactNode; children?: ReactNode; className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface/60 px-6 py-14 text-center", className)}>
-      <span className="flex size-12 items-center justify-center rounded-full bg-highlight text-highlight-foreground">
+    <div className={cn("flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface/70 px-6 py-16 text-center", className)}>
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-highlight text-highlight-foreground ring-8 ring-highlight/40">
         <Icon className="size-6" aria-hidden />
       </span>
-      <h2 className="font-heading text-lg font-semibold">{title}</h2>
-      {description ? <div className="max-w-md text-sm text-muted-foreground">{description}</div> : null}
+      <h2 className="mt-2 font-heading text-xl font-semibold">{title}</h2>
+      {description ? <div className="max-w-md text-sm leading-relaxed text-muted-foreground">{description}</div> : null}
       {children}
     </div>
   );

@@ -12,6 +12,9 @@
 
   /* Escala de apoio derivada da marca */
   --lion-primary-strong: #05036a;
+  --lion-primary-deep: #06046e;    /* barra lateral */
+  --lion-primary-bright: #1a17b8;  /* brilho do gradiente da marca */
+  --lion-primary-night: #04025a;   /* sombra do gradiente da marca */
   --lion-primary-soft: #e8e7fb;
   --lion-accent-strong: #e6be00;
   --lion-accent-soft: #fff6c2;
@@ -51,15 +54,18 @@
   --danger: #b42318;
   --danger-foreground: #ffffff;
 
-  --sidebar: var(--lion-primary);
+  --sidebar: var(--lion-primary-deep);
   --sidebar-foreground: #f4f3ff;
   --sidebar-muted: #b9b8ec;
   --sidebar-active: var(--lion-accent);
   --sidebar-active-foreground: var(--lion-primary);
   --sidebar-hover: rgba(255, 255, 255, 0.08);
 
-  --radius: 0.75rem;
-  --shadow-card: 0 1px 2px rgba(20, 19, 43, 0.06), 0 1px 1px rgba(20, 19, 43, 0.04);
+  --radius: 0.875rem;
+  --shadow-card: 0 1px 2px rgba(20, 19, 43, 0.05), 0 4px 16px -6px rgba(7, 4, 134, 0.08);
+  --shadow-elevated: 0 2px 4px rgba(20, 19, 43, 0.06), 0 18px 40px -16px rgba(7, 4, 134, 0.22);
+  --gradient-brand: radial-gradient(120% 140% at 100% 0%, var(--lion-primary-bright) 0%, var(--lion-primary) 45%, var(--lion-primary-night) 100%);
+  --pattern-grid: linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
 }
 
 .dark {
@@ -95,5 +101,7 @@
   --sidebar-active-foreground: var(--lion-primary);
   --sidebar-hover: rgba(255, 255, 255, 0.06);
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 2px 4px rgba(0, 0, 0, 0.4), 0 24px 48px -16px rgba(0, 0, 0, 0.7);
+  --gradient-brand: radial-gradient(120% 140% at 100% 0%, #1d1b6e 0%, #0e0c3d 50%, #06051f 100%);
 }

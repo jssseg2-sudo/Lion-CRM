@@ -6,6 +6,19 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- Visual base "Lion CRM 2026" (referência `lion-crm-visual.zip`): gradiente e textura da marca (`bg-brand`, `bg-grid`), sombra elevada, animação de entrada (`animate-rise`, respeita movimento reduzido), banner da visão geral, grade de cards das próximas entregas, painel do login com destaques do roadmap, sidebar agrupada ("Geral" / "Em breve"), cabeçalho translúcido, estado vazio renovado.
+- Componente `SectionHeader` (`layout/section-header.tsx`).
+- Regra obrigatória no `CLAUDE.md`: todo desenvolvimento futuro segue o `docs/DESIGN-SYSTEM.md` (decisão D12).
+
+### Alterado
+
+- Dialog, menu, tabela, campos, badge e menu mobile alinhados ao novo visual (raios, bordas suaves, `shadow-elevated`, foco mais visível).
+- Páginas de módulos em preparação usam o ícone do próprio módulo.
+
+### Corrigido
+
+- Selo de fase do item ativo da barra lateral ficava ilegível (seletor `.active` não era aplicado pelo `NavLink`; agora usa `aria-current`).
+
 - Ambiente de testes na Hostinger: script `npm run build:teste` (modo `staging`, lê `.env.staging` com o Supabase de desenvolvimento `lion-crm-dev` e chave publishable) que copia `deploy/hostinger/.htaccess` (fallback de rotas da SPA, `noindex`, cache) para `dist/`. Ver `docs/DEPLOY-TESTES.md`.
 - Ambiente de testes publicado em https://crm-teste.lionengenharia.com.br (aponta para o Supabase de desenvolvimento).
 - Repositório privado no GitHub (`jssseg2-sudo/Lion-CRM`) e fluxo de branches e versões em `docs/GIT-FLUXO.md`.

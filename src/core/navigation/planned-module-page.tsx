@@ -1,4 +1,3 @@
-import { Construction } from "lucide-react";
 import { EmptyState } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import type { CrmModule } from "./module-types";
@@ -10,7 +9,8 @@ import type { CrmModule } from "./module-types";
 export function PlannedModulePage({ module }: { module: CrmModule }) {
   return (
     <EmptyState
-      icon={Construction}
+      className="animate-rise"
+      icon={module.icon}
       title={`${module.label} em preparação`}
       description={
         <>

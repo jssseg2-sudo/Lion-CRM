@@ -6,7 +6,7 @@
 2. Analisar o código existente.
 3. Definir e apresentar o que será alterado e quais arquivos (mudanças relevantes aguardam aprovação).
 4. Implementar.
-5. Testar (`npm.cmd test`, `npm.cmd run build`).
+5. Testar (`npm.cmd test`, `npm.cmd run build`) e conferir o visual em claro, escuro e celular conforme o checklist do `docs/DESIGN-SYSTEM.md`.
 6. Corrigir erros. Não ignorar testes que falham, não pular testes.
 7. Atualizar a documentação do módulo.
 8. Registrar no `CHANGELOG.md`.

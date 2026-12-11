@@ -13,3 +13,4 @@
 | D09 | 2026-12-11 | Sem backend próprio na Fase 02; SPA estático na Cloudflare | Nada nesta fase exige segredo no servidor | Técnica |
 | D10 | 2026-12-11 | Auth com fluxo PKCE e chave de sessão própria (`lion-crm-auth`) | Mais seguro que o fluxo implícito; não interfere na sessão do Lion Systems | Técnica |
 | D11 | 2026-12-11 | Módulos futuros sem pasta em `src/` (só docs) | Regra de não criar arquivos vazios | Técnica, conforme instrução |
+| D12 | 2026-12-11 | Visual base "Lion CRM 2026" (gradiente da marca, sombras em dois níveis, sidebar agrupada, cards clicáveis, animação de entrada) como padrão obrigatório de todas as telas | Referência visual enviada pelo responsável; mesma marca, mais acabamento; consistência entre módulos futuros | José Samuel |
