@@ -3,39 +3,126 @@ tipo: relatorio
 projeto: Lion CRM
 fase: 02.1 - Homologação do Supabase real
 data: 2026-12-11
-status: interrompida — sem ambiente seguro de desenvolvimento
+status: concluída em desenvolvimento — produção não tocada
 ---
 
-# Fase 02.1 — Homologação do Supabase real (interrompida)
+# Fase 02.1 — Homologação do Supabase real
 
-Conforme a instrução "se não houver ambiente seguro de desenvolvimento, interromper e apresentar as opções", a fase parou no passo 1 (diagnóstico). **Nada foi aplicado em nenhum banco**, nenhuma configuração do Supabase foi alterada e nenhum segredo foi lido ou exibido.
+A fase foi feita **só no projeto de desenvolvimento** `lion-crm-dev`. Nenhuma migration, configuração ou dado do banco de produção (`egwhcudzvuiymgeqxaph`) foi alterado, e nada do Lion Systems mudou. Nenhuma `service_role` foi usada. Nenhuma senha ou chave secreta aparece neste relatório.
 
-## 1. Diagnóstico do ambiente (11/12/2026, 13h20 em Fortaleza)
+## 1. Histórico
 
-| Item | Resultado |
+| Quando (Fortaleza) | O quê |
 |---|---|
-| Projetos Supabase conhecidos | Apenas `egwhcudzvuiymgeqxaph`, citado em `Lion-systems/.env.cloudflare.local` e no backup. É o banco de **produção** do Lion Systems (lionsystems.uk) |
-| Ambiente de desenvolvimento | **Não existe** (nenhum outro projeto, branch ou instância local encontrados) |
-| Conector Supabase desta sessão | Conectado, mas a lista de projetos volta **vazia**: está ligado a uma conta/organização que não é dona do projeto |
-| Supabase CLI no PC | Não instalada; sem token de acesso salvo |
-| Docker no PC | Não instalado (WSL disponível; Windows 11 Pro; 14,6 GB de RAM) |
-| Credenciais de banco (connection string, senha, service_role) nos `.env` de `C:\Projetos` | Nenhuma encontrada (verificados só os nomes das variáveis) |
-| Isolamento da produção | Não há como isolar: o único projeto acessível em teoria é a produção |
+| 11/12, 13h20 | Diagnóstico: não havia ambiente de desenvolvimento. Fase interrompida e opções apresentadas (A: projeto gratuito separado; B: branch; C: Docker local) |
+| 11/12, 13h32 | José escolheu a opção A (projeto gratuito `lion-crm-dev`) |
+| 11/12, 13h33 | A pedido do José, projeto criado pelo conector na organização que o conector enxerga ("jssseg2-8451's projects", integrada pela Vercel): plano Free, São Paulo, custo zero |
+| 11/12, 13h38 | O envio do `init.sql` completo do Lion Systems pediu confirmação (o script tem `DROP`) e foi cancelado sem executar nada. José escolheu **aplicar só o mínimo do Lion Systems** + as migrations do CRM |
+| 11/12, 13h40–13h44 | Base mínima e as 5 migrations aplicadas; catálogo conferido; empresas e usuários de teste criados |
+| 11/12, tarde | José expôs o schema `crm`, configurou as URLs do Auth e testou o login no ambiente de testes (https://crm-teste.lionengenharia.com.br) |
+| 11/12, 17h16 | Homologação remota pela API: 31/31 aprovados |
 
-Conclusão: **não há ambiente seguro**. Usar o projeto de produção violaria a autorização (nenhuma migration em produção).
+## 2. O que foi aplicado no `lion-crm-dev`
 
-## 2. O que falta e opções
+| Ordem | Migration | Resultado |
+|---|---|---|
+| 0 | `dev_lion_systems_minimal_baseline` (arquivo `supabase/dev/lion-systems-minimal-baseline.sql`): `public.companies`, `public.user_companies`, `public.profiles` com as mesmas colunas do `init.sql`, `get_user_companies()` e gatilho que cria o profile. Sem a política `profiles USING (true)` | ok |
+| 1 | `20261211160000_crm_schema_and_members.sql` | ok |
+| 2 | `20261211160100_crm_catalogs.sql` | ok |
+| 3 | `20261211160200_crm_core_tables.sql` | ok |
+| 4 | `20261211160300_crm_audit_log.sql` | ok |
+| 5 | `20261211160400_crm_rls_and_grants.sql` | ok |
 
-| Opção | O que é | O que você precisa fazer | Prós | Contras |
-|---|---|---|---|---|
-| **A (recomendada)** Projeto Supabase gratuito separado `lion-crm-dev` | Novo projeto no plano Free, só para testes | 1) Criar o projeto no painel do Supabase (região São Paulo). 2) Reconectar o conector Supabase com a conta dona dos projetos, para eu enxergar o `lion-crm-dev` | Supabase real (Auth, API, e-mail de recuperação), isolado da produção, grátis | O plano Free permite 2 projetos ativos por conta; se já houver 2, é preciso pausar um ou usar outra conta |
-| B Branch do projeto de produção | Cópia do esquema (sem dados) em banco separado | Plano Pro com branching ativo + conector com acesso ao projeto | Mesmo esquema real da produção | Pago; fica na mesma organização da produção, exige mais cuidado |
-| C Supabase local no PC | Docker Desktop + Supabase CLI rodando no Windows | Instalar o Docker Desktop (usa WSL) e autorizar uma sessão Remote Control para eu instalar a CLI e subir o ambiente | Totalmente isolado, grátis, sem internet | E-mail de recuperação só num simulador local (Inbucket); ~4 GB de RAM em uso |
+Antes de aplicar no Supabase, a mesma sequência (base mínima + 5 migrations) foi executada no PGlite sem erros.
 
-Em qualquer opção, no ambiente de dev eu vou: carregar o SQL do Lion Systems (para ter `companies`, `profiles`, `user_companies`), aplicar as 5 migrations, expor o schema `crm`, cadastrar `http://localhost:3100/redefinir-senha` nas Redirect URLs e criar usuários e empresas de teste. A chave pública (anon) entra no `.env.local` do PC; a service_role nunca vai para o frontend.
+## 3. Verificação do catálogo
 
-Para a comparação com a produção (pedida na Fase 02), basta **leitura**: com o conector reconectado na conta certa, rodo só consultas de catálogo (`information_schema`, `pg_policies`), sem alterar nada.
+Comparei uma impressão digital (md5) de cada grupo de objetos do schema `crm` no Supabase (PostgreSQL 17.12) com a do PGlite:
 
-## 3. Próximo passo
+| Grupo | Quantidade | Igual ao PGlite |
+|---|---|---|
+| Tabelas (com RLS ligada) | 8 | sim |
+| Colunas (tipo, nulidade, padrão) | 93 | sim |
+| Constraints (PK, FK compostas, UNIQUE, CHECK) | 44 | sim (*) |
+| Índices | 32 | sim |
+| Funções (corpo, SECURITY DEFINER, `search_path`) | 14 | sim |
+| Gatilhos | 29 | sim |
+| Políticas RLS | 25 | sim |
+| Grants de tabela | 85 | sim |
+| Funções executáveis por `authenticated` | 5 (`active_company_ids`, `is_company_member`, `is_company_admin`, `is_active_member`, `setup_company_defaults`) | sim |
+| Funções executáveis por `anon` / uso do schema por `anon` | 0 / não | sim |
 
-Assim que o ambiente escolhido existir, retomo do passo 2 (aplicar migrations em dev) e completo os testes reais, a integração do frontend e a documentação. A Fase 03 continua aguardando autorização.
+(*) O PGlite (PostgreSQL 19) também lista os 54 `NOT NULL` como constraints; sem eles, os 44 conferem.
+
+## 4. Usuários e empresas de teste
+
+Empresas "Empresa Teste A (DEV)" e "Empresa Teste B (DEV)", cada uma com as 9 etapas e as 7 origens padrão.
+
+| Usuário | Lion Systems (`user_companies`) | CRM (`crm.members`) |
+|---|---|---|
+| Admin A | admin na A | admin na A |
+| Vendedor A | technician na A | seller na A |
+| Admin B | admin na B | admin na B |
+| Sem associação | viewer na A | nenhum |
+| Inativo | viewer na A | seller na A, `is_active = false` |
+
+E-mails `crm.*@example.com`. As senhas estão só em `C:\Projetos\Lion-CRM\.env.test.local` (fora do Git).
+
+## 5. Testes reais pela API (`npm.cmd run test:remote`)
+
+31 testes, **31 aprovados, 0 falhas** (17,7 s). Login real por e-mail e senha, chave publishable, PKCE.
+
+| Área | O que foi provado |
+|---|---|
+| Autenticação | Senha errada recusada; sessão com JWT `role=authenticated` e `sub` correto; `getUser` validado no servidor |
+| Anônimo | `anon` recebe `42501 permission denied for schema crm` |
+| Associação | `active_company_ids` devolve só a empresa de cada um; sem associação e inativo recebem lista vazia |
+| Leitura | Admin A vê só membros e etapas da A; admin B só da B |
+| Inserção | Vendedor A cria cliente, oportunidade, atividade e nota na A; inserir na B é recusado (`42501`) |
+| Atualização | Vendedor A edita cliente da A; admin B não altera nada da A; trocar `company_id` é recusado; nota só o autor edita |
+| Exclusão | Vendedor não exclui; admin exclui só na própria empresa |
+| Isolamento | Admin B não lê, não altera e não exclui cliente, atividade ou histórico da A |
+| CPF/CNPJ | Formato com máscara recusado (`23514`); CPF duplicado na mesma empresa recusado (`23505`); mesmo CPF em outra empresa aceito; CNPJ de 14 dígitos aceito |
+| Oportunidades | Cliente de outra empresa recusado (FK composta, `23503`); responsável de outra empresa ou inativo recusado; etapa de outra empresa recusada |
+| Movimentação e histórico | Mudar de etapa grava `stage_changed` com "Etapa alterada de "Lead recebido" para "Primeiro contato"" e o autor; etapa de ganho preenche `won_at`; histórico não aceita inserção nem exclusão pelo usuário |
+| Catálogos e funções | Vendedor não altera o funil nem cria membros; admin B não roda `setup_company_defaults` na A; `bootstrap_admin` não é executável por usuário logado |
+| Lion Systems | Usuário do CRM não altera `public.companies` |
+
+Os registros de teste foram excluídos ao final; ficaram apenas as linhas do `audit_log` (append-only, por projeto).
+
+Testes locais no PC após atualizar a `main` (com o visual base): `npm.cmd test` 55/55 aprovados e `npm.cmd run build` sem erros.
+
+## 6. Frontend
+
+- `.env.local` no PC aponta para o `lion-crm-dev` com a chave **publishable** (nunca `service_role`; o app recusa chave administrativa).
+- O José testou o login no ambiente de testes https://crm-teste.lionengenharia.com.br, que usa o mesmo projeto de dev, e confirmou que funcionou.
+- Cliente com PKCE, `storageKey` `lion-crm-auth`, schema `crm` exposto, associação da empresa pela tabela `crm.members`, dados reais (sem dados fictícios).
+
+## 7. Segurança e achados
+
+- **Security Advisor do dev:** no schema `crm`, só avisos esperados (funções `SECURITY DEFINER` executáveis por `authenticated`, que são justamente as checagens de acesso usadas pelo RLS). Nada executável por `anon`. Os avisos em `public` vêm da base mínima do Lion Systems.
+- **Achado (baixo risco):** `crm.is_active_member(empresa, usuário)` responde verdadeiro/falso para qualquer empresa. Um usuário logado poderia descobrir se outra pessoa é membro de outra empresa, sem acessar dados. Correção proposta em nova migration antes da produção (registrado no `FUTURE.md`).
+- **Auth do dev:** proteção contra senhas vazadas desligada (aviso do Advisor). Avaliar também na produção.
+
+## 8. Limitações (o que não foi possível provar aqui)
+
+| Item | Motivo | Situação |
+|---|---|---|
+| Vínculo do Lion Systems desativado e perfil bloqueado cortando o acesso, no Supabase real | Exige alterar `public.user_companies`/`profiles` como administrador; o conector exige confirmação manual para SQL de alteração e a cancelou automaticamente | Coberto pelos testes PGlite (`npm.cmd run test:db`); pendente no remoto |
+| Recuperação de senha por e-mail | Usuários de teste em `example.com` não têm caixa de entrada; o plano Free envia poucos e-mails por hora | Telas e redirect configurados; falta um teste com e-mail real |
+| Comparação com a produção | O conector não enxerga o projeto de produção | Continua bloqueado (acesso de leitura) |
+
+## 9. Critério de conclusão
+
+| Critério | Situação |
+|---|---|
+| Migrations aplicadas em dev | ✅ |
+| Login real funcionando | ✅ (API e ambiente de testes) |
+| Schema acessível pela API | ✅ |
+| RLS validada | ✅ 31/31 remoto + testes PGlite |
+| Isolamento entre empresas comprovado | ✅ |
+| Nenhuma alteração em produção | ✅ |
+| Testes aprovados | ✅ 31/31 remoto, 55/55 local, build ok |
+| Documentação atualizada | ✅ DATABASE, INTEGRATIONS, DEVELOPMENT-RULES, CHANGELOG, FUTURE, este relatório e a nota do Cérebro |
+
+**A Fase 03 (Funil Kanban) não foi iniciada e aguarda autorização.**

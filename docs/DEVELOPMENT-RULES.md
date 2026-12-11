@@ -33,11 +33,14 @@ Uma funcionalidade só está concluída quando está **integrada ao banco, valid
 - Só objetos no schema `crm`. Toda tabela nova: `company_id`, RLS, políticas, grants explícitos, índice por `company_id`, gatilho de histórico.
 - Testes em `supabase/tests/` para cada política nova, incluindo acesso entre empresas.
 - Produção: somente com autorização expressa (ver DATABASE.md).
+- Ordem de aplicação: PGlite (`npm.cmd run test:db`) → projeto `lion-crm-dev` → `npm.cmd run test:remote` → produção (só com autorização).
 
 ## Testes
 
 - Unitários: `tests/*.test.ts` (regras puras, configuração, tokens).
 - Banco/RLS: `supabase/tests/*.test.ts` (PGlite).
+- Homologação remota: `npm.cmd run test:remote` (`supabase/tests/remote/*.spec.ts`) contra o Supabase **de desenvolvimento**, com login real e chave publishable. Rodar depois de toda migration nova aplicada no dev. Nunca apontar para produção (o script recusa) e nunca usar `service_role`.
+- Credenciais dos usuários de teste ficam só em `.env.test.local` (fora do Git). Não copiá-las para docs, relatórios ou o Cérebro.
 - Ao falhar, reexecutar só o que falhou durante a correção; rodar tudo antes de concluir.
 
 ## Git

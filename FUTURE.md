@@ -8,7 +8,7 @@ Prioridade: **P1** (próxima fase) · **P2** (fase planejada) · **P3** (depois 
 
 | Funcionalidade | Módulo | Objetivo | Dependências | Integração planejada | Prioridade | Status |
 |---|---|---|---|---|---|---|
-| Kanban com 9 etapas | sales-pipeline | Tela principal com colunas por `crm.pipeline_stages` | Schema crm aplicado em dev | Lê etapas/oportunidades via `crmDb()` | P1 | planejado |
+| Kanban com 9 etapas | sales-pipeline | Tela principal com colunas por `crm.pipeline_stages` | Schema crm aplicado em dev (feito na 02.1) | Lê etapas/oportunidades via `crmDb()` | P1 | planejado |
 | Arrastar e soltar entre etapas | sales-pipeline | Mover card atualiza `stage_id` | Kanban; biblioteca DnD (avaliar dnd-kit) | Gatilho grava `stage_changed` no `audit_log` | P1 | planejado |
 | Card com dados completos | sales-pipeline | Cliente, telefone, cidade, tipo, valor, responsável, datas, atraso, origem | Clientes e membros | Joins clients/members/lead_sources | P1 | planejado |
 | Filtros, busca e indicador de atraso/parada | sales-pipeline | Encontrar oportunidades rapidamente | Kanban | Índices já criados | P1 | planejado |
@@ -42,7 +42,10 @@ Prioridade: **P1** (próxima fase) · **P2** (fase planejada) · **P3** (depois 
 
 | Item | Por quê | Status |
 |---|---|---|
-| Ambiente Supabase de desenvolvimento | Validar login real e aplicar migrations fora de produção | bloqueado (decisão do responsável) |
 | Comparar banco de produção com `init.sql` | Pré-requisito para qualquer migration real | bloqueado (acesso) |
 | Repositório remoto no GitHub | Backup e PRs | planejado |
-| Tipos gerados do banco (`supabase gen types`) | Tipagem automática das tabelas crm | planejado (após ambiente dev) |
+| Tipos gerados do banco (`supabase gen types`) | Tipagem automática das tabelas crm | planejado (o `lion-crm-dev` já permite gerar) |
+| Restringir `crm.is_active_member(empresa, usuário)` | Hoje qualquer usuário logado consegue perguntar se um usuário é membro de qualquer empresa (só devolve verdadeiro/falso, sem dados). Nova migration limitando a quem é membro da empresa | planejado (P2, antes da produção) |
+| Teste remoto de vínculo desativado e perfil bloqueado | Exige alterar `public.user_companies`/`profiles` com privilégio; hoje coberto só no PGlite (o conector bloqueia SQL de alteração sem confirmação manual) | planejado |
+| Teste de recuperação de senha por e-mail no dev | Os usuários de teste usam `example.com` (sem caixa de entrada); validar com um e-mail real do José ou SMTP próprio. O Supabase Free envia poucos e-mails por hora | planejado |
+| Proteção contra senhas vazadas (Auth) | Aviso do Security Advisor no dev; avaliar também na produção (é configuração do Lion Systems) | em análise |
