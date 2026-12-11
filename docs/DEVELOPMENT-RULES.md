@@ -45,3 +45,18 @@ Uma funcionalidade só está concluída quando está **integrada ao banco, valid
 - Branch principal `main`. Trabalho em branches `fase-NN/descricao` ou `feat/descricao`.
 - Commits em português, no imperativo (`adiciona…`, `corrige…`), um assunto por commit.
 - Nunca versionar `.env*` (exceto `.env.example`), chaves ou dados de clientes.
+
+## Teste de ponta a ponta (E2E)
+
+`npm.cmd run test:e2e` abre o navegador (Playwright), faz login real e percorre o funil (criar, arrastar, histórico, atividades, observação, perda com motivo, filtros, celular/escuro, arquivar). Só roda contra o projeto de desenvolvimento (recusa a URL de produção). Configuração em `.env.e2e.local` (ignorado pelo Git):
+
+```
+E2E_BASE_URL=http://localhost:3100
+E2E_EMAIL=crm.e2e.funil@example.com
+E2E_PASSWORD=<senha do usuário de teste>
+CRM_DEV_PROJECT_REF=vddcajnbqomtjsjnibze
+VITE_SUPABASE_URL=https://vddcajnbqomtjsjnibze.supabase.co
+E2E_SCREENSHOTS=capturas   # opcional
+```
+
+O usuário `crm.e2e.funil@example.com` existe só no `lion-crm-dev` (vendedor da Empresa Teste A). Os registros criados levam o prefixo `[E2E]` e são arquivados no fim.

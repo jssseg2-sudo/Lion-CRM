@@ -39,6 +39,7 @@ Sem `.env.local` o app abre uma tela explicando a configuração que falta (não
 | `npm.cmd run build` | Verificação de tipos + build de produção em `dist/` |
 | `npm.cmd test` | Todos os testes (unitários + banco/RLS) |
 | `npm.cmd run test:db` | Só os testes do schema `crm` (Postgres local em memória) |
+| `npm.cmd run test:e2e` | E2E Playwright do funil contra o Supabase de **dev** (precisa de `npm run dev` e `.env.e2e.local`) |
 
 ## Banco de dados
 

@@ -47,7 +47,7 @@ WhatsApp, Propostas e Contratos ainda não têm pasta em `src/modules/`: por reg
 
 ## Contrato de um módulo
 
-Cada módulo expõe `src/modules/<id>/module.ts` com `CrmModule` (rota, rótulo, ícone, status, fase, documento). O registro em `src/core/navigation/modules.ts` monta a barra lateral e as rotas. Quando um módulo for implementado, ele terá a estrutura interna:
+Cada módulo expõe `src/modules/<id>/module.ts` com `CrmModule` (rota, rótulo, ícone, status, fase, documento, `wide` opcional para páginas largas). O registro em `src/core/navigation/modules.ts` monta a barra lateral; `router.tsx` liga cada módulo disponível à sua página (`MODULE_PAGES`), e os planejados mostram a página de aviso de fase. O Funil de vendas (Fase 03) é o primeiro módulo com a estrutura interna completa abaixo. Quando um módulo for implementado, ele terá a estrutura interna:
 
 ```
 src/modules/<id>/

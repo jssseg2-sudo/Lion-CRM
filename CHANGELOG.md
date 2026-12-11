@@ -6,12 +6,24 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 03 — Funil de vendas (Kanban)**, primeira funcionalidade de negócio, integrada ao banco:
+  - Kanban com as 9 etapas, arrastar e soltar (mouse, toque com pressão longa e teclado) e "Mover para" no menu do card.
+  - Card com cliente, telefone (link para ligar), cidade/UF, tipo de projeto, valor, responsável, origem, data de entrada, última movimentação, próxima atividade e selos de atraso/parada; motivo visível nas vendas perdidas.
+  - Painel de detalhes: resumo, troca de responsável, edição, atividades (criar próxima, registrar contato, concluir), observações e histórico completo com autor, data e hora.
+  - Nova oportunidade com cliente existente (busca por nome/telefone para evitar duplicidade) ou cadastro rápido.
+  - Pesquisa (sem acentos, por nome, telefone, cidade, tipo), foco rápido (paradas, atrasadas, propostas pendentes, perdidas), filtros de responsável, origem e período.
+  - Indicadores reais: em aberto (quantidade e valor), ganhas, perdidas, conversão, paradas e atrasadas.
+  - Atualização automática a cada 30 s e ao voltar para a aba; movimento otimista com reversão se o banco recusar.
+- Migration 006 (`20261211200000_crm_pipeline_phase03.sql`): `stage_key` nas etapas, motivo de perda obrigatório e etapa ativa exigidos no banco, `crm.move_opportunity()` com checagem de concorrência, `crm.create_opportunity()` atômica, `next_activity_at` por gatilho, `crm.company_directory()` e histórico com nome das etapas. Aplicada no Supabase de desenvolvimento.
+- Componentes `Sheet` (painel lateral) e `Tabs` no design system.
+- Testes: 21 de banco (regras do funil, concorrência, isolamento), 16 de domínio e 8 cenários E2E com Playwright contra o Supabase de dev (`npm run test:e2e`).
 - Visual base "Lion CRM 2026" (referência `lion-crm-visual.zip`): gradiente e textura da marca (`bg-brand`, `bg-grid`), sombra elevada, animação de entrada (`animate-rise`, respeita movimento reduzido), banner da visão geral, grade de cards das próximas entregas, painel do login com destaques do roadmap, sidebar agrupada ("Geral" / "Em breve"), cabeçalho translúcido, estado vazio renovado.
 - Componente `SectionHeader` (`layout/section-header.tsx`).
 - Regra obrigatória no `CLAUDE.md`: todo desenvolvimento futuro segue o `docs/DESIGN-SYSTEM.md` (decisão D12).
 
 ### Alterado
 
+- Módulo Funil de vendas passa a "disponível" na navegação; páginas podem usar largura total (`wide` no manifesto do módulo).
 - Dialog, menu, tabela, campos, badge e menu mobile alinhados ao novo visual (raios, bordas suaves, `shadow-elevated`, foco mais visível).
 - Páginas de módulos em preparação usam o ícone do próprio módulo.
 
