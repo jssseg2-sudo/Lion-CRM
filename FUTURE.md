@@ -44,7 +44,10 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 
 | Item | Por quê | Status |
 |---|---|---|
-| Ambiente Supabase de desenvolvimento | Validar login real e aplicar migrations fora de produção | ✅ criado (`lion-crm-dev`) |
 | Comparar banco de produção com `init.sql` | Pré-requisito para qualquer migration real | bloqueado (acesso) |
 | Repositório remoto no GitHub | Backup e PRs | planejado |
-| Tipos gerados do banco (`supabase gen types`) | Tipagem automática das tabelas crm | planejado (após ambiente dev) |
+| Tipos gerados do banco (`supabase gen types`) | Tipagem automática das tabelas crm | planejado (o `lion-crm-dev` já permite gerar) |
+| Restringir `crm.is_active_member(empresa, usuário)` | Hoje qualquer usuário logado consegue perguntar se um usuário é membro de qualquer empresa (só devolve verdadeiro/falso, sem dados). Nova migration limitando a quem é membro da empresa | planejado (P2, antes da produção) |
+| Teste remoto de vínculo desativado e perfil bloqueado | Exige alterar `public.user_companies`/`profiles` com privilégio; hoje coberto só no PGlite (o conector bloqueia SQL de alteração sem confirmação manual) | planejado |
+| Teste de recuperação de senha por e-mail no dev | Os usuários de teste usam `example.com` (sem caixa de entrada); validar com um e-mail real do José ou SMTP próprio. O Supabase Free envia poucos e-mails por hora | planejado |
+| Proteção contra senhas vazadas (Auth) | Aviso do Security Advisor no dev; avaliar também na produção (é configuração do Lion Systems) | em análise |

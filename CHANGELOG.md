@@ -21,6 +21,11 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 - Visual base "Lion CRM 2026" (referência `lion-crm-visual.zip`): gradiente e textura da marca (`bg-brand`, `bg-grid`), sombra elevada, animação de entrada (`animate-rise`, respeita movimento reduzido), banner da visão geral, grade de cards das próximas entregas, painel do login com destaques do roadmap, sidebar agrupada ("Geral" / "Em breve"), cabeçalho translúcido, estado vazio renovado.
 - Componente `SectionHeader` (`layout/section-header.tsx`).
 - Regra obrigatória no `CLAUDE.md`: todo desenvolvimento futuro segue o `docs/DESIGN-SYSTEM.md` (decisão D12).
+- Ambiente de testes na Hostinger: script `npm run build:teste` (modo `staging`, lê `.env.staging` com o Supabase de desenvolvimento `lion-crm-dev` e chave publishable) que copia `deploy/hostinger/.htaccess` (fallback de rotas da SPA, `noindex`, cache) para `dist/`. Ver `docs/DEPLOY-TESTES.md`.
+- Ambiente de testes publicado em https://crm-teste.lionengenharia.com.br (aponta para o Supabase de desenvolvimento).
+- Repositório privado no GitHub (`jssseg2-sudo/Lion-CRM`) e fluxo de branches e versões em `docs/GIT-FLUXO.md`.
+- Fase 02.1 — homologação no Supabase real de desenvolvimento (`lion-crm-dev`, ref `vddcajnbqomtjsjnibze`): base mínima do Lion Systems (`supabase/dev/lion-systems-minimal-baseline.sql`), as 5 migrations aplicadas e catálogo conferido contra o PGlite, schema `crm` exposto, Redirect URLs, 2 empresas e 5 usuários de teste.
+- Homologação remota `npm run test:remote` (`supabase/tests/remote/crm-remote.spec.ts`): 31 testes pela API real com login de verdade e chave publishable; recusa rodar fora do projeto de dev. Relatório em `docs/relatorios/FASE-02-1.md`.
 
 ### Alterado
 
@@ -33,9 +38,9 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 - Revisão da Fase 03: diálogo de movimento fecha em caso de conflito; datas de filtro e de atividades sempre no horário de Fortaleza; link de telefone não duplica o DDI 55 nem abre os detalhes ao pressionar Enter; desfazer movimento otimista afeta só o card recusado; aviso quando o funil atinge o limite de 2000 oportunidades carregadas.
 - Selo de fase do item ativo da barra lateral ficava ilegível (seletor `.active` não era aplicado pelo `NavLink`; agora usa `aria-current`).
 
-- Ambiente de testes na Hostinger: script `npm run build:teste` (modo `staging`, lê `.env.staging` com o Supabase de desenvolvimento `lion-crm-dev` e chave publishable) que copia `deploy/hostinger/.htaccess` (fallback de rotas da SPA, `noindex`, cache) para `dist/`. Ver `docs/DEPLOY-TESTES.md`.
-- Ambiente de testes publicado em https://crm-teste.lionengenharia.com.br (aponta para o Supabase de desenvolvimento).
-- Repositório privado no GitHub (`jssseg2-sudo/Lion-CRM`) e fluxo de branches e versões em `docs/GIT-FLUXO.md`.
+### Segurança
+
+- Nenhuma alteração no banco de produção (`egwhcudzvuiymgeqxaph`) nem no Lion Systems. Nenhuma `service_role` usada; credenciais de teste só em `.env.test.local`.
 
 ## [0.1.0] - 2026-12-11
 
