@@ -10,7 +10,7 @@ export function MenuContent({ className, align = "end", ...props }: MenuPrimitiv
       <MenuPrimitive.Positioner className="z-50 outline-none" align={align} sideOffset={6}>
         <MenuPrimitive.Popup
           className={cn(
-            "min-w-48 rounded-lg border border-border bg-surface p-1 text-surface-foreground shadow-lg outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+            "min-w-48 rounded-xl border border-border/70 bg-surface p-1 text-surface-foreground shadow-elevated outline-none transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
             className,
           )}
           {...props}
@@ -24,7 +24,7 @@ export function MenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none select-none data-[highlighted]:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors select-none data-[highlighted]:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground",
         className,
       )}
       {...props}

@@ -1,26 +1,43 @@
+import { CalendarDays, LineChart, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { LionWordmark } from "@/components/brand/logo";
+
+const HIGHLIGHTS = [
+  { icon: LineChart, text: "Funil de vendas do primeiro contato ao fechamento" },
+  { icon: Users, text: "Carteira de clientes com histórico de contatos" },
+  { icon: CalendarDays, text: "Agenda e follow-ups da equipe comercial" },
+];
 
 export function AuthLayout({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-lion-primary p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative isolate hidden overflow-hidden bg-brand p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(80%_70%_at_30%_40%,black,transparent)]" />
+        <div aria-hidden className="absolute -right-28 -bottom-28 -z-10 size-96 rounded-full border-[48px] border-white/5" />
+        <div aria-hidden className="absolute top-24 right-20 -z-10 size-24 rounded-full bg-lion-accent" />
         <LionWordmark inverted />
         <div className="max-w-md">
-          <p className="mb-3 inline-block rounded-full bg-lion-accent px-3 py-1 text-xs font-semibold text-lion-primary">Gestão comercial</p>
-          <h1 className="font-heading text-4xl leading-tight font-semibold">
+          <p className="mb-4 inline-block rounded-full bg-lion-accent px-3 py-1 text-xs font-semibold text-lion-primary">Gestão comercial</p>
+          <h1 className="font-heading text-[2.6rem] leading-[1.1] font-semibold">
             Cada oportunidade acompanhada do primeiro contato à venda.
           </h1>
+          <ul className="mt-8 flex flex-col gap-3">
+            {HIGHLIGHTS.map((h) => (
+              <li key={h.text} className="flex items-center gap-3 text-sm text-white/80">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-white/10"><h.icon className="size-4" aria-hidden /></span>
+                {h.text}
+              </li>
+            ))}
+          </ul>
         </div>
         <p className="text-sm text-sidebar-muted">© Lion Engenharia</p>
-        <div aria-hidden className="pointer-events-none absolute -right-24 -bottom-24 size-80 rounded-full border-[40px] border-white/5" />
       </aside>
       <main className="flex items-center justify-center p-6">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden"><LionWordmark /></div>
-          <h2 className="font-heading text-2xl font-semibold">{title}</h2>
-          {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
-          <div className="mt-6">{children}</div>
+        <div className="animate-rise w-full max-w-sm">
+          <div className="mb-10 lg:hidden"><LionWordmark /></div>
+          <h2 className="font-heading text-3xl font-semibold">{title}</h2>
+          {description ? <p className="mt-2 text-sm text-muted-foreground">{description}</p> : null}
+          <div className="mt-8">{children}</div>
         </div>
       </main>
     </div>

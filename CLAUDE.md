@@ -16,7 +16,8 @@ Responda e documente sempre em **português do Brasil**. Fuso America/Fortaleza.
 7. **Não misture funcionalidades entre módulos.** Cada módulo vive em `src/modules/<id>/` e só conversa com outro por serviços/tipos exportados ou pelo `core`.
 8. **Atualize a documentação após mudanças relevantes**: doc do módulo, `CHANGELOG.md`, `FUTURE.md` (novas necessidades) e `ROADMAP.md` (fases).
 9. **Registre decisões arquiteturais** em [docs/DECISIONS.md](docs/DECISIONS.md) e, quando for decisão do responsável, também em `C:\Projetos\Cerebro\Decisoes\`.
-10. **Nunca execute migrations em produção sem autorização expressa do José Samuel.** Teste antes com `npm.cmd run test:db`.
+10. **Visual único e obrigatório.** Toda tela, componente ou módulo novo segue o [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) (visual base de 11/12/2026, decisão D12): tokens de `src/styles/tokens.css`, componentes de `src/components`, layout com sidebar/cabeçalho atuais, temas claro e escuro. Não crie paletas, sombras, fontes ou estilos paralelos; se faltar algo, estenda o design system (token + documentação) antes de usar.
+11. **Nunca execute migrations em produção sem autorização expressa do José Samuel.** Teste antes com `npm.cmd run test:db`.
 
 ## Limites permanentes
 

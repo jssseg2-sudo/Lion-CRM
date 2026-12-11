@@ -71,3 +71,11 @@ test("amarelo nunca é usado como texto sobre o marfim", () => {
   assert.notEqual(resolve(root, "foreground").toUpperCase(), "#FFD400");
   assert.notEqual(resolve(root, "muted-foreground").toUpperCase(), "#FFD400");
 });
+
+test("visual base: sombras e gradiente da marca existem nos dois temas", () => {
+  for (const scope of [root, dark]) {
+    for (const t of ["shadow-card", "shadow-elevated", "gradient-brand"]) {
+      assert.match(scope, new RegExp(`--${t}:`), `--${t} ausente`);
+    }
+  }
+});

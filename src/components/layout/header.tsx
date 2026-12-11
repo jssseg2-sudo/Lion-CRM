@@ -29,12 +29,15 @@ export function Header() {
   const name = profile.data?.full_name || user?.email || "Usuário";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-md sm:px-6">
       <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Abrir menu" onClick={() => openMobileNav(true)}>
         <MenuIcon />
       </Button>
 
-      <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-semibold">{current?.title ?? "Lion CRM"}</h1>
+      <div className="min-w-0 flex-1">
+        <p className="hidden text-[11px] font-medium tracking-wide text-muted-foreground uppercase sm:block">Lion CRM</p>
+        <h1 className="truncate font-heading text-lg leading-tight font-semibold">{current?.title ?? "Lion CRM"}</h1>
+      </div>
 
       {memberships.length > 1 ? (
         <Menu>
@@ -53,13 +56,13 @@ export function Header() {
           </MenuContent>
         </Menu>
       ) : (
-        <span className="hidden items-center gap-1.5 text-sm text-muted-foreground sm:inline-flex">
-          <Building2 className="size-4" aria-hidden /> {company.company_name}
+        <span className="hidden items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
+          <Building2 className="size-3.5" aria-hidden /> {company.company_name}
         </span>
       )}
 
       <Menu>
-        <MenuTrigger aria-label="Menu do usuário" className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <MenuTrigger aria-label="Menu do usuário" className="rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-background outline-none transition hover:ring-border focus-visible:ring-ring">
           <Avatar name={name} src={profile.data?.avatar_url} />
         </MenuTrigger>
         <MenuContent className="w-60">
