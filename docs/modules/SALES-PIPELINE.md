@@ -85,7 +85,7 @@ Clientes (cadastro rápido aqui; CRUD na Fase 04), Membros (responsáveis via `c
 
 ## Testes
 
-- `supabase/tests/crm-pipeline.test.ts` (21): etapas padrão, criação atômica, isolamento entre empresas, concorrência, motivo de perda, reabertura, etapa inativa, arquivada, próxima atividade, diretório, anon.
+- `supabase/tests/crm-pipeline.test.ts` (23): etapas padrão, criação atômica, isolamento entre empresas, concorrência, motivo de perda (inclusive tentativa de burla por UPDATE direto), reabertura, etapa inativa, arquivada, próxima atividade, diretório, anon.
 - `tests/sales-pipeline-domain.test.ts` (16): parada, atraso, filtros, busca, agrupamento, indicadores, formatação, validação.
 - `tests/e2e/funil.e2e.ts` (8, Playwright, Supabase de dev): criar, arrastar (persistência após recarregar), histórico, atividades, observação, perda com motivo, pesquisa/foco, celular sem rolagem horizontal e tema escuro, arquivar.
 
@@ -96,7 +96,7 @@ Etapas configuráveis pela interface, restaurar arquivadas, tempo real, ordenaç
 ## Pendências
 
 - Confirmar com o responsável: 7 dias para "parada" e quais etapas contam como "proposta pendente".
-- Aplicar a migration 006 em produção (somente com autorização expressa).
+- Aplicar as migrations em produção (somente com autorização expressa).
 
 ## Histórico de alterações
 

@@ -20,24 +20,24 @@ status: concluída em desenvolvimento — aguardando revisão do responsável
 
 | Verificação | Resultado |
 |---|---|
-| `npm test` (unitários + banco PGlite) | ver PR (todos passando) |
-| Testes novos de banco (`crm-pipeline.test.ts`) | 21/21 |
+| `npm test` (unitários + banco PGlite) | 95/95 |
+| Testes novos de banco (`crm-pipeline.test.ts`) | 23/23 |
 | Testes de domínio (`sales-pipeline-domain.test.ts`) | 16/16 |
 | E2E Playwright com login real no `lion-crm-dev` | 8/8 |
 | `npm run build` e `npm run build:teste` | ok |
 | Supabase advisors (segurança) no dev | só avisos esperados (funções DEFINER de acesso, já existentes; `company_directory` intencional) e proteção de senha vazada desativada no Auth |
-| Revisão independente (agente revisor de código e segurança) | ver PR |
+| Revisão independente (agente revisor de código e segurança) | 2 achados altos/médios no banco (burla do motivo de perda e das datas por UPDATE direto; arquivada movida por UPDATE) e 3 na tela (conflito no diálogo, fuso das datas, DDI no telefone). Todos corrigidos (migration 007 + frontend), com testes de regressão; E2E repetido: 8/8 |
 
 ## Ambiente
 
-- Migration 006 aplicada **somente** no `lion-crm-dev` (vddcajnbqomtjsjnibze). Produção intocada.
+- Migrations 006 e 007 aplicadas **somente** no `lion-crm-dev` (vddcajnbqomtjsjnibze). Produção intocada.
 - Usuário de teste automatizado criado no dev: `crm.e2e.funil@example.com` (vendedor da Empresa Teste A). Senha fora do repositório.
-- Registros de teste usam o prefixo `[E2E]`; os das execuções desta fase foram removidos do dev.
+- Registros de teste usam o prefixo `[E2E]` e ficam arquivados no dev (fora do funil). A limpeza completa por SQL aguarda confirmação.
 
 ## Pendências e decisões do responsável
 
 1. Confirmar "parada" = 7 dias sem mudar de etapa, e "propostas pendentes" = Proposta em elaboração + Proposta enviada (D16).
-2. Autorizar (ou não) a aplicação da migration 006 em produção — só depois de aplicar também as 001–005, que ainda não estão lá.
+2. Autorizar (ou não) a aplicação das migrations em produção (001–007; nenhuma está lá ainda).
 3. Ativar "Leaked password protection" no Auth do dev/produção (recomendação do Supabase).
 4. Autorizar a Fase 04 (Clientes).
 

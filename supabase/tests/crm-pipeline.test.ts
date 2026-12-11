@@ -198,6 +198,33 @@ describe("mover oportunidade", () => {
     }
   });
 
+  test("update direto não burla motivo nem datas de ganho/perda (revisão independente)", async () => {
+    const opp = await createOpp("bruno", "Burla");
+    await move("bruno", opp.id, stage.lost, stage.lead_received, "Motivo real");
+    // Apagar data e motivo de uma perdida.
+    assert.match(await errorOf(as("bruno", () => db.query("update crm.opportunities set lost_at = null, lost_reason = null where id = $1", [opp.id]))) ?? "", /motivo/);
+    // Datas são do sistema: o valor enviado é ignorado.
+    await as("bruno", () => db.query("update crm.opportunities set lost_at = '2020-01-01', won_at = now(), last_movement_at = '2020-01-01' where id = $1", [opp.id]));
+    const r = await one<{ lost_at: string; won_at: string | null; last_movement_at: string }>("select lost_at::text, won_at::text, last_movement_at::text from crm.opportunities where id = $1", [opp.id]);
+    assert.doesNotMatch(r.lost_at, /^2020/);
+    assert.doesNotMatch(r.last_movement_at, /^2020/);
+    assert.equal(r.won_at, null);
+    // Aberta não aceita datas/motivo de ganho ou perda, nem data retroativa ao mover.
+    const open = await createOpp("bruno", "Aberta");
+    await as("bruno", () => db.query("update crm.opportunities set won_at = now(), lost_at = now(), lost_reason = 'abc' where id = $1", [open.id]));
+    const o = await one<{ won_at: string | null; lost_at: string | null; lost_reason: string | null }>("select won_at, lost_at, lost_reason from crm.opportunities where id = $1", [open.id]);
+    assert.deepEqual(o, { won_at: null, lost_at: null, lost_reason: null });
+    await as("bruno", () => db.query("update crm.opportunities set stage_id = $1, won_at = '2020-01-01' where id = $2", [stage.won, open.id]));
+    const w = await one<{ won_at: string }>("select won_at::text from crm.opportunities where id = $1", [open.id]);
+    assert.doesNotMatch(w.won_at, /^2020/);
+  });
+
+  test("arquivada não muda de etapa nem por update direto", async () => {
+    const opp = await createOpp("alice", "Arquivada 2");
+    await as("alice", () => db.query("update crm.opportunities set archived_at = now() where id = $1", [opp.id]));
+    assert.match(await errorOf(as("alice", () => db.query("update crm.opportunities set stage_id = $1 where id = $2", [stage.qualification, opp.id]))) ?? "", /arquivada/);
+  });
+
   test("oportunidade arquivada não é movida", async () => {
     const opp = await createOpp("alice", "Arquivada");
     await as("alice", () => db.query("update crm.opportunities set archived_at = now() where id = $1", [opp.id]));

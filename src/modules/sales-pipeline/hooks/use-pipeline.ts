@@ -59,7 +59,7 @@ export function useMoveOpportunity() {
     mutationFn: svc.moveOpportunity,
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<Opportunity[]>(key);
+      const previous = qc.getQueryData<Opportunity[]>(key)?.find((o) => o.id === input.opportunityId);
       qc.setQueryData<Opportunity[]>(key, (list) =>
         list?.map((o) => (o.id === input.opportunityId
           ? { ...o, stage_id: input.toStageId, last_movement_at: new Date().toISOString(), lost_reason: input.lostReason ?? null }
@@ -68,7 +68,8 @@ export function useMoveOpportunity() {
       return { previous };
     },
     onError: (error, _input, ctx) => {
-      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      // Desfaz só o card afetado (outros movimentos em andamento continuam na tela).
+      if (ctx?.previous) qc.setQueryData<Opportunity[]>(key, (list) => list?.map((o) => (o.id === ctx.previous!.id ? ctx.previous! : o)));
       const conflict = error instanceof svc.PipelineError && error.isStageConflict;
       notify.error(conflict ? "Card já tinha sido movido" : "Não foi possível mover", error.message);
     },

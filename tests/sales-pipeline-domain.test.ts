@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   STALLED_DAYS, computeStats, daysSince, filterOpportunities, focusOf, formatBRL, formatPhone,
-  groupByStage, isOverdue, isStalled, normalizeSearch, onlyDigits, parseBRL, validateLostReason,
+  groupByStage, isOverdue, telHref, isStalled, normalizeSearch, onlyDigits, parseBRL, validateLostReason,
   validateNewOpportunity, type PipelineFilters,
 } from "../src/modules/sales-pipeline/domain/pipeline.ts";
 import type { Opportunity, PipelineStage } from "../src/modules/sales-pipeline/types.ts";
@@ -136,6 +136,9 @@ describe("formatação e validação", () => {
     assert.equal(formatPhone("85988887777"), "(85) 98888-7777");
     assert.equal(formatPhone("8533334444"), "(85) 3333-4444");
     assert.equal(formatPhone(null), "");
+    assert.equal(formatPhone("5585988887777"), "+55 (85) 98888-7777");
+    assert.equal(telHref("85988887777"), "tel:+5585988887777");
+    assert.equal(telHref("5585988887777"), "tel:+5585988887777");
   });
 
   test("parseBRL aceita formatos digitados", () => {

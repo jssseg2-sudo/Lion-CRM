@@ -64,6 +64,9 @@ export async function fetchDirectory(companyId: string): Promise<DirectoryMember
   return (data ?? []) as DirectoryMember[];
 }
 
+/** Máximo de oportunidades carregadas no Kanban (as movimentadas mais recentemente). */
+export const OPPORTUNITY_LIMIT = 2000;
+
 export async function fetchOpportunities(companyId: string): Promise<Opportunity[]> {
   const { data, error } = await crmDb()
     .from("opportunities")
@@ -71,7 +74,7 @@ export async function fetchOpportunities(companyId: string): Promise<Opportunity
     .eq("company_id", companyId)
     .is("archived_at", null)
     .order("last_movement_at", { ascending: false })
-    .limit(2000);
+    .limit(OPPORTUNITY_LIMIT);
   if (error) fail(error);
   return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeOpportunity);
 }

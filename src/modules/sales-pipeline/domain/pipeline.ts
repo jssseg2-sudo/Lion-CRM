@@ -2,6 +2,7 @@
  * Regras puras do funil de vendas (sem banco, sem React): testáveis com
  * `node --test`. Datas sempre comparadas em UTC; exibição em Fortaleza.
  */
+import { fortalezaDayBoundary } from "../../../lib/datetime.ts";
 import type { Opportunity, PipelineStage } from "../types.ts";
 
 /** Dias sem movimentação para considerar a oportunidade parada (a confirmar com o responsável). */
@@ -62,7 +63,7 @@ export type PipelineFilters = {
   owner: string;
   sourceId: string;
   focus: PipelineFocus;
-  /** Data de entrada (YYYY-MM-DD, inclusive), no fuso local do navegador. */
+  /** Data de entrada (YYYY-MM-DD, inclusive), dia civil em Fortaleza. */
   from: string | null;
   to: string | null;
 };
@@ -92,8 +93,8 @@ function matchesSearch(o: Opportunity, query: string) {
 
 function inPeriod(o: Opportunity, from: string | null, to: string | null) {
   const created = new Date(o.created_at).getTime();
-  if (from && created < new Date(`${from}T00:00:00`).getTime()) return false;
-  if (to && created > new Date(`${to}T23:59:59.999`).getTime()) return false;
+  if (from && created < fortalezaDayBoundary(from, "start").getTime()) return false;
+  if (to && created > fortalezaDayBoundary(to, "end").getTime()) return false;
   return true;
 }
 
@@ -178,10 +179,17 @@ export function formatBRLCompact(value: number) {
   return brlCompact.format(value);
 }
 
-export function formatPhone(value: string | null | undefined) {
+/** Link tel: com DDI 55, sem duplicar quando o número já vem com 55. */
+export function telHref(value: string | null | undefined) {
+  const d = onlyDigits(value);
+  return `tel:+${d.length >= 12 && d.startsWith("55") ? d : `55${d}`}`;
+}
+
+export function formatPhone(value: string | null | undefined): string {
   const d = onlyDigits(value);
   if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
   if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length >= 12 && d.startsWith("55")) return `+55 ${formatPhone(d.slice(2))}`;
   return d;
 }
 
@@ -215,7 +223,7 @@ export function validateNewOpportunity(input: NewOpportunityInput) {
   const title = input.title.trim() || clientName;
 
   if (!input.existingClient && clientName.length < 2) errors.clientName = "Informe o nome do cliente (mínimo 2 letras).";
-  if (!input.existingClient && phone && (phone.length < 10 || phone.length > 13)) errors.phone = "Telefone com DDD: 10 ou 11 dígitos.";
+  if (!input.existingClient && phone && (phone.length < 10 || phone.length > 13)) errors.phone = "Telefone com DDD (10 a 13 dígitos).";
   if (!input.existingClient && state && !/^[A-Z]{2}$/.test(state)) errors.state = "Use a sigla do estado (ex.: CE).";
   if (value !== null && (Number.isNaN(value) || value < 0)) errors.value = "Valor inválido.";
   if (input.existingClient && title.length < 2) errors.title = "Informe um título para a oportunidade.";

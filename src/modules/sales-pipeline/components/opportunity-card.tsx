@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { formatDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
-import { daysSince, formatBRL, formatPhone, isOverdue, isStalled } from "../domain/pipeline";
+import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, telHref } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
 import type { DirectoryMember, LeadSource, Opportunity, PipelineStage } from "../types";
 
@@ -62,7 +62,7 @@ export function OpportunityCardView({ opp, ctx, dragging = false, overlay = fals
 
       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
         {phone ? (
-          <a href={`tel:+55${phone}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
+          <a href={telHref(phone)} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
             className="inline-flex w-fit items-center gap-1.5 hover:text-foreground hover:underline">
             <Phone className="size-3.5" aria-hidden /> {formatPhone(phone)}
           </a>

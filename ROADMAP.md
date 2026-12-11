@@ -41,7 +41,7 @@
 
 ## Fase 03 — checklist de conclusão
 
-- [x] Migration 006 testada em PGlite (`npm run test:db`) e aplicada no Supabase de desenvolvimento `lion-crm-dev`
+- [x] Migrations 006 e 007 testadas em PGlite (`npm run test:db`) e aplicada no Supabase de desenvolvimento `lion-crm-dev`
 - [x] Movimentar card grava `audit_log` com data/hora, usuário, etapa anterior e nova (inclusive nomes)
 - [x] Concorrência: movimento sobre card já movido por outra pessoa é recusado, não sobrescrito
 - [x] Motivo de perda obrigatório no banco e na tela

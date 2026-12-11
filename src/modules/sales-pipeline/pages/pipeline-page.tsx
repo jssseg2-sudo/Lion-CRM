@@ -15,7 +15,7 @@ import { PipelineFiltersBar } from "../components/pipeline-filters";
 import { PipelineStatsBar } from "../components/pipeline-stats";
 import { EMPTY_FILTERS, computeStats, filterOpportunities, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
 import { pipelineKeys, useDirectory, useLeadSources, useMoveOpportunity, useOpportunities, useStages } from "../hooks/use-pipeline";
-import { setupCompanyDefaults } from "../services/pipeline-service";
+import { OPPORTUNITY_LIMIT, PipelineError, setupCompanyDefaults } from "../services/pipeline-service";
 import type { Opportunity } from "../types";
 
 /** "Agora" atualizado a cada minuto (atrasos e paradas mudam com o tempo). */
@@ -102,6 +102,11 @@ export function PipelinePage() {
             <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
           </EmptyState>
         ) : null}
+        {all.length >= OPPORTUNITY_LIMIT ? (
+          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
+            Mostrando as {OPPORTUNITY_LIMIT} oportunidades movimentadas mais recentemente. Use os filtros para refinar; os indicadores consideram só estas.
+          </p>
+        ) : null}
         <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
       </section>
 
@@ -114,7 +119,11 @@ export function PipelinePage() {
         onConfirm={({ opp, toStageId, lostReason, note }) =>
           move.mutate(
             { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, note },
-            { onSuccess: () => setMoveRequest(null) },
+            {
+              onSuccess: () => setMoveRequest(null),
+              // Conflito: o card já está em outra etapa; o diálogo ficaria com a etapa antiga.
+              onError: (e) => { if (e instanceof PipelineError && e.isStageConflict) setMoveRequest(null); },
+            },
           )}
       />
       <OpportunitySheet

@@ -8,10 +8,10 @@ import { FormField, Input, Label, Select, Textarea } from "@/components/ui/field
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useAuth } from "@/core/auth/auth-provider";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, STAGE_TONE, changedFieldsLabel, memberName } from "../domain/labels";
-import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL } from "../domain/pipeline";
+import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telHref } from "../domain/pipeline";
 import {
   useAddActivity, useAddNote, useArchiveOpportunity, useCompleteActivity, useOpportunityDetail, useUpdateOpportunity,
 } from "../hooks/use-pipeline";
@@ -61,7 +61,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
         <div className="mt-1 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => onMove(opp)}><ArrowRightLeft /> Mover etapa</Button>
           {(opp.client.whatsapp || opp.client.phone) ? (
-            <a href={`tel:+55${opp.client.whatsapp || opp.client.phone}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
+            <a href={telHref(opp.client.whatsapp || opp.client.phone)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
               <Phone className="size-4" aria-hidden /> Ligar
             </a>
           ) : null}
@@ -211,12 +211,6 @@ function EditForm({ opp, ctx, onDone }: { opp: Opportunity; ctx: Ctx; onDone: ()
 
 // --- Atividades ----------------------------------------------------------------
 
-/** Valor para <input type="datetime-local"> no horário do navegador. */
-function toLocalInput(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items: Activity[] }) {
   const { user } = useAuth();
   const add = useAddActivity(opp);
@@ -224,11 +218,11 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
   const [mode, setMode] = useState<"next" | "contact">("next");
   const [type, setType] = useState<ActivityType>("call");
   const [title, setTitle] = useState("");
-  const [due, setDue] = useState(() => toLocalInput(new Date(Date.now() + 86_400_000)));
+  const [due, setDue] = useState(() => toFortalezaInput(new Date(Date.now() + 86_400_000)));
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { setDue(toLocalInput(mode === "contact" ? new Date() : new Date(Date.now() + 86_400_000))); }, [mode]);
+  useEffect(() => { setDue(toFortalezaInput(mode === "contact" ? new Date() : new Date(Date.now() + 86_400_000))); }, [mode]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,7 +230,7 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
     if (!due) return setError("Informe a data e a hora.");
     const ownerId = ctx.membersById.get(user?.id ?? "")?.is_active ? user!.id : opp.owner_id;
     add.mutate(
-      { type, title: finalTitle, description: description || null, dueAt: new Date(due).toISOString(), ownerId, completed: mode === "contact" },
+      { type, title: finalTitle, description: description || null, dueAt: fromFortalezaInput(due), ownerId, completed: mode === "contact" },
       { onSuccess: () => { setTitle(""); setDescription(""); setError(null); } },
     );
   };

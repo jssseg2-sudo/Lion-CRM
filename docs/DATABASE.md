@@ -59,8 +59,9 @@ Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** rec
 | `20261211160300_crm_audit_log.sql` | `audit_log` e gatilhos de histórico |
 | `20261211160400_crm_rls_and_grants.sql` | RLS e privilégios |
 | `20261211200000_crm_pipeline_phase03.sql` | Fase 03: `stage_key`, regras de movimentação, histórico com nome das etapas (ignora colunas derivadas), `move_opportunity`, `create_opportunity`, `next_activity_at` por gatilho, `company_directory` |
+| `20261211210000_crm_pipeline_hardening.sql` | Correções da revisão independente: datas de movimento/ganho/perda sempre do sistema, motivo de perda impossível de apagar por UPDATE direto, arquivada não muda de etapa |
 
-Estado no `lion-crm-dev` (11/12/2026): migrations 001–006 aplicadas. Produção: nenhuma.
+Estado no `lion-crm-dev` (11/12/2026): migrations 001–007 aplicadas. Produção: nenhuma.
 
 ## Testes
 

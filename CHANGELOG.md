@@ -15,8 +15,9 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
   - Indicadores reais: em aberto (quantidade e valor), ganhas, perdidas, conversão, paradas e atrasadas.
   - Atualização automática a cada 30 s e ao voltar para a aba; movimento otimista com reversão se o banco recusar.
 - Migration 006 (`20261211200000_crm_pipeline_phase03.sql`): `stage_key` nas etapas, motivo de perda obrigatório e etapa ativa exigidos no banco, `crm.move_opportunity()` com checagem de concorrência, `crm.create_opportunity()` atômica, `next_activity_at` por gatilho, `crm.company_directory()` e histórico com nome das etapas. Aplicada no Supabase de desenvolvimento.
+- Migration 007 (`20261211210000_crm_pipeline_hardening.sql`), após revisão independente: datas de ganho/perda/movimento sempre do sistema, motivo de perda não pode ser apagado por UPDATE direto, oportunidade arquivada não muda de etapa.
 - Componentes `Sheet` (painel lateral) e `Tabs` no design system.
-- Testes: 21 de banco (regras do funil, concorrência, isolamento), 16 de domínio e 8 cenários E2E com Playwright contra o Supabase de dev (`npm run test:e2e`).
+- Testes: 23 de banco (regras do funil, concorrência, isolamento), 16 de domínio e 8 cenários E2E com Playwright contra o Supabase de dev (`npm run test:e2e`).
 - Visual base "Lion CRM 2026" (referência `lion-crm-visual.zip`): gradiente e textura da marca (`bg-brand`, `bg-grid`), sombra elevada, animação de entrada (`animate-rise`, respeita movimento reduzido), banner da visão geral, grade de cards das próximas entregas, painel do login com destaques do roadmap, sidebar agrupada ("Geral" / "Em breve"), cabeçalho translúcido, estado vazio renovado.
 - Componente `SectionHeader` (`layout/section-header.tsx`).
 - Regra obrigatória no `CLAUDE.md`: todo desenvolvimento futuro segue o `docs/DESIGN-SYSTEM.md` (decisão D12).
@@ -29,6 +30,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- Revisão da Fase 03: diálogo de movimento fecha em caso de conflito; datas de filtro e de atividades sempre no horário de Fortaleza; link de telefone não duplica o DDI 55 nem abre os detalhes ao pressionar Enter; desfazer movimento otimista afeta só o card recusado; aviso quando o funil atinge o limite de 2000 oportunidades carregadas.
 - Selo de fase do item ativo da barra lateral ficava ilegível (seletor `.active` não era aplicado pelo `NavLink`; agora usa `aria-current`).
 
 - Ambiente de testes na Hostinger: script `npm run build:teste` (modo `staging`, lê `.env.staging` com o Supabase de desenvolvimento `lion-crm-dev` e chave publishable) que copia `deploy/hostinger/.htaccess` (fallback de rotas da SPA, `noindex`, cache) para `dist/`. Ver `docs/DEPLOY-TESTES.md`.
