@@ -7,8 +7,9 @@ export const salesPipelineModule: CrmModule = {
   label: "Funil de vendas",
   title: "Funil de vendas",
   icon: KanbanSquare,
-  status: "planned",
+  status: "available",
+  wide: true,
   phase: "Fase 03",
   doc: "docs/modules/SALES-PIPELINE.md",
-  summary: "Kanban das oportunidades com as 9 etapas, arrastar e soltar, filtros e histórico de movimentações.",
+  summary: "Kanban das oportunidades com as 9 etapas, arrastar e soltar, filtros, indicadores e histórico de movimentações.",
 };

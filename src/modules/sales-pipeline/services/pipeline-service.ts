@@ -232,3 +232,9 @@ export async function fetchHistory(companyId: string, opportunityId: string, rel
   if (error) fail(error);
   return (data ?? []) as AuditEntry[];
 }
+
+/** Cria as 9 etapas e as origens padrão (só admin comercial; o banco confere). */
+export async function setupCompanyDefaults(companyId: string) {
+  const { error } = await crmDb().rpc("setup_company_defaults", { p_company_id: companyId });
+  if (error) fail(error);
+}
