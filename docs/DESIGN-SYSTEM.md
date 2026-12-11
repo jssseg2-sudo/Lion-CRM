@@ -64,6 +64,8 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 | Cards | `ui/card.tsx` | Borda suave + `shadow-card` |
 | Input, Textarea, Select, Label, FormField | `ui/field.tsx` | Select nativo; foco com anel largo e translúcido (`ring-4 ring-ring/15`) |
 | Modal | `ui/dialog.tsx` | Base UI Dialog, `rounded-2xl`, `shadow-elevated` |
+| Painel lateral | `ui/sheet.tsx` | Base UI Dialog à direita (tela cheia no celular), `rounded-l-2xl`, entra deslizando; detalhes de registro |
+| Abas | `ui/tabs.tsx` | Base UI Tabs; lista em pílula `bg-muted`, aba ativa `bg-surface` + `shadow-card` |
 | Menu | `ui/menu.tsx` | Base UI Menu, `rounded-xl`, `shadow-elevated` |
 | Tabela | `ui/table.tsx` | Rolagem horizontal no celular; cabeçalho em maiúsculas espaçadas |
 | Badge, Avatar | `ui/badge.tsx`, `ui/avatar.tsx` | Badge não quebra linha |
@@ -71,6 +73,14 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 | Toasts | `feedback/toaster.tsx` | `notify.success/error/info` |
 | Sidebar, cabeçalho, menu mobile | `layout/` | |
 | Cabeçalho de seção | `layout/section-header.tsx` | Título h2, descrição e selo/ação real à direita |
+
+## Kanban (Fase 03)
+
+- Colunas `bg-muted/50`, `rounded-2xl`, borda suave; ponto de cor pelo tipo da etapa (aberta `primary`, ganha `success`, perdida `danger`); contador em pílula `font-mono`.
+- Card = superfície `shadow-card`, hover `shadow-elevated`; borda esquerda `danger` (atividade atrasada) ou `warning` (parada).
+- Indicadores em cards compactos com ícone em quadrado tonal (`primary/8`, `success/12`, `warning/12`, `danger/10`); os clicáveis aplicam filtro.
+- Foco rápido em grupo de pílulas (mesmo padrão das abas).
+- Página larga: módulos com `wide: true` usam até `max-w-[120rem]`.
 
 ## Temas
 

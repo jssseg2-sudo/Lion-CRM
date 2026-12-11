@@ -15,10 +15,10 @@ O Lion CRM usa o **mesmo projeto Supabase** do Lion Systems (identidade comparti
 | Tabela | Conteúdo | Observações |
 |---|---|---|
 | `members` | `company_id`, `user_id`, `commercial_role` (`admin`/`seller`), `job_title`, `is_active` | Único por (empresa, usuário). Exige vínculo em `public.user_companies` |
-| `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), cor, ativo | Nome único por empresa (sem diferenciar maiúsculas) |
+| `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), `stage_key`, cor, ativo | Nome único por empresa (sem diferenciar maiúsculas); `stage_key` estável nas 9 padrão (`lead_received` … `lost`) |
 | `lead_sources` | nome, ativo | Nome único por empresa |
 | `clients` | tipo (pf/pj), nome, CPF/CNPJ (só dígitos), telefones, e-mail, endereço, origem, observações, `archived_at` | CPF/CNPJ único por empresa entre não arquivados |
-| `opportunities` | cliente, etapa, responsável, título, tipo de projeto, valor, origem, datas de movimento/ganho/perda, motivo de perda | `won_at`/`lost_at`/`last_movement_at` mantidos por gatilho |
+| `opportunities` | cliente, etapa, responsável, título, tipo de projeto, valor, origem, datas de movimento/ganho/perda, motivo de perda | `won_at`/`lost_at`/`last_movement_at`/`next_activity_at` mantidos por gatilho; perda exige motivo; etapa de destino precisa estar ativa |
 | `activities` | tipo (ligação, WhatsApp, reunião, visita técnica, entrega de proposta, negociação, retorno, outro), vencimento, conclusão, responsável | Liga a oportunidade e/ou cliente |
 | `notes` | texto, autor | Só o autor edita; só admin exclui |
 | `audit_log` | entidade, ação, descrição, diferenças (`changes`), autor, data/hora | Somente leitura para usuários |
@@ -34,6 +34,9 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.is_active_member(empresa, usuário)` | Valida responsáveis | authenticated |
 | `crm.setup_company_defaults(uuid)` | Cria as 9 etapas e 7 origens padrão se ainda não existirem | admin comercial da empresa |
 | `crm.bootstrap_admin(empresa, usuário)` | Cria/reativa o primeiro admin comercial | **somente service_role** (SQL Editor) |
+| `crm.move_opportunity(oportunidade, etapa_destino, etapa_esperada, motivo_perda, observação)` | Move o card; recusa com `PT409` se a etapa atual não for a esperada; grava observação opcional na mesma transação | authenticated (INVOKER, RLS vale) |
+| `crm.create_opportunity(empresa, cliente_id, cliente jsonb, oportunidade jsonb)` | Cria cliente (se novo) e oportunidade de forma atômica; etapa padrão = primeira aberta ativa | authenticated (INVOKER) |
+| `crm.company_directory(empresa)` | Membros da empresa com nome/e-mail/foto do perfil (inclui inativos, marcados) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
 
 ## Políticas RLS (resumo)
 
@@ -55,6 +58,10 @@ Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** rec
 | `20261211160200_crm_core_tables.sql` | `clients`, `opportunities`, `activities`, `notes` e gatilhos |
 | `20261211160300_crm_audit_log.sql` | `audit_log` e gatilhos de histórico |
 | `20261211160400_crm_rls_and_grants.sql` | RLS e privilégios |
+| `20261211200000_crm_pipeline_phase03.sql` | Fase 03: `stage_key`, regras de movimentação, histórico com nome das etapas (ignora colunas derivadas), `move_opportunity`, `create_opportunity`, `next_activity_at` por gatilho, `company_directory` |
+| `20261211210000_crm_pipeline_hardening.sql` | Correções da revisão independente: datas de movimento/ganho/perda sempre do sistema, motivo de perda impossível de apagar por UPDATE direto, arquivada não muda de etapa |
+
+Estado no `lion-crm-dev` (11/12/2026): migrations 001–007 aplicadas. Produção: nenhuma.
 
 ## Testes
 

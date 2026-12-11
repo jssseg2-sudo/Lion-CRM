@@ -1,0 +1,180 @@
+import { KanbanSquare, Plus, Settings2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
+import { notify } from "@/components/feedback/toaster";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/core/auth/auth-provider";
+import { useCompany } from "@/core/auth/company-context";
+import { KanbanBoard } from "../components/kanban-board";
+import { MoveDialog, type MoveRequest } from "../components/move-dialog";
+import { NewOpportunityDialog } from "../components/new-opportunity-dialog";
+import type { CardContext } from "../components/opportunity-card";
+import { OpportunitySheet } from "../components/opportunity-sheet";
+import { PipelineFiltersBar } from "../components/pipeline-filters";
+import { PipelineStatsBar } from "../components/pipeline-stats";
+import { EMPTY_FILTERS, computeStats, filterOpportunities, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
+import { pipelineKeys, useDirectory, useLeadSources, useMoveOpportunity, useOpportunities, useStages } from "../hooks/use-pipeline";
+import { OPPORTUNITY_LIMIT, PipelineError, setupCompanyDefaults } from "../services/pipeline-service";
+import type { Opportunity } from "../types";
+
+/** "Agora" atualizado a cada minuto (atrasos e paradas mudam com o tempo). */
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+export function PipelinePage() {
+  const { user } = useAuth();
+  const { current } = useCompany();
+  const stages = useStages();
+  const sources = useLeadSources();
+  const directory = useDirectory();
+  const opportunities = useOpportunities();
+  const move = useMoveOpportunity();
+  const now = useNow();
+
+  const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [moveRequest, setMoveRequest] = useState<MoveRequest>(null);
+  const [creating, setCreating] = useState(false);
+
+  const stageList = stages.data ?? [];
+  const stagesById = useMemo(() => stageIndex(stageList), [stageList]);
+  const members = directory.data ?? [];
+  const membersById = useMemo(() => new Map(members.map((m) => [m.user_id, m])), [members]);
+  const sourceList = sources.data ?? [];
+  const sourcesById = useMemo(() => new Map(sourceList.map((s) => [s.id, s])), [sourceList]);
+
+  const all = opportunities.data ?? [];
+  const visible = useMemo(() => filterOpportunities(all, filters, stageList, user?.id ?? "", now), [all, filters, stageList, user?.id, now]);
+  const groups = useMemo(() => groupByStage(visible, stageList), [visible, stageList]);
+  const stats = useMemo(() => computeStats(visible, stageList, now), [visible, stageList, now]);
+  const openOpp = openId ? all.find((o) => o.id === openId) ?? null : null;
+
+  // Arrastar direto: só "Venda perdida" pede confirmação (motivo obrigatório).
+  const handleDrop = (o: Opportunity, toStageId: string) => {
+    if (stagesById.get(toStageId)?.stage_type === "lost") setMoveRequest({ opp: o, toStageId });
+    else move.mutate({ opportunityId: o.id, toStageId, expectedStageId: o.stage_id });
+  };
+
+  const ctx: CardContext = {
+    stages: stageList, stagesById, membersById, sourcesById, now,
+    onOpen: (o) => setOpenId(o.id),
+    onMoveRequest: (o, toStageId) => setMoveRequest({ opp: o, toStageId }),
+  };
+
+  const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
+  const error = stages.error ?? opportunities.error ?? directory.error ?? sources.error;
+
+  if (loading) return <PipelineSkeleton />;
+  if (error) {
+    return (
+      <ErrorState title="Não foi possível carregar o funil" description={error.message}>
+        <Button variant="secondary" onClick={() => { stages.refetch(); opportunities.refetch(); directory.refetch(); sources.refetch(); }}>Tentar de novo</Button>
+      </ErrorState>
+    );
+  }
+  if (stageList.length === 0) return <NoStages isAdmin={current.commercial_role === "admin"} companyId={current.company_id} />;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="animate-rise flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-heading text-xl font-semibold">Oportunidades em andamento</h2>
+            <p className="text-sm text-muted-foreground">Arraste os cards entre as etapas. Toda movimentação fica no histórico.</p>
+          </div>
+          <Button variant="accent" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+        </div>
+        <PipelineStatsBar stats={stats} focus={filters.focus} onFocus={(focus) => setFilters((f) => ({ ...f, focus }))} />
+      </section>
+
+      <section className="animate-rise flex flex-col gap-4 [animation-delay:80ms]">
+        <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} />
+        {all.length === 0 ? (
+          <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-8"
+            description="Cadastre a primeira oportunidade para começar a acompanhar o funil. Ela entra em “Lead recebido”.">
+            <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
+          </EmptyState>
+        ) : null}
+        {all.length >= OPPORTUNITY_LIMIT ? (
+          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
+            Mostrando as {OPPORTUNITY_LIMIT} oportunidades movimentadas mais recentemente. Use os filtros para refinar; os indicadores consideram só estas.
+          </p>
+        ) : null}
+        <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
+      </section>
+
+      <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} />
+      <MoveDialog
+        request={moveRequest}
+        stages={stageList}
+        pending={move.isPending}
+        onCancel={() => setMoveRequest(null)}
+        onConfirm={({ opp, toStageId, lostReason, note }) =>
+          move.mutate(
+            { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, note },
+            {
+              onSuccess: () => setMoveRequest(null),
+              // Conflito: o card já está em outra etapa; o diálogo ficaria com a etapa antiga.
+              onError: (e) => { if (e instanceof PipelineError && e.isStageConflict) setMoveRequest(null); },
+            },
+          )}
+      />
+      <OpportunitySheet
+        opp={openOpp}
+        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now }}
+        onClose={() => setOpenId(null)}
+        onMove={(o) => {
+          const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);
+          if (next) setMoveRequest({ opp: o, toStageId: next.id });
+        }}
+      />
+    </div>
+  );
+}
+
+function PipelineSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando o funil">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[4.5rem] rounded-xl" />)}
+      </div>
+      <Skeleton className="h-10 rounded-lg" />
+      <div className="flex gap-3 overflow-hidden">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-96 w-[18.5rem] shrink-0 rounded-2xl" />)}
+      </div>
+    </div>
+  );
+}
+
+/** Empresa sem etapas: o admin cria as 9 etapas padrão (configuração, não dado fictício). */
+function NoStages({ isAdmin, companyId }: { isAdmin: boolean; companyId: string }) {
+  const qc = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const setup = async () => {
+    setPending(true);
+    try {
+      await setupCompanyDefaults(companyId);
+    } catch (e) {
+      setPending(false);
+      return notify.error("Não foi possível configurar", (e as Error).message);
+    }
+    setPending(false);
+    notify.success("Funil configurado com as 9 etapas padrão");
+    qc.invalidateQueries({ queryKey: pipelineKeys.all(companyId) });
+  };
+  return (
+    <EmptyState icon={Settings2} title="Funil ainda não configurado"
+      description={isAdmin
+        ? "Crie as 9 etapas padrão (Lead recebido → Venda ganha/perdida) e as origens de lead. Você poderá ajustá-las no futuro."
+        : "Peça a um administrador comercial para configurar as etapas do funil desta empresa."}>
+      {isAdmin ? <Button onClick={setup} disabled={pending}>{pending ? "Configurando…" : "Configurar etapas padrão"}</Button> : null}
+    </EmptyState>
+  );
+}

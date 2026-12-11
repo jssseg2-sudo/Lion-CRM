@@ -17,4 +17,6 @@ export type CrmModule = {
   /** Documento do módulo (relativo à raiz do repositório). */
   doc: string;
   summary: string;
+  /** Página larga (ocupa toda a largura útil, ex.: Kanban). Padrão: conteúdo até max-w-7xl. */
+  wide?: boolean;
 };

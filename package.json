@@ -16,10 +16,12 @@
     "test:unit": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:db": "node --import tsx --test \"supabase/tests/**/*.test.ts\"",
     "test:remote": "node --env-file=.env.test.local --import tsx --test --test-concurrency=1 supabase/tests/remote/crm-remote.spec.ts",
-    "build:teste": "tsc --noEmit && vite build --mode staging && node -e \"require('fs').copyFileSync('deploy/hostinger/.htaccess','dist/.htaccess')\""
+    "build:teste": "tsc --noEmit && vite build --mode staging && node -e \"require('fs').copyFileSync('deploy/hostinger/.htaccess','dist/.htaccess')\"",
+    "test:e2e": "node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/funil.e2e.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.4.1",
+    "@dnd-kit/core": "6.3.1",
     "@fontsource-variable/geist": "5.2.8",
     "@fontsource-variable/inter-tight": "5.3.1",
     "@supabase/supabase-js": "2.105.4",
@@ -41,6 +43,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.2.0",
+    "playwright": "1.63.0",
     "tailwindcss": "4.3.0",
     "tsx": "4.21.0",
     "typescript": "5.8.3",

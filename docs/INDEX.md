@@ -15,12 +15,13 @@
 | [DEVELOPMENT-RULES](DEVELOPMENT-RULES.md) | Fluxo de trabalho, testes, Git e definição de pronto |
 | [DECISIONS](DECISIONS.md) | Registro de decisões arquiteturais |
 | [Relatório da Fase 02](relatorios/FASE-02.md) | Entrega e homologação da Fase 02 |
+| [Relatório da Fase 03](relatorios/FASE-03.md) | Entrega do Funil de vendas (Kanban) |
 
 ## Módulos
 
 | Módulo | Documento | Fase | Status |
 |---|---|---|---|
-| Funil de vendas | [SALES-PIPELINE](modules/SALES-PIPELINE.md) | 03 | Planejado (estrutura de banco pronta) |
+| Funil de vendas | [SALES-PIPELINE](modules/SALES-PIPELINE.md) | 03 | **Disponível** (dev) |
 | Clientes | [CLIENTS](modules/CLIENTS.md) | 04 | Planejado (estrutura de banco pronta) |
 | Membros | [MEMBERS](modules/MEMBERS.md) | 05 | Planejado (estrutura de banco pronta) |
 | Calendário | [CALENDAR](modules/CALENDAR.md) | 06 | Planejado (estrutura de banco pronta) |

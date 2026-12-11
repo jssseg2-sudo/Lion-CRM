@@ -16,8 +16,9 @@ test("rotas únicas e documentação existente para cada módulo", () => {
   for (const m of NAV_MODULES) assert.ok(existsSync(root + m.doc), `${m.id}: falta ${m.doc}`);
 });
 
-test("módulos futuros aparecem como planejados, não como prontos", () => {
-  for (const m of NAV_MODULES.filter((x) => x.id !== "overview")) assert.equal(m.status, "planned", m.id);
+test("só o funil (Fase 03) está disponível; os demais módulos futuros seguem planejados", () => {
+  assert.equal(NAV_MODULES.find((m) => m.id === "sales-pipeline")?.status, "available");
+  for (const m of NAV_MODULES.filter((x) => !["overview", "sales-pipeline"].includes(x.id))) assert.equal(m.status, "planned", m.id);
 });
 
 test("moduleForPath", () => {

@@ -14,3 +14,8 @@
 | D10 | 2026-12-11 | Auth com fluxo PKCE e chave de sessão própria (`lion-crm-auth`) | Mais seguro que o fluxo implícito; não interfere na sessão do Lion Systems | Técnica |
 | D11 | 2026-12-11 | Módulos futuros sem pasta em `src/` (só docs) | Regra de não criar arquivos vazios | Técnica, conforme instrução |
 | D12 | 2026-12-11 | Visual base "Lion CRM 2026" (gradiente da marca, sombras em dois níveis, sidebar agrupada, cards clicáveis, animação de entrada) como padrão obrigatório de todas as telas | Referência visual enviada pelo responsável; mesma marca, mais acabamento; consistência entre módulos futuros | José Samuel |
+| D13 | 2026-12-11 | Arrastar e soltar com `@dnd-kit/core` 6.3.1 (só o núcleo) | Acessível (teclado e leitor de tela), suporta toque, sem dependências extras; ordenação dentro da coluna não é necessária | Técnica |
+| D14 | 2026-12-11 | Movimentação por `crm.move_opportunity()` com etapa esperada (erro `PT409` se outra pessoa moveu antes) | Evita sobrescrever em silêncio uma movimentação feita por outro vendedor | Técnica |
+| D15 | 2026-12-11 | Funções novas do funil são `SECURITY INVOKER` (RLS continua valendo); só `company_directory` é `SECURITY DEFINER`, devolvendo membros da empresa do próprio chamador | Privilégio mínimo; nomes de colegas sem abrir `public.profiles` | Técnica |
+| D16 | 2026-12-11 | "Parada" = 7 dias sem mudar de etapa; "Propostas pendentes" = etapas `proposal_drafting` e `proposal_sent` | Sugestão registrada no planejamento; **a confirmar com o responsável** | Técnica (provisória) |
+| D17 | 2026-12-11 | Cadastro rápido de cliente dentro de "Nova oportunidade"; CRUD completo fica na Fase 04 | O funil precisa de cliente obrigatório; evita bloquear a Fase 03 | Técnica |

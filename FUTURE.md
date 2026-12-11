@@ -4,15 +4,17 @@ Registro central de tudo que ainda **não** está implementado. Atualize ao desc
 
 Prioridade: **P1** (próxima fase) · **P2** (fase planejada) · **P3** (depois da Fase 08). Status: `planejado` · `em análise` · `bloqueado`.
 
-## Módulo 01 — Funil de vendas (foco atual)
+## Módulo 01 — Funil de vendas
+
+O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motivo de perda obrigatório foram entregues na Fase 03 (ver CHANGELOG). Pendências:
 
 | Funcionalidade | Módulo | Objetivo | Dependências | Integração planejada | Prioridade | Status |
 |---|---|---|---|---|---|---|
-| Kanban com 9 etapas | sales-pipeline | Tela principal com colunas por `crm.pipeline_stages` | Schema crm aplicado em dev (feito na 02.1) | Lê etapas/oportunidades via `crmDb()` | P1 | planejado |
-| Arrastar e soltar entre etapas | sales-pipeline | Mover card atualiza `stage_id` | Kanban; biblioteca DnD (avaliar dnd-kit) | Gatilho grava `stage_changed` no `audit_log` | P1 | planejado |
-| Card com dados completos | sales-pipeline | Cliente, telefone, cidade, tipo, valor, responsável, datas, atraso, origem | Clientes e membros | Joins clients/members/lead_sources | P1 | planejado |
-| Filtros, busca e indicador de atraso/parada | sales-pipeline | Encontrar oportunidades rapidamente | Kanban | Índices já criados | P1 | planejado |
-| Motivo de perda obrigatório | sales-pipeline | Não perder a causa de vendas perdidas | Kanban | Regra no banco (check/gatilho) | P1 | planejado |
+| Confirmar regra de "parada" (hoje 7 dias) e de "propostas pendentes" | sales-pipeline | Ajustar indicadores ao processo real da Lion | Decisão do responsável | Constante `STALLED_DAYS` em `domain/pipeline.ts` | P1 | em análise |
+| Restaurar oportunidade arquivada e lista de arquivadas | sales-pipeline | Recuperar card arquivado por engano | Funil | `archived_at = null` (RLS já permite) | P2 | planejado |
+| Atualização em tempo real (Supabase Realtime) | sales-pipeline | Ver movimentos de colegas na hora (hoje: a cada 30 s) | Publicação do schema crm no Realtime | Canal por empresa | P3 | planejado |
+| Ordenação manual dentro da coluna | sales-pipeline | Priorizar cards | Kanban | Coluna `position` em opportunities | P3 | planejado |
+| Previsão de vendas (forecast) | sales-pipeline / reports | Valor ponderado por etapa | Funil + relatórios | Probabilidade por etapa | P3 | planejado |
 | Etapas configuráveis | sales-pipeline | Admin renomeia/reordena/ativa etapas | Kanban | `crm.pipeline_stages` (já existe) | P2 | planejado |
 | Clientes: CRUD, CPF/CNPJ, CEP, duplicidade | clients | Cadastro completo integrado ao funil | — | `crm.clients` (já existe, com índice de duplicidade) | P2 | planejado |
 | Consulta de CEP | clients | Preencher endereço | CRUD de clientes | Serviço externo (ViaCEP ou similar), avaliar privacidade | P3 | em análise |

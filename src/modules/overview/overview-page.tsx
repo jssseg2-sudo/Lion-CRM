@@ -35,7 +35,7 @@ export function OverviewPage() {
           {greetingFor(now)}{firstName ? `, ${firstName}` : ""}.
         </h2>
         <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/75">
-          Este é o Lion CRM, o centro de gestão comercial da Lion Engenharia. A estrutura está pronta; o funil de vendas é a próxima entrega.
+          Este é o Lion CRM, o centro de gestão comercial da Lion Engenharia. O funil de vendas já está disponível; os próximos módulos chegam em seguida.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5"><Building2 className="size-4" aria-hidden /> {current.company_name}</span>

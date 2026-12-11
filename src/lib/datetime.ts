@@ -31,3 +31,26 @@ export function greetingFor(value: Date) {
   if (hour < 18) return "Boa tarde";
   return "Boa noite";
 }
+
+/** Deslocamento fixo de Fortaleza (sem horário de verão desde 2008). */
+export const APP_UTC_OFFSET = "-03:00";
+
+/** "YYYY-MM-DD" (data civil em Fortaleza) → início ou fim desse dia como Date. */
+export function fortalezaDayBoundary(day: string, edge: "start" | "end") {
+  return new Date(`${day}T${edge === "start" ? "00:00:00.000" : "23:59:59.999"}${APP_UTC_OFFSET}`);
+}
+
+/** Date → valor de <input type="datetime-local"> no horário de Fortaleza. */
+export function toFortalezaInput(date: Date) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/** Valor de <input type="datetime-local"> (horário de Fortaleza) → ISO em UTC. */
+export function fromFortalezaInput(value: string) {
+  return new Date(`${value}:00${APP_UTC_OFFSET}`).toISOString();
+}
