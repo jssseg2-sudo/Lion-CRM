@@ -24,7 +24,8 @@ if (!env.CRM_DEV_PROJECT_REF || !(env.VITE_SUPABASE_URL ?? "").includes(env.CRM_
   throw new Error("Recusado: o E2E só roda contra o projeto Supabase de desenvolvimento.");
 }
 
-const RUN = `[E2E] Cliente ${new Date().toISOString().slice(0, 16).replace("T", " ")} ${Math.random().toString(36).slice(2, 6)}`;
+const TAG = `e2e${Math.random().toString(36).slice(2, 8)}`;
+const RUN = `[E2E] Cliente ${new Date().toISOString().slice(0, 16).replace("T", " ")} ${TAG}`;
 
 /** CPF válido aleatório (evita colidir com execuções anteriores). */
 function randomCpf() {
@@ -140,11 +141,12 @@ test("mesmo CPF bloqueia e mesmo telefone avisa duplicidade", async () => {
 
 test("pesquisa encontra por nome e por CPF", async () => {
   const search = page.getByRole("searchbox", { name: "Pesquisar clientes" });
-  await search.fill(RUN.slice(6));
+  await search.fill(TAG);
+  await page.waitForURL((u) => u.searchParams.get("q") === TAG);
   await page.getByRole("table", { name: "Clientes" }).getByRole("link", { name: RUN }).waitFor();
   await search.fill(CPF.slice(0, 6));
+  await page.waitForURL((u) => u.searchParams.get("q") === CPF.slice(0, 6));
   await page.getByRole("table", { name: "Clientes" }).getByRole("link", { name: RUN }).waitFor();
-  assert.match(page.url(), /q=/, "a pesquisa fica na URL");
   await search.fill("zzzz-inexistente-zzzz");
   await page.getByText("Nenhum cliente encontrado").waitFor();
   await search.fill("");
@@ -192,7 +194,10 @@ test("nova oportunidade a partir da ficha já vem com o cliente e abre no funil"
   await sheet.getByRole("link", { name: "Ficha do cliente" }).waitFor();
   // Limpeza do funil: a oportunidade de teste sai do Kanban (continua ligada ao cliente).
   await sheet.getByRole("button", { name: "Arquivar" }).click();
-  await page.getByRole("dialog", { name: "Arquivar oportunidade?" }).getByRole("button", { name: "Arquivar" }).click();
+  const confirm = page.getByRole("dialog", { name: "Arquivar oportunidade?" });
+  await confirm.getByRole("button", { name: "Arquivar" }).click();
+  await confirm.waitFor({ state: "hidden" });
+  await page.getByText("Oportunidade arquivada").first().waitFor();
   await page.goto(clientUrl);
   await page.getByRole("tab", { name: /Oportunidades \(1\)/ }).click();
   await page.getByText("· arquivada", { exact: false }).waitFor();
@@ -204,7 +209,7 @@ test("vendedor não vê excluir; arquivar e restaurar funcionam", async () => {
   await page.getByRole("menuitem", { name: "Arquivar cliente" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Arquivar" }).click();
   await page.getByText("Arquivado", { exact: true }).first().waitFor();
-  await page.goto(`${BASE}/clientes?status=arquivados&q=${encodeURIComponent(RUN.slice(6))}`);
+  await page.goto(`${BASE}/clientes?status=arquivados&q=${TAG}`);
   await page.getByRole("table", { name: "Clientes" }).getByRole("link", { name: RUN }).click();
   await page.getByRole("button", { name: "Mais ações" }).click();
   await page.getByRole("menuitem", { name: "Restaurar cliente" }).click();
@@ -214,7 +219,7 @@ test("vendedor não vê excluir; arquivar e restaurar funcionam", async () => {
 test("celular: lista em cartões", async () => {
   const mobile = await context.newPage();
   await mobile.setViewportSize({ width: 390, height: 844 });
-  await mobile.goto(`${BASE}/clientes?q=${encodeURIComponent(RUN.slice(6))}`);
+  await mobile.goto(`${BASE}/clientes?q=${TAG}`);
   await mobile.getByRole("list", { name: "Clientes" }).getByText(RUN).waitFor();
   await shot("09-celular", mobile);
   await mobile.close();

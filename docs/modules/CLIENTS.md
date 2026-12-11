@@ -55,7 +55,7 @@ Utilitários compartilhados: `src/lib/brazil.ts` (máscaras e validação de tel
 
 ## Testes
 
-- Banco: `supabase/tests/crm-clients.test.ts` (18 testes: CPF/CNPJ, duplicidade, arquivar/restaurar, exclusão segura, isolamento, anon).
+- Banco: `supabase/tests/crm-clients.test.ts` (20 testes: CPF/CNPJ, duplicidade, arquivar/restaurar, exclusão segura, isolamento, anon).
 - Domínio: `tests/clients-domain.test.ts`.
 - E2E: `tests/e2e/clientes.e2e.ts` (lista, validações, cadastro, duplicidade, pesquisa, edição/histórico, observação, oportunidade a partir da ficha, arquivar/restaurar, celular, exclusão pelo admin).
 
