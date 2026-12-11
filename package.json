@@ -14,7 +14,9 @@
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\" \"supabase/tests/**/*.test.ts\"",
     "test:unit": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "test:db": "node --import tsx --test \"supabase/tests/**/*.test.ts\""
+    "test:db": "node --import tsx --test \"supabase/tests/**/*.test.ts\"",
+    "test:remote": "node --env-file=.env.test.local --import tsx --test --test-concurrency=1 supabase/tests/remote/crm-remote.spec.ts",
+    "build:teste": "tsc --noEmit && vite build --mode staging && node -e \"require('fs').copyFileSync('deploy/hostinger/.htaccess','dist/.htaccess')\""
   },
   "dependencies": {
     "@base-ui/react": "1.4.1",
