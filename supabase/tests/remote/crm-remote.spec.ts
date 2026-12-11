@@ -216,7 +216,8 @@ test("oportunidades: etapa de ganho preenche won_at", async () => {
 test("oportunidades: etapa de outra empresa é recusada", async () => {
   const stB = await db(users.adminB).from("pipeline_stages").select("id").eq("position", 1).single();
   const { error } = await db(users.sellerA).from("opportunities").update({ stage_id: stB.data!.id }).eq("id", oA);
-  assert.equal(error?.code, "23503");
+  // 23514 = validação do gatilho (etapa de outra empresa); 23503 = FK composta. Ambos recusam.
+  assert.ok(error && ["23503", "23514"].includes(error.code), `esperado 23503/23514, veio ${error?.code}`);
 });
 
 // ---------------- Atividades e notas ----------------
@@ -258,4 +259,132 @@ test("histórico: somente leitura e isolado por empresa", async () => {
 test("public: usuários do CRM não alteram tabelas do Lion-systems", async () => {
   const { data } = await users.adminA.c!.from("companies").update({ name: "Hack" }).eq("id", A).select();
   assert.equal((data ?? []).length, 0);
+});
+
+// ---------------- Fase 05: membros e configurações do funil ----------------
+// Só leem ou fazem mudanças que desfazem no próprio teste (try/finally).
+type MemberRowRemote = { user_id: string; email: string | null; full_name: string | null; commercial_role: string; is_active: boolean; has_access: boolean };
+
+test("fase05 membros: admin lista nome e e-mail; vendedor lista sem e-mail", async () => {
+  const adm = await db(users.adminA).rpc("list_company_members", { p_company_id: A });
+  assert.equal(adm.error, null);
+  const rows = adm.data as MemberRowRemote[];
+  assert.ok(rows.some((m) => m.user_id === users.adminA.id && m.email === users.adminA.email));
+  assert.ok(rows.some((m) => m.user_id === users.sellerA.id));
+  const sel = await db(users.sellerA).rpc("list_company_members", { p_company_id: A });
+  assert.equal(sel.error, null);
+  assert.ok((sel.data as MemberRowRemote[]).length >= 2);
+  assert.ok((sel.data as MemberRowRemote[]).every((m) => m.email === null));
+});
+test("fase05 membros: outra empresa, sem associação e anônimo não listam", async () => {
+  for (const u of [users.adminB, users.noMember, users.inactive]) {
+    const r = await db(u).rpc("list_company_members", { p_company_id: A });
+    assert.ok(r.error || (r.data as unknown[]).length === 0, "não pode listar membros de outra empresa");
+  }
+  const anon = await mk().schema("crm").rpc("list_company_members", { p_company_id: A });
+  assert.ok(anon.error);
+});
+test("fase05 membros: só admin lista candidatos e gerencia", async () => {
+  const ok = await db(users.adminA).rpc("list_addable_users", { p_company_id: A });
+  assert.equal(ok.error, null);
+  assert.ok(Array.isArray(ok.data));
+  assert.ok(!(ok.data as { user_id: string }[]).some((u) => u.user_id === users.sellerA.id), "quem já é membro não é candidato");
+  assert.ok((await db(users.sellerA).rpc("list_addable_users", { p_company_id: A })).error);
+  assert.ok((await db(users.adminB).rpc("list_addable_users", { p_company_id: A })).error);
+  assert.ok((await db(users.sellerA).rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller" })).error);
+  assert.ok((await db(users.sellerA).rpc("update_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "admin" })).error);
+  assert.ok((await db(users.sellerA).rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: false })).error);
+  assert.ok((await db(users.adminB).rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: false })).error);
+});
+test("fase05 membros: editar cargo do vendedor e voltar ao estado original", async () => {
+  const a = db(users.adminA);
+  const before = ((await a.rpc("list_company_members", { p_company_id: A })).data as (MemberRowRemote & { job_title: string | null })[])
+    .find((m) => m.user_id === users.sellerA.id)!;
+  try {
+    const up = await a.rpc("update_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "seller", p_job_title: `  Cargo ${RUN}  ` });
+    assert.equal(up.error, null);
+    assert.equal(up.data.job_title, `Cargo ${RUN}`);
+    const off = await a.rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: false });
+    assert.equal(off.error, null);
+    assert.equal(off.data.is_active, false);
+  } finally {
+    await a.rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: true });
+    await a.rpc("update_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: before.commercial_role, p_job_title: before.job_title });
+  }
+  const after = ((await a.rpc("list_company_members", { p_company_id: A })).data as MemberRowRemote[]).find((m) => m.user_id === users.sellerA.id)!;
+  assert.equal(after.is_active, true);
+});
+test("fase05 membros: incluir quem não é membro, ou ser recusado sem vínculo, e limpar", async () => {
+  const a = db(users.adminA);
+  const r = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller", p_job_title: RUN });
+  try {
+    if (r.error) {
+      // sem vínculo ativo com a empresa: recusado com a dica estável
+      assert.equal(r.error.hint, "not_linked");
+    } else {
+      assert.equal(r.data.commercial_role, "seller");
+      const dup = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller" });
+      assert.equal(dup.error?.hint, "already_member");
+    }
+  } finally {
+    if (!r.error) await a.from("members").delete().eq("company_id", A).eq("user_id", users.noMember.id);
+  }
+  const still = await a.rpc("list_company_members", { p_company_id: A });
+  assert.ok(!(still.data as MemberRowRemote[]).some((m) => m.user_id === users.noMember.id), "limpeza deve remover o membro de teste");
+});
+test("fase05 membros: último administrador não é desativado nem rebaixado (PT409)", async () => {
+  for (const [admin, company] of [[users.adminA, A], [users.adminB, B]] as const) {
+    const c = db(admin);
+    const list = (await c.rpc("list_company_members", { p_company_id: company })).data as MemberRowRemote[];
+    const effective = list.filter((m) => m.commercial_role === "admin" && m.is_active && m.has_access);
+    // só tenta quando a empresa de teste tem exatamente um admin efetivo (senão a ação seria válida)
+    if (effective.length !== 1) continue;
+    const off = await c.rpc("set_member_active", { p_company_id: company, p_user_id: admin.id, p_is_active: false });
+    assert.equal(off.error?.code, "PT409");
+    assert.equal(off.error?.hint, "last_admin");
+    const down = await c.rpc("update_member", { p_company_id: company, p_user_id: admin.id, p_commercial_role: "seller" });
+    assert.equal(down.error?.code, "PT409");
+    assert.equal(down.error?.hint, "last_admin");
+  }
+});
+
+test("fase05 is_active_member: só responde sobre a própria empresa", async () => {
+  const own = await db(users.adminA).rpc("is_active_member", { p_company_id: A, p_user_id: users.sellerA.id });
+  assert.equal(own.error, null);
+  assert.equal(own.data, true);
+  const other = await db(users.adminB).rpc("is_active_member", { p_company_id: A, p_user_id: users.sellerA.id });
+  assert.notEqual(other.data, true, "admin da B não pode sondar a empresa A");
+  const none = await db(users.noMember).rpc("is_active_member", { p_company_id: A, p_user_id: users.sellerA.id });
+  assert.notEqual(none.data, true);
+});
+
+test("fase05 configurações: membro lê, só admin grava, valida e isola por empresa", async () => {
+  const a = db(users.adminA);
+  const original = (await a.from("company_settings").select("stalled_days,proposal_stage_keys").eq("company_id", A).maybeSingle()).data;
+  try {
+    const seller = await db(users.sellerA).from("company_settings").select("company_id").eq("company_id", A);
+    assert.equal(seller.error, null);
+    assert.ok((await db(users.sellerA).from("company_settings").upsert({ company_id: A, stalled_days: 3 }, { onConflict: "company_id" })).error);
+
+    assert.equal((await db(users.adminB).from("company_settings").select("company_id").eq("company_id", A)).data!.length, 0);
+    assert.ok((await db(users.adminB).from("company_settings").upsert({ company_id: A, stalled_days: 3 }, { onConflict: "company_id" })).error);
+    assert.ok((await mk().schema("crm").from("company_settings").select("company_id")).error);
+
+    const bad = await a.from("company_settings").upsert({ company_id: A, stalled_days: 0 }, { onConflict: "company_id" });
+    assert.ok(bad.error);
+    const badKey = await a.from("company_settings").upsert({ company_id: A, stalled_days: 9, proposal_stage_keys: ["nao_existe"] }, { onConflict: "company_id" });
+    assert.ok(badKey.error);
+
+    const ok = await a.from("company_settings")
+      .upsert({ company_id: A, stalled_days: 10, proposal_stage_keys: ["proposal_sent"] }, { onConflict: "company_id" })
+      .select("stalled_days,proposal_stage_keys").single();
+    assert.equal(ok.error, null);
+    assert.equal(ok.data!.stalled_days, 10);
+    assert.deepEqual(ok.data!.proposal_stage_keys, ["proposal_sent"]);
+    const seen = await db(users.sellerA).from("company_settings").select("stalled_days").eq("company_id", A).single();
+    assert.equal(seen.data!.stalled_days, 10);
+  } finally {
+    if (original) await a.from("company_settings").upsert({ company_id: A, ...original }, { onConflict: "company_id" });
+    else await a.from("company_settings").delete().eq("company_id", A);
+  }
 });
