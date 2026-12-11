@@ -89,7 +89,8 @@ export function useCreateOpportunity() {
       svc.createOpportunity(companyId, args.clientId, args.client, args.opportunity),
     onSuccess: () => {
       notify.success("Oportunidade criada");
-      qc.invalidateQueries({ queryKey: pipelineKeys.opportunities(companyId) });
+      // Prefixo comum ["crm"]: a lista e a ficha de clientes também mostram oportunidades.
+      qc.invalidateQueries({ queryKey: ["crm"] });
     },
     onError: (error) => notify.error("Não foi possível criar", error.message),
   });
@@ -104,7 +105,7 @@ function useDetailMutation<T>(opportunityId: string, fn: (input: T) => Promise<u
     onSuccess: () => notify.success(success),
     onError: (error) => notify.error("Não foi possível salvar", error.message),
     onSettled: () => {
-      qc.invalidateQueries({ queryKey: pipelineKeys.opportunities(companyId) });
+      qc.invalidateQueries({ queryKey: ["crm"] });
       qc.invalidateQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
     },
   });

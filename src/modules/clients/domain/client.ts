@@ -3,7 +3,7 @@
  * O banco repete as regras críticas (formato, CPF/CNPJ, unicidade do
  * documento); aqui elas viram mensagens amigáveis antes de salvar.
  */
-import { isValidCnpj, isValidCpf, isValidUf, onlyDigits } from "../../../lib/brazil.ts";
+import { isValidCnpj, isValidCpf, isValidUf, normalizeDocument, onlyDigits } from "../../../lib/brazil.ts";
 import type { Client, ClientType, DuplicateReason } from "../types.ts";
 
 export type ClientFormValues = {
@@ -55,7 +55,7 @@ export function toPayload(v: ClientFormValues): ClientPayload {
   return {
     client_type: v.client_type,
     name: v.name.trim().replace(/\s+/g, " "),
-    document: digits(v.document),
+    document: normalizeDocument(v.document, v.client_type) || null,
     phone: digits(v.phone),
     whatsapp: digits(v.whatsapp),
     email: text(v.email)?.toLowerCase() ?? null,
@@ -98,7 +98,7 @@ export function validateClient(v: ClientFormValues) {
 
   if (p.document) {
     if (v.client_type === "pf" && !isValidCpf(p.document)) errors.document = "CPF inválido. Confira os 11 dígitos.";
-    if (v.client_type === "pj" && !isValidCnpj(p.document)) errors.document = "CNPJ inválido. Confira os 14 dígitos.";
+    if (v.client_type === "pj" && !isValidCnpj(p.document)) errors.document = "CNPJ inválido. Confira as 14 posições (números ou letras).";
   }
   for (const f of ["phone", "whatsapp"] as const) {
     const d = p[f];
@@ -146,9 +146,13 @@ export function duplicateQuery(p: ClientPayload) {
 }
 
 // --- Pesquisa e endereço ----------------------------------------------------------
-/** Remove caracteres que quebram o filtro or() do PostgREST. */
+/**
+ * Remove caracteres que quebram o filtro or() do PostgREST (vírgula,
+ * parênteses, aspas, curingas). O ponto é seguro no valor e fica, para
+ * pesquisar e-mails e nomes como "J.S. Engenharia".
+ */
 export function sanitizeSearch(query: string) {
-  return query.replace(/[%,()*"\\:.]/g, " ").replace(/\s+/g, " ").trim();
+  return query.replace(/[%,()*"\\:_]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function formatAddress(c: Pick<Client, "street" | "street_number" | "district" | "city" | "state">) {

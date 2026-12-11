@@ -19,7 +19,7 @@ const U = {
 } as const;
 
 const CPF = { ok: "52998224725", ok2: "11144477735", bad: "52998224724", same: "11111111111" };
-const CNPJ = { ok: "11222333000181", bad: "11222333000182" };
+const CNPJ = { ok: "11222333000181", bad: "11222333000182", alfa: "12ABC34501DE35", alfaBad: "12ABC34501DE36" };
 
 let db: PGlite;
 const as = <T>(user: keyof typeof U, fn: () => Promise<T>) => asUser(db, { sub: U[user] }, fn);
@@ -68,13 +68,22 @@ before(async () => {
 
 describe("CPF/CNPJ", () => {
   test("banco e app concordam nos dígitos verificadores", async () => {
-    for (const doc of [CPF.ok, CPF.ok2, CPF.bad, CPF.same, CNPJ.ok, CNPJ.bad, "123", "00000000000000"]) {
+    for (const doc of [CPF.ok, CPF.ok2, CPF.bad, CPF.same, CNPJ.ok, CNPJ.bad, CNPJ.alfa, CNPJ.alfaBad, "123", "00000000000000", "AAAAAAAAAAAAAA"]) {
       const r = await one<{ v: boolean }>("select crm.is_valid_cpf_cnpj($1) as v", [doc]);
       const app = doc.length === 11 ? isValidCpf(doc) : isValidCnpj(doc);
       assert.equal(r.v, app, doc);
     }
     assert.equal((await one<{ v: boolean }>("select crm.is_valid_cpf_cnpj($1) as v", [CPF.ok])).v, true);
     assert.equal((await one<{ v: boolean }>("select crm.is_valid_cpf_cnpj($1) as v", [CNPJ.ok])).v, true);
+  });
+
+  test("aceita CNPJ alfanumérico (desde 07/2026), normaliza minúsculas e recusa DV errado", async () => {
+    const c = await insertClient("bruno", { name: "Empresa Nova", client_type: "pj", document: "12abc34501de35" });
+    const doc = await one<{ document: string }>("select document from crm.clients where id = $1", [c.id]);
+    assert.equal(doc.document, CNPJ.alfa);
+    assert.match(await errorOf(insertClient("bruno", { name: "Alfa errado", client_type: "pj", document: CNPJ.alfaBad })) ?? "", /CPF\/CNPJ inválido/);
+    const r = await dups("bruno", { document: "12.abc.345/01de-35" });
+    assert.equal(r[0]?.id, c.id, "duplicidade normaliza máscara e caixa");
   });
 
   test("recusa CPF com dígito errado ou repetido, e documento incoerente com o tipo", async () => {
@@ -179,6 +188,18 @@ describe("excluir", () => {
     assert.equal(await count("select 1 from crm.clients where id = $1", [c.id]), 0);
     assert.equal(await count("select 1 from crm.notes where client_id = $1", [c.id]), 0);
     assert.equal(await count("select 1 from crm.audit_log where entity_type = 'client' and entity_id = $1 and action = 'deleted' and actor_id = $2", [c.id, U.alice]), 1, "o histórico guarda a exclusão");
+  });
+
+  test("não apaga observação de oportunidade de outro cliente (recusa)", async () => {
+    const opp = await as("bruno", () => one<{ id: string; client_id: string }>(
+      "select * from crm.create_opportunity($1, null, $2::jsonb, $3::jsonb)",
+      [A, JSON.stringify({ name: "Cliente original" }), JSON.stringify({ title: "Projeto trocado" })]));
+    await as("bruno", () => db.query("insert into crm.notes (company_id, opportunity_id, client_id, body) values ($1, $2, $3, 'nota da oportunidade')", [A, opp.id, opp.client_id]));
+    const other = await insertClient("bruno", { name: "Cliente novo da oportunidade" });
+    await as("bruno", () => db.query("update crm.opportunities set client_id = $1 where id = $2", [other.id, opp.id]));
+    const err = await errorOf(as("alice", () => db.query("select crm.delete_client($1)", [opp.client_id])));
+    assert.match(err ?? "", /Arquive em vez de excluir/);
+    assert.equal(await count("select 1 from crm.notes where opportunity_id = $1", [opp.id]), 1);
   });
 
   test("recusa (409) quando há oportunidade, mesmo arquivada", async () => {

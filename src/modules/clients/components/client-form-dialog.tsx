@@ -47,7 +47,11 @@ export function ClientFormDialog({ open, onOpenChange, client, onSaved }: {
   const payload = useMemo(() => toPayload(form), [form]);
   const dups = useDuplicateCheck(payload, client?.id ?? null, open);
   const duplicates = dups.data ?? [];
-  const blocking = duplicates.find(isBlockingDuplicate);
+  // Documento igual a cliente ativo só bloqueia se este cadastro estiver ativo
+  // (ou for novo) ou se o documento foi alterado: o índice único é parcial.
+  const documentChanged = (client?.document ?? null) !== payload.document;
+  const canBlock = !client || client.archived_at === null || documentChanged;
+  const blocking = canBlock ? duplicates.find(isBlockingDuplicate) : undefined;
 
   const set = <K extends ClientField>(k: K, v: ClientFormValues[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -86,7 +90,13 @@ export function ClientFormDialog({ open, onOpenChange, client, onSaved }: {
             <div role="radiogroup" aria-label="Tipo de cliente" className="flex gap-1 self-start rounded-xl bg-muted p-1">
               {(["pf", "pj"] as const).map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={form.client_type === t}
-                  onClick={() => { set("client_type", t); set("document", maskDocument(form.document, t)); }}
+                  onClick={() => {
+                    set("client_type", t);
+                    // Não corta o que foi digitado: se não couber no novo tipo, deixa para a validação apontar.
+                    const raw = form.document.toUpperCase().replace(/[^0-9A-Z]/g, "");
+                    const fits = t === "pf" ? /^\d{0,11}$/.test(raw) : raw.length <= 14;
+                    set("document", fits ? maskDocument(raw, t) : raw);
+                  }}
                   className={cn(
                     "rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                     form.client_type === t && "bg-surface text-foreground shadow-card",
@@ -101,14 +111,14 @@ export function ClientFormDialog({ open, onOpenChange, client, onSaved }: {
                   onChange={(e) => set("name", e.currentTarget.value)} />
               </FormField>
               <FormField label={form.client_type === "pj" ? "CNPJ" : "CPF"} htmlFor="cf-document" error={errors.document} hint="Opcional">
-                <Input {...field("document")} inputMode="numeric" autoComplete="off" value={form.document}
+                <Input {...field("document")} inputMode={form.client_type === "pf" ? "numeric" : "text"} autoComplete="off" value={form.document}
                   placeholder={form.client_type === "pj" ? "00.000.000/0000-00" : "000.000.000-00"}
                   onChange={(e) => set("document", maskDocument(e.currentTarget.value, form.client_type))} />
               </FormField>
             </div>
           </fieldset>
 
-          {duplicates.length > 0 ? <DuplicateWarning duplicates={duplicates} onNavigate={() => onOpenChange(false)} /> : null}
+          {duplicates.length > 0 ? <DuplicateWarning duplicates={duplicates} blocking={Boolean(blocking)} onNavigate={() => onOpenChange(false)} /> : null}
 
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Contato</legend>
@@ -185,10 +195,11 @@ export function ClientFormDialog({ open, onOpenChange, client, onSaved }: {
 }
 
 /** Lista de cadastros parecidos com link para a ficha de cada um. */
-export function DuplicateWarning({ duplicates, onNavigate }: { duplicates: ClientDuplicate[]; onNavigate?: () => void }) {
-  const blocking = duplicates.some(isBlockingDuplicate);
+export function DuplicateWarning({ duplicates, blocking, onNavigate }: {
+  duplicates: ClientDuplicate[]; blocking: boolean; onNavigate?: () => void;
+}) {
   return (
-    <div role="region" aria-label="Possíveis duplicidades"
+    <div role="region" aria-label="Possíveis duplicidades" aria-live="polite"
       className={cn("rounded-xl border p-3", blocking ? "border-danger/40 bg-danger/8" : "border-warning/40 bg-warning/8")}>
       <p className={cn("mb-2 flex items-center gap-2 text-xs font-medium", blocking ? "text-danger" : "text-warning")}>
         <AlertTriangle className="size-4 shrink-0" aria-hidden />

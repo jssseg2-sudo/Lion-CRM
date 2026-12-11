@@ -19,6 +19,12 @@ test("CPF e CNPJ: dígitos verificadores, máscara e repetidos", () => {
   assert.equal(formatDocument("11222333000181"), "11.222.333/0001-81");
   assert.equal(maskDocument("5299822", "pf"), "529.982.2");
   assert.equal(maskDocument("112223330001819999", "pj"), "11.222.333/0001-81");
+  // CNPJ alfanumérico (exemplo oficial do Serpro)
+  assert.equal(isValidCnpj("12.ABC.345/01DE-35"), true);
+  assert.equal(isValidCnpj("12.ABC.345/01DE-36"), false);
+  assert.equal(maskDocument("12abc34501de35", "pj"), "12.ABC.345/01DE-35");
+  assert.equal(maskDocument("12abc", "pf"), "12");
+  assert.equal(formatDocument("12ABC34501DE35"), "12.ABC.345/01DE-35");
 });
 
 test("telefone, CEP e UF", () => {
@@ -67,7 +73,8 @@ test("duplicidade: só documento de cliente ativo bloqueia; consulta só com dad
 });
 
 test("pesquisa sanitizada, endereço e textos do histórico", () => {
-  assert.equal(sanitizeSearch(" a,b(c)%d.e "), "a b c d e");
+  assert.equal(sanitizeSearch(" a,b(c)%d_e "), "a b c d e");
+  assert.equal(sanitizeSearch("joao@gmail.com"), "joao@gmail.com");
   assert.equal(formatAddress({ street: "Rua A", street_number: "10", district: "Centro", city: "Fortaleza", state: "CE" }), "Rua A, 10 · Centro · Fortaleza/CE");
   assert.equal(clientChangesLabel({ phone: {}, city: {}, updated_at: {} }), "Alterou telefone, cidade");
   assert.equal(auditActionLabel({ entity_type: "client", action: "updated", changes: { archived_at: { old: "2026-12-01", new: null } } }), "Cliente restaurado");

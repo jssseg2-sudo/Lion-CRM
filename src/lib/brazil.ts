@@ -40,8 +40,18 @@ export function maskPhone(input: string) {
 }
 
 // --- CPF / CNPJ ------------------------------------------------------------
+// Desde julho de 2026 a Receita emite CNPJ alfanumérico (IN RFB 2.229/2024):
+// 12 posições [0-9A-Z] + 2 dígitos verificadores numéricos. Cada posição vale
+// o código ASCII menos 48 (0-9 → 0-9; A-Z → 17-42), com os pesos de sempre.
+
 function allSame(d: string) {
-  return /^(\d)\1*$/.test(d);
+  return /^(.)\1*$/.test(d);
+}
+
+/** Normaliza o documento: CPF só dígitos; CNPJ dígitos e letras maiúsculas. */
+export function normalizeDocument(value: string | null | undefined, type: "pf" | "pj") {
+  const v = (value ?? "").toUpperCase();
+  return type === "pf" ? v.replace(/\D/g, "").slice(0, 11) : v.replace(/[^0-9A-Z]/g, "").slice(0, 14);
 }
 
 export function isValidCpf(value: string | null | undefined) {
@@ -58,9 +68,9 @@ export function isValidCpf(value: string | null | undefined) {
 }
 
 export function isValidCnpj(value: string | null | undefined) {
-  const d = onlyDigits(value);
-  if (d.length !== 14 || allSame(d)) return false;
-  const n = [...d].map(Number);
+  const d = normalizeDocument(value, "pj");
+  if (!/^[0-9A-Z]{12}[0-9]{2}$/.test(d) || allSame(d)) return false;
+  const n = [...d].map((c) => c.charCodeAt(0) - 48);
   const check = (len: number) => {
     const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const s = weights.reduce((acc, w, i) => acc + w * n[i], 0);
@@ -71,15 +81,15 @@ export function isValidCnpj(value: string | null | undefined) {
 }
 
 export function formatDocument(value: string | null | undefined) {
-  const d = onlyDigits(value);
-  if (d.length === 11) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  const d = (value ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  if (d.length === 11 && /^\d+$/.test(d)) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
   if (d.length === 14) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
   return d;
 }
 
-/** Máscara enquanto digita, conforme o tipo (CPF para PF, CNPJ para PJ). */
+/** Máscara enquanto digita, conforme o tipo (CPF para PF, CNPJ, inclusive alfanumérico, para PJ). */
 export function maskDocument(input: string, type: "pf" | "pj") {
-  const d = onlyDigits(input).slice(0, type === "pf" ? 11 : 14);
+  const d = normalizeDocument(input, type);
   if (type === "pf") {
     if (d.length <= 3) return d;
     if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;

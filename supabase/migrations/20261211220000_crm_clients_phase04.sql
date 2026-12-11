@@ -1,7 +1,9 @@
 -- =====================================================================
 -- Lion CRM · Migration 008 · Clientes (Fase 04)
 -- ---------------------------------------------------------------------
--- 1. crm.is_valid_cpf_cnpj(): dígitos verificadores de CPF/CNPJ.
+-- 1. crm.is_valid_cpf_cnpj(): dígitos verificadores de CPF/CNPJ, inclusive
+--    o CNPJ alfanumérico emitido pela Receita desde julho de 2026
+--    (IN RFB 2.229/2024): 12 posições [0-9A-Z] + 2 dígitos numéricos.
 -- 2. Gatilho de validação do cliente: documento válido e coerente com o
 --    tipo (PF = CPF, PJ = CNPJ), checado só quando o documento muda, para
 --    não travar registros antigos.
@@ -17,6 +19,11 @@
 -- ---------------------------------------------------------------------
 -- 1. Validação de CPF/CNPJ
 -- ---------------------------------------------------------------------
+-- O formato aceito passa a incluir o CNPJ alfanumérico (letras maiúsculas).
+ALTER TABLE crm.clients DROP CONSTRAINT clients_document_check;
+ALTER TABLE crm.clients ADD CONSTRAINT clients_document_check
+  CHECK (document IS NULL OR document ~ '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$');
+
 CREATE OR REPLACE FUNCTION crm.is_valid_cpf_cnpj(p_document text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -31,14 +38,15 @@ DECLARE
   w2  int[] := ARRAY[6,5,4,3,2,9,8,7,6,5,4,3,2];
   i   int;
 BEGIN
-  IF p_document IS NULL OR p_document !~ '^([0-9]{11}|[0-9]{14})$' THEN
+  IF p_document IS NULL OR p_document !~ '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$' THEN
     RETURN false;
   END IF;
   -- Sequências repetidas (000..., 111...) passam no cálculo, mas são inválidas.
+  -- Cada posição vale ascii - 48 (0-9 → 0-9; A-Z → 17-42), como define a Receita.
   IF p_document ~ '^(.)\1*$' THEN
     RETURN false;
   END IF;
-  SELECT array_agg(substr(p_document, n, 1)::int ORDER BY n) INTO d
+  SELECT array_agg(ascii(substr(p_document, n, 1)) - 48 ORDER BY n) INTO d
     FROM generate_series(1, length(p_document)) AS n;
 
   IF length(p_document) = 11 THEN
@@ -62,7 +70,7 @@ BEGIN
   RETURN r = d[14];
 END;
 $$;
-COMMENT ON FUNCTION crm.is_valid_cpf_cnpj(text) IS 'true quando o texto (só dígitos) é um CPF (11) ou CNPJ (14) com dígitos verificadores corretos.';
+COMMENT ON FUNCTION crm.is_valid_cpf_cnpj(text) IS 'true quando o texto é um CPF (11 dígitos) ou CNPJ (14 posições, numérico ou alfanumérico) com dígitos verificadores corretos.';
 
 -- ---------------------------------------------------------------------
 -- 2. Gatilho de validação do cliente
@@ -77,6 +85,10 @@ BEGIN
   IF NEW.email IS NOT NULL THEN
     NEW.email := lower(btrim(NEW.email));
     IF NEW.email = '' THEN NEW.email := NULL; END IF;
+  END IF;
+
+  IF NEW.document IS NOT NULL THEN
+    NEW.document := NULLIF(upper(btrim(NEW.document)), '');
   END IF;
 
   IF NEW.document IS NOT NULL
@@ -132,8 +144,9 @@ STABLE
 SET search_path = ''
 AS $$
   WITH input AS (
-    SELECT NULLIF(btrim(p_document), '') AS doc,
-           array_remove(ARRAY[NULLIF(btrim(p_phone), ''), NULLIF(btrim(p_whatsapp), '')], NULL) AS phones,
+    SELECT NULLIF(upper(regexp_replace(p_document, '[^0-9A-Za-z]', '', 'g')), '') AS doc,
+           array_remove(ARRAY[NULLIF(regexp_replace(p_phone, '\D', '', 'g'), ''),
+                              NULLIF(regexp_replace(p_whatsapp, '\D', '', 'g'), '')], NULL) AS phones,
            NULLIF(lower(btrim(p_email)), '') AS mail,
            NULLIF(lower(regexp_replace(btrim(p_name), '\s+', ' ', 'g')), '') AS nm
   ),
@@ -167,7 +180,9 @@ COMMENT ON FUNCTION crm.find_client_duplicates(uuid, text, text, text, text, tex
 -- Só administradores (a RLS de DELETE também exige). Recusa com PT409
 -- (HTTP 409) se o cliente tiver oportunidades, inclusive arquivadas: o
 -- caminho, nesse caso, é arquivar. Observações e atividades ligadas só ao
--- cliente saem junto; o histórico (crm.audit_log) guarda tudo.
+-- cliente (sem oportunidade) saem junto; se houver alguma ligada a uma
+-- oportunidade (de outro cliente, após troca de cliente), também recusa.
+-- O histórico (crm.audit_log) guarda tudo.
 CREATE OR REPLACE FUNCTION crm.delete_client(p_client_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -188,8 +203,14 @@ BEGIN
       USING ERRCODE = 'PT409', HINT = 'client_has_opportunities';
   END IF;
 
-  DELETE FROM crm.notes n      WHERE n.company_id = v_company AND n.client_id = p_client_id;
-  DELETE FROM crm.activities a WHERE a.company_id = v_company AND a.client_id = p_client_id;
+  IF EXISTS (SELECT 1 FROM crm.notes n WHERE n.company_id = v_company AND n.client_id = p_client_id AND n.opportunity_id IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM crm.activities a WHERE a.company_id = v_company AND a.client_id = p_client_id AND a.opportunity_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'Este cliente tem registros ligados a oportunidades. Arquive em vez de excluir.'
+      USING ERRCODE = 'PT409', HINT = 'client_has_opportunities';
+  END IF;
+
+  DELETE FROM crm.notes n      WHERE n.company_id = v_company AND n.client_id = p_client_id AND n.opportunity_id IS NULL;
+  DELETE FROM crm.activities a WHERE a.company_id = v_company AND a.client_id = p_client_id AND a.opportunity_id IS NULL;
   DELETE FROM crm.clients c    WHERE c.company_id = v_company AND c.id = p_client_id;
 END;
 $$;

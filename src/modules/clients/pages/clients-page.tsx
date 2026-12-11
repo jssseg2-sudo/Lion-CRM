@@ -1,6 +1,6 @@
 import { Building2, ChevronLeft, ChevronRight, Phone, Plus, Search, UserRound, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,15 +14,21 @@ import { useClients, useDebounced, useLeadSources } from "../hooks/use-clients";
 import { CLIENTS_PAGE_SIZE, EMPTY_CLIENT_FILTERS, type ClientListFilters } from "../services/clients-service";
 import type { ClientListItem } from "../types";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Filtros guardados na URL: voltar da ficha mantém a pesquisa. */
 function useUrlFilters(): [ClientListFilters, (patch: Partial<ClientListFilters>) => void] {
   const [params, setParams] = useSearchParams();
+  // Valores da URL validados: parâmetro inválido vira o padrão (sem erro do banco).
+  const tipo = params.get("tipo");
+  const origem = params.get("origem") ?? "";
+  const pagina = Number.parseInt(params.get("pagina") ?? "1", 10);
   const filters: ClientListFilters = {
     search: params.get("q") ?? "",
-    type: (params.get("tipo") as ClientListFilters["type"]) ?? "all",
-    sourceId: params.get("origem") ?? "all",
+    type: tipo === "pf" || tipo === "pj" ? tipo : "all",
+    sourceId: UUID_RE.test(origem) ? origem : "all",
     status: params.get("status") === "arquivados" ? "archived" : "active",
-    page: Math.max(0, Number(params.get("pagina") ?? "1") - 1) || 0,
+    page: Number.isFinite(pagina) && pagina > 1 ? pagina - 1 : 0,
   };
   const update = (patch: Partial<ClientListFilters>) => {
     const next = { ...filters, page: 0, ...patch };
@@ -51,10 +57,23 @@ export function ClientsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced]);
 
+  // URL mudou por fora (link da barra lateral, voltar do navegador): o campo acompanha.
+  useEffect(() => {
+    setSearchText((current) => (current === filters.search || debounced !== current ? current : filters.search));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.search]);
+
   const list = useClients(filters);
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE));
+
+  // Página além do fim (ex.: cliente arquivado na última página): volta para a última.
+  useEffect(() => {
+    if (list.data && total > 0 && filters.page >= pages) update({ page: pages - 1 });
+    else if (list.error && filters.page > 0) update({ page: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.data, list.error, total, pages, filters.page]);
   const hasFilters = filters.search !== "" || filters.type !== "all" || filters.sourceId !== "all" || filters.status !== "active";
 
   return (
@@ -154,10 +173,11 @@ export function ClientsPage() {
 
 function TypeIcon({ type }: { type: ClientListItem["client_type"] }) {
   const Icon = type === "pj" ? Building2 : UserRound;
-  return <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={CLIENT_TYPE_LABEL[type]} />;
+  return <Icon role="img" className="size-4 shrink-0 text-muted-foreground" aria-label={CLIENT_TYPE_LABEL[type]} />;
 }
 
 function ClientsTable({ rows, sourcesById }: { rows: ClientListItem[]; sourcesById: Map<string, string> }) {
+  const back = useLocation().search;
   return (
     <div className="hidden md:block">
       <Table aria-label="Clientes">
@@ -175,7 +195,7 @@ function ClientsTable({ rows, sourcesById }: { rows: ClientListItem[]; sourcesBy
           {rows.map((c) => (
             <TableRow key={c.id} className="relative">
               <TableCell>
-                <Link to={`/clientes/${c.id}`}
+                <Link to={`/clientes/${c.id}`} state={{ back }}
                   className="flex items-center gap-2 font-medium outline-none after:absolute after:inset-0 focus-visible:underline">
                   <TypeIcon type={c.client_type} />
                   <span className="truncate">{c.name}</span>
@@ -202,11 +222,12 @@ function ClientsTable({ rows, sourcesById }: { rows: ClientListItem[]; sourcesBy
 }
 
 function ClientCards({ rows }: { rows: ClientListItem[] }) {
+  const back = useLocation().search;
   return (
     <ul className="flex flex-col gap-2 md:hidden" aria-label="Clientes">
       {rows.map((c) => (
         <li key={c.id}>
-          <Link to={`/clientes/${c.id}`}
+          <Link to={`/clientes/${c.id}`} state={{ back }}
             className="flex flex-col gap-1 rounded-xl border border-border/70 bg-surface p-4 shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <span className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 font-medium"><TypeIcon type={c.client_type} /><span className="truncate">{c.name}</span></span>

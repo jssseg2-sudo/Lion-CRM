@@ -3,7 +3,7 @@ import {
   Pencil, Phone, Plus, Trash2, UserRound,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,20 +24,22 @@ import {
 import { ClientError } from "../services/clients-service";
 import type { Client, ClientAuditEntry, ClientNote, ClientOpportunity } from "../types";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dt = (iso: string) => formatDateTime(iso);
 type Names = Map<string, string>;
 
 export function ClientDetailPage() {
   const { id = "" } = useParams();
-  const q = useClientDetail(id);
+  const validId = UUID_RE.test(id);
+  const q = useClientDetail(validId ? id : "");
   const directory = useDirectory();
   const names: Names = useMemo(
     () => new Map((directory.data ?? []).map((m) => [m.user_id, m.full_name || m.email || "Membro"])),
     [directory.data],
   );
 
-  if (q.isPending) {
+  if (validId && q.isPending) {
     return (
       <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando cliente">
         <Skeleton className="h-24 rounded-2xl" />
@@ -45,14 +47,14 @@ export function ClientDetailPage() {
       </div>
     );
   }
-  if (q.error) {
+  if (validId && q.error) {
     return (
       <ErrorState title="Não foi possível carregar o cliente" description={q.error.message}>
         <Button variant="secondary" onClick={() => q.refetch()}>Tentar de novo</Button>
       </ErrorState>
     );
   }
-  if (!q.data) {
+  if (!validId || !q.data) {
     return (
       <EmptyState icon={UserRound} title="Cliente não encontrado" description="Ele pode ter sido excluído ou pertencer a outra empresa.">
         <Link to="/clientes" className={buttonVariants({ variant: "secondary" })}><ArrowLeft /> Voltar para clientes</Link>
@@ -68,6 +70,7 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
   client: Client; opportunities: ClientOpportunity[]; notes: ClientNote[]; history: ClientAuditEntry[]; names: Names;
 }) {
   const navigate = useNavigate();
+  const back = (useLocation().state as { back?: string } | null)?.back ?? "";
   const isAdmin = useIsCommercialAdmin();
   const refresh = useRefreshClients();
   const archive = useArchiveClient(client.id);
@@ -87,7 +90,7 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to="/clientes" className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
+      <Link to={`/clientes${back}`} className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
         <ArrowLeft className="size-4" aria-hidden /> Clientes
       </Link>
 
@@ -100,17 +103,17 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
           <h2 className="font-heading text-2xl font-semibold break-words">{client.name}</h2>
           <div className="flex flex-wrap gap-2">
             {client.phone ? (
-              <a href={telHref(client.phone)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
+              <a href={telHref(client.phone)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 <Phone className="size-4" aria-hidden /> Ligar
               </a>
             ) : null}
             {contact ? (
-              <a href={whatsappHref(contact)} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
+              <a href={whatsappHref(contact)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 <MessageCircle className="size-4" aria-hidden /> WhatsApp
               </a>
             ) : null}
             {client.email ? (
-              <a href={`mailto:${client.email}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
+              <a href={`mailto:${client.email}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 <Mail className="size-4" aria-hidden /> E-mail
               </a>
             ) : null}
@@ -196,7 +199,7 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
           ) : (
             <>
               <DialogDescription>
-                O cadastro{notes.length ? ` e ${notes.length} ${notes.length === 1 ? "observação" : "observações"}` : ""} serão apagados.
+                O cadastro, as observações e as atividades ligadas só a este cliente serão apagados.
                 A exclusão fica registrada no histórico da empresa. Esta ação não pode ser desfeita.
               </DialogDescription>
               <DialogFooter>

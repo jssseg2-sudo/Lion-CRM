@@ -5,7 +5,7 @@
 | 01 Diagnóstico | Análise do ambiente, tecnologias, banco, Cérebro | Relatório aprovado | ✅ Concluída (11/12/2026) |
 | 02 Estrutura | Projeto, docs, design system, layout, navegação, auth, schema `crm`, testes de isolamento | Ver checklist abaixo | ✅ Concluída (11/12/2026) — com pendências de ambiente real |
 | 03 Funil Kanban | 9 etapas, cards, arrastar e soltar, movimentações com histórico, filtros, busca, indicadores do funil | Movimentar card grava `audit_log`; testes de regra de negócio; validado em dev | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
-| 04 Clientes | CRUD, validação CPF/CNPJ/CEP, duplicidade, pesquisa, vínculo 1:N com oportunidades | Testes de validação e duplicidade | ⏳ Aguardando autorização |
+| 04 Clientes | CRUD, validação CPF/CNPJ/CEP, duplicidade, pesquisa, vínculo 1:N com oportunidades | Testes de validação e duplicidade | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
 | 05 Membros | CRUD de membros, admin/vendedor, ativar/desativar, responsáveis | Sem matriz de permissões | ○ |
 | 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ○ |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ○ |
@@ -48,6 +48,20 @@
 - [x] Isolamento entre empresas nas funções novas (testes)
 - [x] Filtros, pesquisa e indicadores com dados reais
 - [x] E2E Playwright com login real no dev (8 cenários)
+- [x] Revisão independente de código e segurança
+- [x] Documentação, CHANGELOG, FUTURE, ROADMAP
+- [ ] Migration em produção — **somente com autorização expressa do José Samuel**
+
+## Fase 04 — checklist de conclusão
+
+- [x] Migration 008 testada em PGlite (`npm run test:db`) e aplicada no Supabase de desenvolvimento `lion-crm-dev`
+- [x] CPF/CNPJ com dígito verificador no app e no banco (coerente com o tipo PF/PJ)
+- [x] Duplicidade por documento (bloqueia), telefone/WhatsApp, e-mail e nome (avisa), incluindo arquivados
+- [x] Exclusão só por admin e só sem oportunidades; com oportunidades, arquivar (sem perda de informação)
+- [x] Lista com pesquisa, filtros e paginação no servidor; ficha com oportunidades, observações e histórico
+- [x] Nova oportunidade a partir da ficha e link da oportunidade para o funil (e do funil para a ficha)
+- [x] Isolamento entre empresas e anon nas funções novas (testes)
+- [x] E2E Playwright com login real no dev
 - [x] Revisão independente de código e segurança
 - [x] Documentação, CHANGELOG, FUTURE, ROADMAP
 - [ ] Migration em produção — **somente com autorização expressa do José Samuel**

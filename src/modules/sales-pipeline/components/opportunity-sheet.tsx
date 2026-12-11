@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Spinner } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { FormField, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -66,7 +66,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
               <Phone className="size-4" aria-hidden /> Ligar
             </a>
           ) : null}
-          <Link to={`/clientes/${opp.client_id}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
+          <Link to={`/clientes/${opp.client_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <UserRound className="size-4" aria-hidden /> Ficha do cliente
           </Link>
           <Button size="sm" variant="ghost" onClick={() => setConfirmArchive(true)}><Archive /> Arquivar</Button>

@@ -49,6 +49,7 @@ export function useClientDetail(id: string) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: clientKeys.detail(companyId, id),
+    enabled: id !== "",
     queryFn: async () => {
       const client = await svc.fetchClient(companyId, id);
       if (!client) return null;
@@ -74,10 +75,13 @@ export function useDuplicateCheck(payload: ClientPayload, excludeId: string | nu
   });
 }
 
+/**
+ * Clientes aparecem também no funil (nome, telefone, cidade nos cards), então
+ * toda mudança invalida o prefixo comum ["crm"]: só as telas abertas recarregam.
+ */
 function useInvalidateClients() {
-  const companyId = useCompanyId();
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: clientKeys.all(companyId) });
+  return () => qc.invalidateQueries({ queryKey: ["crm"] });
 }
 
 export function useSaveClient(id: string | null) {

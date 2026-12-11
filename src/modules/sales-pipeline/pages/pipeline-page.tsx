@@ -67,6 +67,15 @@ export function PipelinePage() {
   const stats = useMemo(() => computeStats(visible, stageList, now), [visible, stageList, now]);
   const openOpp = openId ? all.find((o) => o.id === openId) ?? null : null;
 
+  // Link externo para uma oportunidade que não está no funil (arquivada ou fora do limite).
+  useEffect(() => {
+    if (openId && opportunities.data && !openOpp) {
+      notify.error("Oportunidade não encontrada no funil", "Ela pode ter sido arquivada.");
+      setOpenId(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, opportunities.data, openOpp]);
+
   // Arrastar direto: só "Venda perdida" pede confirmação (motivo obrigatório).
   const handleDrop = (o: Opportunity, toStageId: string) => {
     if (stagesById.get(toStageId)?.stage_type === "lost") setMoveRequest({ opp: o, toStageId });
