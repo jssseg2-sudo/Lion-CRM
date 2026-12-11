@@ -10,7 +10,7 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 
 | Funcionalidade | Módulo | Objetivo | Dependências | Integração planejada | Prioridade | Status |
 |---|---|---|---|---|---|---|
-| Confirmar regra de "parada" (hoje 7 dias) e de "propostas pendentes" | sales-pipeline | Ajustar indicadores ao processo real da Lion | Decisão do responsável | Constante `STALLED_DAYS` em `domain/pipeline.ts` | P1 | em análise |
+| Regras do funil ajustáveis por empresa: dias para "parada" (padrão 7) e etapas de "propostas pendentes" (padrão: elaboração + enviada) | sales-pipeline | Pedido do José (11/12): regra fixa como padrão, mas editável pelo admin | Tela de configurações do admin | Tabela `crm.company_settings` (RLS: lê membro, edita admin) lida pelo funil no lugar das constantes `STALLED_DAYS`/`PROPOSAL_STAGE_KEYS` | P1 | planejado |
 | Restaurar oportunidade arquivada e lista de arquivadas | sales-pipeline | Recuperar card arquivado por engano | Funil | `archived_at = null` (RLS já permite) | P2 | planejado |
 | Atualização em tempo real (Supabase Realtime) | sales-pipeline | Ver movimentos de colegas na hora (hoje: a cada 30 s) | Publicação do schema crm no Realtime | Canal por empresa | P3 | planejado |
 | Ordenação manual dentro da coluna | sales-pipeline | Priorizar cards | Kanban | Coluna `position` em opportunities | P3 | planejado |

@@ -8,7 +8,7 @@ import { fortalezaDayBoundary } from "../../../lib/datetime.ts";
 export { formatPhone, onlyDigits, telHref } from "../../../lib/brazil.ts";
 import type { Opportunity, PipelineStage } from "../types.ts";
 
-/** Dias sem movimentação para considerar a oportunidade parada (a confirmar com o responsável). */
+/** Dias sem movimentação para considerar a oportunidade parada (padrão confirmado em 11/12; ficará ajustável por empresa, ver FUTURE). */
 export const STALLED_DAYS = 7;
 
 /** Etapas em que a proposta está pendente (em elaboração ou aguardando resposta). */
