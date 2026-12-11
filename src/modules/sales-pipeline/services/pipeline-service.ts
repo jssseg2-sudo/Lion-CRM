@@ -1,0 +1,234 @@
+/**
+ * Acesso a dados do funil de vendas. Sempre pelo schema crm (crmDb()) e
+ * sempre filtrando pela empresa ativa; o RLS do banco é a garantia final.
+ */
+import { crmDb } from "@/core/database/supabase";
+import type {
+  Activity, ActivityType, AuditEntry, ClientMatch, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage,
+} from "../types";
+
+const OPPORTUNITY_COLUMNS =
+  "id, company_id, client_id, stage_id, owner_id, title, project_type, estimated_value, lead_source_id, " +
+  "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, created_at, updated_at, archived_at, " +
+  "client:clients!opportunities_client_fk(id, name, phone, whatsapp, city, state, client_type)";
+
+/** Erro com mensagem amigável em português (as mensagens do banco já são em pt-BR). */
+export class PipelineError extends Error {
+  constructor(message: string, readonly code?: string, readonly hint?: string) {
+    super(message);
+  }
+  get isStageConflict() {
+    return this.hint === "stage_conflict" || this.code === "PT409";
+  }
+}
+
+type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
+
+function fail(error: PgError): never {
+  const friendly: Record<string, string> = {
+    "42501": "Você não tem permissão para esta ação.",
+    "23505": "Já existe um registro com esses dados.",
+  };
+  throw new PipelineError(friendly[error.code ?? ""] ?? error.message, error.code, error.hint ?? undefined);
+}
+
+function normalizeOpportunity(row: Record<string, unknown>): Opportunity {
+  const o = row as unknown as Opportunity;
+  return { ...o, estimated_value: o.estimated_value === null ? null : Number(o.estimated_value) };
+}
+
+export async function fetchStages(companyId: string): Promise<PipelineStage[]> {
+  const { data, error } = await crmDb()
+    .from("pipeline_stages")
+    .select("id, name, position, stage_type, stage_key, color, is_active")
+    .eq("company_id", companyId)
+    .eq("is_active", true)
+    .order("position");
+  if (error) fail(error);
+  return (data ?? []) as PipelineStage[];
+}
+
+export async function fetchLeadSources(companyId: string): Promise<LeadSource[]> {
+  const { data, error } = await crmDb()
+    .from("lead_sources")
+    .select("id, name, is_active")
+    .eq("company_id", companyId)
+    .order("name");
+  if (error) fail(error);
+  return (data ?? []) as LeadSource[];
+}
+
+export async function fetchDirectory(companyId: string): Promise<DirectoryMember[]> {
+  const { data, error } = await crmDb().rpc("company_directory", { p_company_id: companyId });
+  if (error) fail(error);
+  return (data ?? []) as DirectoryMember[];
+}
+
+export async function fetchOpportunities(companyId: string): Promise<Opportunity[]> {
+  const { data, error } = await crmDb()
+    .from("opportunities")
+    .select(OPPORTUNITY_COLUMNS)
+    .eq("company_id", companyId)
+    .is("archived_at", null)
+    .order("last_movement_at", { ascending: false })
+    .limit(2000);
+  if (error) fail(error);
+  return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeOpportunity);
+}
+
+export type MoveInput = {
+  opportunityId: string;
+  toStageId: string;
+  expectedStageId: string;
+  lostReason?: string | null;
+  note?: string | null;
+};
+
+export async function moveOpportunity(input: MoveInput): Promise<void> {
+  const { error } = await crmDb().rpc("move_opportunity", {
+    p_opportunity_id: input.opportunityId,
+    p_to_stage_id: input.toStageId,
+    p_expected_stage_id: input.expectedStageId,
+    p_lost_reason: input.lostReason ?? null,
+    p_note: input.note ?? null,
+  });
+  if (error) fail(error);
+}
+
+export type NewClientInput = {
+  client_type: "pf" | "pj";
+  name: string;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  city: string | null;
+  state: string | null;
+  lead_source_id: string | null;
+};
+
+export type NewOpportunityPayload = {
+  title: string;
+  project_type: string | null;
+  estimated_value: number | null;
+  lead_source_id: string | null;
+  owner_id: string | null;
+  stage_id: string | null;
+  expected_close_date: string | null;
+};
+
+export async function createOpportunity(companyId: string, clientId: string | null, client: NewClientInput | null, opp: NewOpportunityPayload) {
+  const { data, error } = await crmDb().rpc("create_opportunity", {
+    p_company_id: companyId,
+    p_client_id: clientId,
+    p_client: client,
+    p_opportunity: { ...opp, estimated_value: opp.estimated_value === null ? null : String(opp.estimated_value) },
+  });
+  if (error) fail(error);
+  return data as { id: string };
+}
+
+/** Busca clientes já cadastrados (nome, telefone ou documento) para evitar duplicidade. */
+export async function searchClients(companyId: string, query: string): Promise<ClientMatch[]> {
+  const text = query.trim().replace(/[%,()*"\\:]/g, " ").trim();
+  if (text.length < 2) return [];
+  const digits = text.replace(/\D/g, "");
+  const filters = [`name.ilike.%${text}%`];
+  if (digits.length >= 4) filters.push(`phone.ilike.%${digits}%`, `whatsapp.ilike.%${digits}%`, `document.ilike.%${digits}%`);
+  const { data, error } = await crmDb()
+    .from("clients")
+    .select("id, name, phone, whatsapp, city, state, client_type, document")
+    .eq("company_id", companyId)
+    .is("archived_at", null)
+    .or(filters.join(","))
+    .order("name")
+    .limit(8);
+  if (error) fail(error);
+  return (data ?? []) as ClientMatch[];
+}
+
+export type OpportunityPatch = Partial<Pick<Opportunity,
+  "title" | "project_type" | "estimated_value" | "lead_source_id" | "owner_id" | "expected_close_date">>;
+
+export async function updateOpportunity(id: string, patch: OpportunityPatch) {
+  const { error } = await crmDb().from("opportunities").update(patch).eq("id", id);
+  if (error) fail(error);
+}
+
+export async function archiveOpportunity(id: string) {
+  const { error } = await crmDb().from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", id);
+  if (error) fail(error);
+}
+
+// --- Detalhe: observações, atividades e histórico -------------------------
+
+export async function fetchNotes(opportunityId: string): Promise<Note[]> {
+  const { data, error } = await crmDb()
+    .from("notes")
+    .select("id, opportunity_id, body, created_by, created_at")
+    .eq("opportunity_id", opportunityId)
+    .order("created_at", { ascending: false });
+  if (error) fail(error);
+  return (data ?? []) as Note[];
+}
+
+export async function addNote(companyId: string, opportunityId: string, clientId: string, body: string) {
+  const { error } = await crmDb().from("notes").insert({ company_id: companyId, opportunity_id: opportunityId, client_id: clientId, body: body.trim() });
+  if (error) fail(error);
+}
+
+export async function fetchActivities(opportunityId: string): Promise<Activity[]> {
+  const { data, error } = await crmDb()
+    .from("activities")
+    .select("id, opportunity_id, activity_type, title, description, due_at, completed_at, owner_id, created_by, created_at")
+    .eq("opportunity_id", opportunityId)
+    .order("due_at", { ascending: false });
+  if (error) fail(error);
+  return (data ?? []) as Activity[];
+}
+
+export type NewActivityInput = {
+  companyId: string;
+  opportunityId: string;
+  clientId: string;
+  type: ActivityType;
+  title: string;
+  description: string | null;
+  dueAt: string;
+  ownerId: string | null;
+  /** true = contato já realizado (registrado como concluído agora). */
+  completed: boolean;
+};
+
+export async function addActivity(input: NewActivityInput) {
+  const { error } = await crmDb().from("activities").insert({
+    company_id: input.companyId,
+    opportunity_id: input.opportunityId,
+    client_id: input.clientId,
+    activity_type: input.type,
+    title: input.title.trim(),
+    description: input.description?.trim() || null,
+    due_at: input.dueAt,
+    owner_id: input.ownerId,
+    completed_at: input.completed ? new Date().toISOString() : null,
+  });
+  if (error) fail(error);
+}
+
+export async function completeActivity(id: string) {
+  const { error } = await crmDb().from("activities").update({ completed_at: new Date().toISOString() }).eq("id", id);
+  if (error) fail(error);
+}
+
+/** Histórico da oportunidade e dos registros ligados a ela (atividades e observações). */
+export async function fetchHistory(companyId: string, opportunityId: string, relatedIds: string[]): Promise<AuditEntry[]> {
+  const ids = [opportunityId, ...relatedIds];
+  const { data, error } = await crmDb()
+    .from("audit_log")
+    .select("id, entity_type, entity_id, action, description, changes, actor_id, occurred_at")
+    .eq("company_id", companyId)
+    .in("entity_id", ids)
+    .order("occurred_at", { ascending: false })
+    .limit(200);
+  if (error) fail(error);
+  return (data ?? []) as AuditEntry[];
+}

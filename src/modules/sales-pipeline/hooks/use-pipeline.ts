@@ -1,0 +1,165 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notify } from "@/components/feedback/toaster";
+import { useCompany } from "@/core/auth/company-context";
+import * as svc from "../services/pipeline-service";
+import type { Opportunity } from "../types";
+
+/** Intervalo de atualização automática do funil (outras pessoas movendo cards). */
+const AUTO_REFRESH_MS = 30_000;
+
+export const pipelineKeys = {
+  all: (companyId: string) => ["crm", "pipeline", companyId] as const,
+  stages: (companyId: string) => ["crm", "pipeline", companyId, "stages"] as const,
+  sources: (companyId: string) => ["crm", "pipeline", companyId, "sources"] as const,
+  directory: (companyId: string) => ["crm", "pipeline", companyId, "directory"] as const,
+  opportunities: (companyId: string) => ["crm", "pipeline", companyId, "opportunities"] as const,
+  detail: (companyId: string, id: string) => ["crm", "pipeline", companyId, "detail", id] as const,
+};
+
+function useCompanyId() {
+  return useCompany().current.company_id;
+}
+
+export function useStages() {
+  const companyId = useCompanyId();
+  return useQuery({ queryKey: pipelineKeys.stages(companyId), queryFn: () => svc.fetchStages(companyId), staleTime: 5 * 60_000 });
+}
+
+export function useLeadSources() {
+  const companyId = useCompanyId();
+  return useQuery({ queryKey: pipelineKeys.sources(companyId), queryFn: () => svc.fetchLeadSources(companyId), staleTime: 5 * 60_000 });
+}
+
+export function useDirectory() {
+  const companyId = useCompanyId();
+  return useQuery({ queryKey: pipelineKeys.directory(companyId), queryFn: () => svc.fetchDirectory(companyId), staleTime: 5 * 60_000 });
+}
+
+export function useOpportunities() {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: pipelineKeys.opportunities(companyId),
+    queryFn: () => svc.fetchOpportunities(companyId),
+    refetchInterval: AUTO_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Move um card. Atualiza a tela na hora (otimista) e, se o banco recusar,
+ * desfaz e explica o motivo; nada é perdido em silêncio.
+ */
+export function useMoveOpportunity() {
+  const companyId = useCompanyId();
+  const qc = useQueryClient();
+  const key = pipelineKeys.opportunities(companyId);
+
+  return useMutation({
+    mutationFn: svc.moveOpportunity,
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<Opportunity[]>(key);
+      qc.setQueryData<Opportunity[]>(key, (list) =>
+        list?.map((o) => (o.id === input.opportunityId
+          ? { ...o, stage_id: input.toStageId, last_movement_at: new Date().toISOString(), lost_reason: input.lostReason ?? null }
+          : o)),
+      );
+      return { previous };
+    },
+    onError: (error, _input, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      const conflict = error instanceof svc.PipelineError && error.isStageConflict;
+      notify.error(conflict ? "Card já tinha sido movido" : "Não foi possível mover", error.message);
+    },
+    onSuccess: () => notify.success("Movimentação registrada"),
+    onSettled: (_d, _e, input) => {
+      qc.invalidateQueries({ queryKey: key });
+      qc.invalidateQueries({ queryKey: pipelineKeys.detail(companyId, input.opportunityId) });
+    },
+  });
+}
+
+export function useCreateOpportunity() {
+  const companyId = useCompanyId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { clientId: string | null; client: svc.NewClientInput | null; opportunity: svc.NewOpportunityPayload }) =>
+      svc.createOpportunity(companyId, args.clientId, args.client, args.opportunity),
+    onSuccess: () => {
+      notify.success("Oportunidade criada");
+      qc.invalidateQueries({ queryKey: pipelineKeys.opportunities(companyId) });
+    },
+    onError: (error) => notify.error("Não foi possível criar", error.message),
+  });
+}
+
+/** Mutação genérica do detalhe: recarrega funil e detalhe ao terminar. */
+function useDetailMutation<T>(opportunityId: string, fn: (input: T) => Promise<unknown>, success: string) {
+  const companyId = useCompanyId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => notify.success(success),
+    onError: (error) => notify.error("Não foi possível salvar", error.message),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: pipelineKeys.opportunities(companyId) });
+      qc.invalidateQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
+    },
+  });
+}
+
+export function useUpdateOpportunity(id: string) {
+  return useDetailMutation(id, (patch: svc.OpportunityPatch) => svc.updateOpportunity(id, patch), "Alterações salvas");
+}
+
+export function useArchiveOpportunity(id: string) {
+  return useDetailMutation(id, () => svc.archiveOpportunity(id), "Oportunidade arquivada");
+}
+
+export function useAddNote(opp: Opportunity) {
+  return useDetailMutation(opp.id, (body: string) => svc.addNote(opp.company_id, opp.id, opp.client_id, body), "Observação registrada");
+}
+
+export function useAddActivity(opp: Opportunity) {
+  return useDetailMutation(
+    opp.id,
+    (input: Omit<svc.NewActivityInput, "companyId" | "opportunityId" | "clientId">) =>
+      svc.addActivity({ ...input, companyId: opp.company_id, opportunityId: opp.id, clientId: opp.client_id }),
+    "Atividade registrada",
+  );
+}
+
+export function useCompleteActivity(opportunityId: string) {
+  return useDetailMutation(opportunityId, (activityId: string) => svc.completeActivity(activityId), "Atividade concluída");
+}
+
+/** Observações, atividades e histórico de uma oportunidade (carregados juntos). */
+export function useOpportunityDetail(opp: Opportunity | null) {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: pipelineKeys.detail(companyId, opp?.id ?? "none"),
+    enabled: Boolean(opp),
+    queryFn: async () => {
+      const [notes, activities] = await Promise.all([svc.fetchNotes(opp!.id), svc.fetchActivities(opp!.id)]);
+      const history = await svc.fetchHistory(companyId, opp!.id, [...notes.map((n) => n.id), ...activities.map((a) => a.id)]);
+      return { notes, activities, history };
+    },
+  });
+}
+
+/** Clientes já cadastrados que batem com o nome/telefone digitado (evita duplicidade). */
+export function useClientSearch(query: string) {
+  const companyId = useCompanyId();
+  const [debounced, setDebounced] = useState(query);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+  return useQuery({
+    queryKey: ["crm", "pipeline", companyId, "client-search", debounced],
+    queryFn: () => svc.searchClients(companyId, debounced),
+    enabled: debounced.trim().length >= 2,
+    staleTime: 10_000,
+  });
+}

@@ -1,0 +1,96 @@
+/** Tipos do módulo Funil de vendas (espelham as tabelas/funções do schema crm). */
+
+export type StageType = "open" | "won" | "lost";
+
+export type PipelineStage = {
+  id: string;
+  name: string;
+  position: number;
+  stage_type: StageType;
+  stage_key: string | null;
+  color: string | null;
+  is_active: boolean;
+};
+
+export type LeadSource = { id: string; name: string; is_active: boolean };
+
+/** Linha de crm.company_directory(): membro comercial com nome do perfil compartilhado. */
+export type DirectoryMember = {
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  commercial_role: "admin" | "seller";
+  job_title: string | null;
+  is_active: boolean;
+};
+
+export type OpportunityClient = {
+  id: string;
+  name: string;
+  phone: string | null;
+  whatsapp: string | null;
+  city: string | null;
+  state: string | null;
+  client_type: "pf" | "pj";
+};
+
+export type Opportunity = {
+  id: string;
+  company_id: string;
+  client_id: string;
+  stage_id: string;
+  owner_id: string | null;
+  title: string;
+  project_type: string | null;
+  estimated_value: number | null;
+  lead_source_id: string | null;
+  expected_close_date: string | null;
+  next_activity_at: string | null;
+  last_movement_at: string;
+  won_at: string | null;
+  lost_at: string | null;
+  lost_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+  client: OpportunityClient;
+};
+
+export type ActivityType =
+  | "call" | "whatsapp" | "meeting" | "technical_visit" | "proposal_delivery" | "negotiation" | "follow_up" | "other";
+
+export type Activity = {
+  id: string;
+  opportunity_id: string | null;
+  activity_type: ActivityType;
+  title: string;
+  description: string | null;
+  due_at: string;
+  completed_at: string | null;
+  owner_id: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type Note = {
+  id: string;
+  opportunity_id: string | null;
+  body: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type AuditEntry = {
+  id: number;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  description: string | null;
+  changes: Record<string, { old: unknown; new: unknown }>;
+  actor_id: string | null;
+  occurred_at: string;
+};
+
+/** Cliente encontrado na busca do formulário de nova oportunidade. */
+export type ClientMatch = OpportunityClient & { document: string | null };
