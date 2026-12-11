@@ -47,7 +47,7 @@ WhatsApp, Propostas e Contratos ainda não têm pasta em `src/modules/`: por reg
 
 ## Contrato de um módulo
 
-Cada módulo expõe `src/modules/<id>/module.ts` com `CrmModule` (rota, rótulo, ícone, status, fase, documento, `wide` opcional para páginas largas). O registro em `src/core/navigation/modules.ts` monta a barra lateral; `router.tsx` liga cada módulo disponível à sua página (`MODULE_PAGES`), e os planejados mostram a página de aviso de fase. O Funil de vendas (Fase 03) é o primeiro módulo com a estrutura interna completa abaixo. Quando um módulo for implementado, ele terá a estrutura interna:
+Cada módulo expõe `src/modules/<id>/module.ts` com `CrmModule` (rota, rótulo, ícone, status, fase, documento, `wide` opcional para páginas largas). O registro em `src/core/navigation/modules.ts` monta a barra lateral; `router.tsx` liga cada módulo disponível às suas páginas (`MODULE_PAGES`, com sub-rotas como `/clientes/:id`), e os planejados mostram a página de aviso de fase. O Funil de vendas (Fase 03) é o primeiro módulo com a estrutura interna completa abaixo. Quando um módulo for implementado, ele terá a estrutura interna:
 
 ```
 src/modules/<id>/
@@ -63,7 +63,8 @@ src/modules/<id>/
 Regras de dependência:
 - `modules/*` podem importar de `core`, `components`, `lib`, `types`.
 - `core` e `components` **não** importam de `modules/*` (exceção única: o registro de navegação).
-- Um módulo não importa arquivos internos de outro módulo. Integração entre módulos é por serviços exportados ou por eventos registrados em `crm.audit_log`.
+- Um módulo não importa arquivos internos de outro módulo. Integração entre módulos é pela API pública do módulo (`src/modules/<id>/index.ts`) ou por eventos registrados em `crm.audit_log`. Exemplo: Clientes abre "Nova oportunidade" com `NewOpportunityLauncher` e monta links com `opportunityHref()`, ambos exportados por `modules/sales-pipeline/index.ts`.
+- Formatos e validações brasileiros (telefone, CPF/CNPJ, CEP, UF) ficam em `src/lib/brazil.ts`, compartilhados por todos os módulos.
 
 ## Autenticação e acesso
 

@@ -6,6 +6,15 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 04 — Clientes**, integrada ao banco:
+  - Lista com pesquisa (nome, CPF/CNPJ, telefone, e-mail, cidade), filtros de tipo, origem e arquivados, paginação no servidor e contagem de oportunidades; tabela no computador e cartões no celular.
+  - Cadastro e edição com todos os campos do cliente, máscaras (CPF/CNPJ, telefone, CEP), UF em lista e validação de dígito verificador, inclusive do CNPJ alfanumérico.
+  - Aviso de duplicidade ao digitar (CPF/CNPJ bloqueia; telefone, e-mail e nome avisam; arquivados aparecem para restaurar).
+  - Ficha com dados, atalhos de ligar/WhatsApp/e-mail, oportunidades (link abre o painel no funil), observações e histórico completo.
+  - Nova oportunidade a partir da ficha, arquivar/restaurar e excluir (só admin, só sem oportunidades).
+- Migration 008 (`20261211220000_crm_clients_phase04.sql`): `crm.is_valid_cpf_cnpj()`, gatilho de validação/normalização do cliente, `crm.find_client_duplicates()`, `crm.delete_client()` e índices. Aplicada no Supabase de desenvolvimento.
+- `src/lib/brazil.ts` (formatos e validações brasileiros) e API pública do funil (`modules/sales-pipeline/index.ts`).
+- Testes: 20 de banco e 6 de domínio para clientes; E2E `tests/e2e/clientes.e2e.ts` (12 cenários, vendedor e admin).
 - **Fase 03 — Funil de vendas (Kanban)**, primeira funcionalidade de negócio, integrada ao banco:
   - Kanban com as 9 etapas, arrastar e soltar (mouse, toque com pressão longa e teclado) e "Mover para" no menu do card.
   - Card com cliente, telefone (link para ligar), cidade/UF, tipo de projeto, valor, responsável, origem, data de entrada, última movimentação, próxima atividade e selos de atraso/parada; motivo visível nas vendas perdidas.
@@ -29,6 +38,9 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Alterado
 
+- Módulo Clientes passa a "disponível"; o roteador aceita sub-rotas por módulo (`/clientes/:id`).
+- Funil: painel da oportunidade ganhou o atalho "Ficha do cliente"; `/funil?oportunidade=<id>` abre o painel direto.
+- Testes antigos usavam CPF fictício inválido; passaram a usar documentos válidos.
 - Módulo Funil de vendas passa a "disponível" na navegação; páginas podem usar largura total (`wide` no manifesto do módulo).
 - Dialog, menu, tabela, campos, badge e menu mobile alinhados ao novo visual (raios, bordas suaves, `shadow-elevated`, foco mais visível).
 - Páginas de módulos em preparação usam o ícone do próprio módulo.

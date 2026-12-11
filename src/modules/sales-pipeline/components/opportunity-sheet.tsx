@@ -1,8 +1,9 @@
-import { Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone } from "lucide-react";
+import { Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Spinner } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { FormField, Input, Label, Select, Textarea } from "@/components/ui/field";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -65,6 +66,9 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
               <Phone className="size-4" aria-hidden /> Ligar
             </a>
           ) : null}
+          <Link to={`/clientes/${opp.client_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <UserRound className="size-4" aria-hidden /> Ficha do cliente
+          </Link>
           <Button size="sm" variant="ghost" onClick={() => setConfirmArchive(true)}><Archive /> Arquivar</Button>
         </div>
       </SheetHeader>
@@ -200,7 +204,9 @@ function EditForm({ opp, ctx, onDone }: { opp: Opportunity; ctx: Ctx; onDone: ()
           {ctx.sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
       </FormField>
-      <p className="text-xs text-muted-foreground">Os dados do cliente (telefone, endereço, documento) serão editados no módulo Clientes (Fase 04).</p>
+      <p className="text-xs text-muted-foreground">
+        Telefone, endereço e documento ficam na <Link to={`/clientes/${opp.client_id}`} className="font-medium text-primary underline-offset-4 hover:underline dark:text-accent">ficha do cliente</Link>.
+      </p>
       <div className="flex gap-2">
         <Button type="submit" disabled={update.isPending}>{update.isPending ? "Salvando…" : "Salvar"}</Button>
         <Button type="button" variant="secondary" onClick={onDone}>Cancelar</Button>

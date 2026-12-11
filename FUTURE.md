@@ -10,14 +10,18 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 
 | Funcionalidade | Módulo | Objetivo | Dependências | Integração planejada | Prioridade | Status |
 |---|---|---|---|---|---|---|
-| Confirmar regra de "parada" (hoje 7 dias) e de "propostas pendentes" | sales-pipeline | Ajustar indicadores ao processo real da Lion | Decisão do responsável | Constante `STALLED_DAYS` em `domain/pipeline.ts` | P1 | em análise |
+| Regras do funil ajustáveis por empresa: dias para "parada" (padrão 7) e etapas de "propostas pendentes" (padrão: elaboração + enviada) | sales-pipeline | Pedido do José (11/12): regra fixa como padrão, mas editável pelo admin | Tela de configurações do admin | Tabela `crm.company_settings` (RLS: lê membro, edita admin) lida pelo funil no lugar das constantes `STALLED_DAYS`/`PROPOSAL_STAGE_KEYS` | P1 | planejado |
 | Restaurar oportunidade arquivada e lista de arquivadas | sales-pipeline | Recuperar card arquivado por engano | Funil | `archived_at = null` (RLS já permite) | P2 | planejado |
 | Atualização em tempo real (Supabase Realtime) | sales-pipeline | Ver movimentos de colegas na hora (hoje: a cada 30 s) | Publicação do schema crm no Realtime | Canal por empresa | P3 | planejado |
 | Ordenação manual dentro da coluna | sales-pipeline | Priorizar cards | Kanban | Coluna `position` em opportunities | P3 | planejado |
 | Previsão de vendas (forecast) | sales-pipeline / reports | Valor ponderado por etapa | Funil + relatórios | Probabilidade por etapa | P3 | planejado |
 | Etapas configuráveis | sales-pipeline | Admin renomeia/reordena/ativa etapas | Kanban | `crm.pipeline_stages` (já existe) | P2 | planejado |
-| Clientes: CRUD, CPF/CNPJ, CEP, duplicidade | clients | Cadastro completo integrado ao funil | — | `crm.clients` (já existe, com índice de duplicidade) | P2 | planejado |
-| Consulta de CEP | clients | Preencher endereço | CRUD de clientes | Serviço externo (ViaCEP ou similar), avaliar privacidade | P3 | em análise |
+| Consulta de CEP | clients | Preencher endereço | CRUD de clientes (entregue) | Serviço externo (ViaCEP ou similar), avaliar privacidade | P3 | em análise |
+| Importação de clientes por planilha | clients | Trazer a base atual sem digitar | CRUD de clientes | CSV com checagem de duplicidade por `find_client_duplicates` | P3 | planejado |
+| Mesclar clientes duplicados | clients | Unir dois cadastros e mover as oportunidades | CRUD de clientes | Função `crm.merge_clients()` (INVOKER, só admin), com histórico | P3 | planejado |
+| Documentos do cliente (arquivos) | clients | Guardar RG, conta de luz, contrato social | Supabase Storage com RLS por empresa | Bucket privado `crm-client-files` | P3 | planejado |
+| Seletores segmentados com navegação por setas | design system | Acessibilidade dos grupos "Ativos/Arquivados", "PF/PJ" e foco rápido do funil | — | `RadioGroup`/`ToggleGroup` do Base UI no design system | P3 | planejado |
+| Revalidar documentos antigos | clients | Achar CPF/CNPJ inválidos gravados antes da Fase 04 | Migration 008 | Consulta com `crm.is_valid_cpf_cnpj()` (a regra só vale ao criar/alterar o documento); rodar antes de aplicar a 008 em produção | P2 | planejado |
 | Membros: CRUD, ativar/desativar | members | Gestão de vendedores e admins | — | `crm.members` (já existe) | P2 | planejado |
 | Convite de novos usuários | members | Incluir alguém que ainda não tem conta | Fluxo de cadastro do Lion Systems | Precisa de função de servidor (não usar service_role no front) | P3 | em análise |
 | Calendário mês/semana/dia | calendar | Atividades comerciais | Atividades | `crm.activities` (já existe) | P2 | planejado |

@@ -6,20 +6,28 @@ import { LoginPage } from "@/core/auth/pages/login-page";
 import { UpdatePasswordPage } from "@/core/auth/pages/update-password-page";
 import { PublicOnly, RequireAuth } from "@/core/auth/require-auth";
 import { OverviewPage } from "@/modules/overview/overview-page";
+import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
+import { ClientsPage } from "@/modules/clients/pages/clients-page";
 import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
 import { NAV_MODULES } from "./modules";
 import { PlannedModulePage } from "./planned-module-page";
 import { NotFoundPage } from "./system-pages";
 
-/** Telas dos módulos já entregues (o registro de navegação é a única ponte core → modules). */
-const MODULE_PAGES: Record<string, ReactElement> = {
-  "sales-pipeline": <PipelinePage />,
+/**
+ * Telas dos módulos já entregues (o registro de navegação é a única ponte
+ * core → modules). Chave "" = rota raiz do módulo; as demais são sub-rotas.
+ */
+const MODULE_PAGES: Record<string, Record<string, ReactElement>> = {
+  "sales-pipeline": { "": <PipelinePage /> },
+  clients: { "": <ClientsPage />, ":id": <ClientDetailPage /> },
 };
 
-const moduleRoutes: RouteObject[] = NAV_MODULES.filter((m) => m.id !== "overview").map((m) => ({
-  path: m.path.replace(/^\//, ""),
-  element: m.status === "available" && MODULE_PAGES[m.id] ? MODULE_PAGES[m.id] : <PlannedModulePage module={m} />,
-}));
+const moduleRoutes: RouteObject[] = NAV_MODULES.filter((m) => m.id !== "overview").flatMap((m) => {
+  const base = m.path.replace(/^\//, "");
+  const pages = m.status === "available" ? MODULE_PAGES[m.id] : undefined;
+  if (!pages) return [{ path: base, element: <PlannedModulePage module={m} /> }];
+  return Object.entries(pages).map(([sub, element]) => ({ path: sub ? `${base}/${sub}` : base, element }));
+});
 
 export const routes: RouteObject[] = [
   {

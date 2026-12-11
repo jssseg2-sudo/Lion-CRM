@@ -1,6 +1,7 @@
 import { KanbanSquare, Plus, Settings2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { notify } from "@/components/feedback/toaster";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,17 @@ export function PipelinePage() {
   const now = useNow();
 
   const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ?oportunidade=<id> abre o painel direto (links da ficha do cliente).
+  const [params, setParams] = useSearchParams();
+  const [openId, setOpenIdState] = useState<string | null>(() => params.get("oportunidade"));
+  const setOpenId = (id: string | null) => {
+    setOpenIdState(id);
+    if (!id && params.has("oportunidade")) {
+      const next = new URLSearchParams(params);
+      next.delete("oportunidade");
+      setParams(next, { replace: true });
+    }
+  };
   const [moveRequest, setMoveRequest] = useState<MoveRequest>(null);
   const [creating, setCreating] = useState(false);
 
@@ -55,6 +66,15 @@ export function PipelinePage() {
   const groups = useMemo(() => groupByStage(visible, stageList), [visible, stageList]);
   const stats = useMemo(() => computeStats(visible, stageList, now), [visible, stageList, now]);
   const openOpp = openId ? all.find((o) => o.id === openId) ?? null : null;
+
+  // Link externo para uma oportunidade que não está no funil (arquivada ou fora do limite).
+  useEffect(() => {
+    if (openId && opportunities.data && !openOpp) {
+      notify.error("Oportunidade não encontrada no funil", "Ela pode ter sido arquivada.");
+      setOpenId(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, opportunities.data, openOpp]);
 
   // Arrastar direto: só "Venda perdida" pede confirmação (motivo obrigatório).
   const handleDrop = (o: Opportunity, toStageId: string) => {

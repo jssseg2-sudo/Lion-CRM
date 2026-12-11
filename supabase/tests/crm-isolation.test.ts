@@ -149,7 +149,7 @@ describe("1. usuário autorizado acessa os dados da própria empresa", () => {
     await as("alice", async () => {
       const c = await db.query<{ id: string }>(
         `insert into crm.clients (company_id, name, document, phone, city, state)
-         values ($1, 'Cliente Teste A', '12345678901', '84999990000', 'Natal', 'RN') returning id`, [COMPANY_A]);
+         values ($1, 'Cliente Teste A', '52998224725', '84999990000', 'Natal', 'RN') returning id`, [COMPANY_A]);
       clientA = c.rows[0].id;
       await db.query(
         `insert into crm.opportunities (company_id, client_id, stage_id, owner_id, title, estimated_value)
@@ -327,13 +327,13 @@ describe("histórico registra movimentações", () => {
 describe("validações de dados", () => {
   test("CPF/CNPJ duplicado na mesma empresa é recusado", async () => {
     const err = await as("alice", () => errorOf(db.query(
-      "insert into crm.clients (company_id, name, document) values ($1, 'Duplicado', '12345678901')", [COMPANY_A])));
+      "insert into crm.clients (company_id, name, document) values ($1, 'Duplicado', '52998224725')", [COMPANY_A])));
     assert.match(err ?? "", /duplicate key/);
   });
 
   test("o mesmo documento pode existir em outra empresa", async () => {
     const r = await as("carla", () => db.query(
-      "insert into crm.clients (company_id, name, document) values ($1, 'Outro', '12345678901')", [COMPANY_B]));
+      "insert into crm.clients (company_id, name, document) values ($1, 'Outro', '52998224725')", [COMPANY_B]));
     assert.equal(r.affectedRows, 1);
   });
 
@@ -341,7 +341,7 @@ describe("validações de dados", () => {
     await as("alice", async () => {
       for (const [col, val] of [["document", "123"], ["state", "rn"], ["postal_code", "59000-000"], ["email", "sem-arroba"]]) {
         const err = await errorOf(db.query(`insert into crm.clients (company_id, name, ${col}) values ($1, 'Inválido', $2)`, [COMPANY_A, val]));
-        assert.match(err ?? "", /check constraint/, col);
+        assert.match(err ?? "", /check constraint|CPF\/CNPJ inválido/, col);
       }
     });
   });

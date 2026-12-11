@@ -17,7 +17,7 @@
     "test:db": "node --import tsx --test \"supabase/tests/**/*.test.ts\"",
     "test:remote": "node --env-file=.env.test.local --import tsx --test --test-concurrency=1 supabase/tests/remote/crm-remote.spec.ts",
     "build:teste": "tsc --noEmit && vite build --mode staging && node -e \"require('fs').copyFileSync('deploy/hostinger/.htaccess','dist/.htaccess')\"",
-    "test:e2e": "node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/funil.e2e.ts"
+    "test:e2e": "node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/funil.e2e.ts tests/e2e/clientes.e2e.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.4.1",

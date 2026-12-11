@@ -22,11 +22,14 @@ const emptyForm = (ownerId: string, stageId: string): Form => ({
 /**
  * Nova oportunidade. O cliente pode ser um já cadastrado (busca por nome ou
  * telefone, para não duplicar) ou um cadastro rápido com os dados mínimos;
- * o cadastro completo de clientes chega na Fase 04.
+ * o cadastro completo fica no módulo Clientes. `initialClient` abre o
+ * diálogo com o cliente já escolhido (atalho da ficha do cliente).
  */
-export function NewOpportunityDialog({ open, onOpenChange, stages, sources, members }: {
+export function NewOpportunityDialog({ open, onOpenChange, stages, sources, members, initialClient = null, onCreated }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   stages: PipelineStage[]; sources: LeadSource[]; members: DirectoryMember[];
+  initialClient?: ClientMatch | null;
+  onCreated?: (opportunityId: string) => void;
 }) {
   const { user } = useAuth();
   const myId = members.some((m) => m.user_id === user?.id && m.is_active) ? user!.id : "";
@@ -38,8 +41,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
   const search = useClientSearch(picked ? "" : form.phone.replace(/\D/g, "").length >= 8 ? form.phone : form.clientName);
 
   useEffect(() => {
-    if (open) { setForm(emptyForm(myId, firstOpen)); setPicked(null); setErrors({}); }
-  }, [open, myId, firstOpen]);
+    if (open) { setForm(emptyForm(myId, firstOpen)); setPicked(initialClient); setErrors({}); }
+  }, [open, myId, firstOpen, initialClient]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setForm((f) => ({ ...f, [k]: v })); setErrors((e) => ({ ...e, [k]: undefined })); };
   const matches = (search.data ?? []).filter((c) => c.id !== picked?.id);
@@ -64,7 +67,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
         lead_source_id: form.sourceId || null, owner_id: form.ownerId || null, stage_id: form.stageId || null,
         expected_close_date: form.expectedClose || null,
       },
-    }).then(() => onOpenChange(false)).catch(() => undefined);
+    }).then((created) => { onOpenChange(false); onCreated?.(created.id); }).catch(() => undefined);
   };
 
   return (

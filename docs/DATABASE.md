@@ -36,6 +36,9 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.bootstrap_admin(empresa, usuário)` | Cria/reativa o primeiro admin comercial | **somente service_role** (SQL Editor) |
 | `crm.move_opportunity(oportunidade, etapa_destino, etapa_esperada, motivo_perda, observação)` | Move o card; recusa com `PT409` se a etapa atual não for a esperada; grava observação opcional na mesma transação | authenticated (INVOKER, RLS vale) |
 | `crm.create_opportunity(empresa, cliente_id, cliente jsonb, oportunidade jsonb)` | Cria cliente (se novo) e oportunidade de forma atômica; etapa padrão = primeira aberta ativa | authenticated (INVOKER) |
+| `crm.is_valid_cpf_cnpj(texto)` | Dígitos verificadores de CPF (11) ou CNPJ (14, numérico ou alfanumérico); recusa sequências repetidas | authenticated (IMMUTABLE) |
+| `crm.find_client_duplicates(empresa, documento, telefone, whatsapp, email, nome, excluir_id)` | Até 10 clientes parecidos com os motivos (`document`, `phone`, `email`, `name`), arquivados incluídos | authenticated (INVOKER, RLS vale) |
+| `crm.delete_client(cliente)` | Exclui cliente sem oportunidades (e as observações/atividades só dele); recusa com `PT409` se houver oportunidade | admin comercial (INVOKER) |
 | `crm.company_directory(empresa)` | Membros da empresa com nome/e-mail/foto do perfil (inclui inativos, marcados) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
 
 ## Políticas RLS (resumo)
@@ -61,7 +64,9 @@ Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** rec
 | `20261211200000_crm_pipeline_phase03.sql` | Fase 03: `stage_key`, regras de movimentação, histórico com nome das etapas (ignora colunas derivadas), `move_opportunity`, `create_opportunity`, `next_activity_at` por gatilho, `company_directory` |
 | `20261211210000_crm_pipeline_hardening.sql` | Correções da revisão independente: datas de movimento/ganho/perda sempre do sistema, motivo de perda impossível de apagar por UPDATE direto, arquivada não muda de etapa |
 
-Estado no `lion-crm-dev` (11/12/2026): migrations 001–007 aplicadas. Produção: nenhuma.
+| `20261211220000_crm_clients_phase04.sql` | Fase 04: CHECK do documento ampliado para o CNPJ alfanumérico, validação de CPF/CNPJ (gatilho `clients_validate`, também normaliza documento, nome e e-mail), `find_client_duplicates`, `delete_client`, índices de e-mail e data de cadastro |
+
+Estado no `lion-crm-dev` (11/12/2026): migrations 001–008 aplicadas. Produção: nenhuma.
 
 ## Testes
 

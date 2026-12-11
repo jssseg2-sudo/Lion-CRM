@@ -2,10 +2,13 @@
  * Regras puras do funil de vendas (sem banco, sem React): testáveis com
  * `node --test`. Datas sempre comparadas em UTC; exibição em Fortaleza.
  */
+import { onlyDigits } from "../../../lib/brazil.ts";
 import { fortalezaDayBoundary } from "../../../lib/datetime.ts";
+
+export { formatPhone, onlyDigits, telHref } from "../../../lib/brazil.ts";
 import type { Opportunity, PipelineStage } from "../types.ts";
 
-/** Dias sem movimentação para considerar a oportunidade parada (a confirmar com o responsável). */
+/** Dias sem movimentação para considerar a oportunidade parada (padrão confirmado em 11/12; ficará ajustável por empresa, ver FUTURE). */
 export const STALLED_DAYS = 7;
 
 /** Etapas em que a proposta está pendente (em elaboração ou aguardando resposta). */
@@ -78,9 +81,6 @@ export function normalizeSearch(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-export function onlyDigits(value: string | null | undefined) {
-  return (value ?? "").replace(/\D/g, "");
-}
 
 function matchesSearch(o: Opportunity, query: string) {
   const text = normalizeSearch(query);
@@ -179,19 +179,6 @@ export function formatBRLCompact(value: number) {
   return brlCompact.format(value);
 }
 
-/** Link tel: com DDI 55, sem duplicar quando o número já vem com 55. */
-export function telHref(value: string | null | undefined) {
-  const d = onlyDigits(value);
-  return `tel:+${d.length >= 12 && d.startsWith("55") ? d : `55${d}`}`;
-}
-
-export function formatPhone(value: string | null | undefined): string {
-  const d = onlyDigits(value);
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  if (d.length >= 12 && d.startsWith("55")) return `+55 ${formatPhone(d.slice(2))}`;
-  return d;
-}
 
 /** Converte valor digitado (pt-BR ou com ponto decimal) em número. "" → null; inválido → NaN. */
 export function parseBRL(input: string): number | null {

@@ -7,7 +7,7 @@ export const clientsModule: CrmModule = {
   label: "Clientes",
   title: "Clientes",
   icon: Users,
-  status: "planned",
+  status: "available",
   phase: "Fase 04",
   doc: "docs/modules/CLIENTS.md",
   summary: "Cadastro completo com CPF/CNPJ, endereço, detecção de duplicidade e oportunidades relacionadas.",
