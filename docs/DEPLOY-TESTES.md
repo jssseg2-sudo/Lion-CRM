@@ -3,7 +3,7 @@
 Ambiente para testar o Lion CRM fora do localhost. **Nunca aponta para produção.**
 
 ## Destino
-- Hostinger, conta da Lion. Subdomínio novo sugerido: `crm-teste.lionengenharia.com.br`.
+- **No ar desde 11/12/2026:** https://crm-teste.lionengenharia.com.br (Hostinger, conta da Lion, site próprio criado pelo conector).
 - Não tocar nos sites WordPress `lionengenharia.com.br` e `lionengenharia.solar`.
 
 ## Gerar o pacote
@@ -23,3 +23,8 @@ No Supabase `lion-crm-dev` → Authentication → URL Configuration, adicionar e
 
 O Site URL pode continuar `http://localhost:3100` enquanto o desenvolvimento local for o principal.
 O schema `crm` precisa estar em Data API → Exposed schemas.
+
+## Como publicar uma nova versão
+1. `npm.cmd run build:teste` e gerar o zip (sem os `.map`, se quiser um pacote menor).
+2. Enviar o zip para `public_html` do site `crm-teste.lionengenharia.com.br` e extrair (conector Hostinger: deploy de arquivo; ou Gerenciador de Arquivos do hPanel).
+3. Conferir: `/`, `/entrar` e `/redefinir-senha` devem responder 200 e `/.htaccess` deve dar 403.

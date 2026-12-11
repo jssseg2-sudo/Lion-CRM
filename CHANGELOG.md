@@ -7,6 +7,8 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 ### Adicionado
 
 - Ambiente de testes na Hostinger: script `npm run build:teste` (modo `staging`, lê `.env.staging` com o Supabase de desenvolvimento `lion-crm-dev` e chave publishable) que copia `deploy/hostinger/.htaccess` (fallback de rotas da SPA, `noindex`, cache) para `dist/`. Ver `docs/DEPLOY-TESTES.md`.
+- Ambiente de testes publicado em https://crm-teste.lionengenharia.com.br (aponta para o Supabase de desenvolvimento).
+- Repositório privado no GitHub (`jssseg2-sudo/Lion-CRM`) e fluxo de branches e versões em `docs/GIT-FLUXO.md`.
 
 ## [0.1.0] - 2026-12-11
 
