@@ -1,12 +1,15 @@
 # Integrações
 
-Estado na Fase 02: **apenas Supabase Auth/Postgres** (desenvolvimento). Tudo abaixo do item 2 é contrato previsto, **não implementado**. Nenhuma API foi criada.
+Estado após a Fase 02.1: **apenas Supabase Auth/Postgres**, homologado no projeto de desenvolvimento `lion-crm-dev`. Tudo abaixo do item 2 é contrato previsto, **não implementado**. Nenhuma API foi criada.
 
 ## 1. Supabase (ativo)
 
 - Mesmo projeto do Lion Systems. Cliente em `src/core/database/supabase.ts`; dados comerciais por `crmDb()` (schema `crm`).
 - Variáveis: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (chave pública). A `service_role` nunca vai para o navegador; o app recusa se for usada.
 - Requer, no ambiente: schema `crm` exposto na API e `…/redefinir-senha` nas Redirect URLs do Auth.
+- **Desenvolvimento:** projeto `lion-crm-dev` (ref `vddcajnbqomtjsjnibze`). Schema `crm` exposto e Redirect URLs configuradas em 11/12/2026. `.env.local` (local) e `.env.staging` (ambiente de testes) usam a chave **publishable** desse projeto.
+- **Produção:** projeto do Lion Systems (`egwhcudzvuiymgeqxaph`). Nada aplicado; exige autorização expressa e a comparação prévia com o `init.sql`.
+- Homologação remota: `npm.cmd run test:remote` (ver `docs/DATABASE.md`).
 
 ## 2. Cloudflare (preparado, sem deploy)
 

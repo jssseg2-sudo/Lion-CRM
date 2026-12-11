@@ -60,7 +60,26 @@ Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** rec
 
 `npm.cmd run test:db` monta um Postgres em memória (PGlite), carrega uma simulação mínima do Supabase (papéis `anon`/`authenticated`/`service_role`, `auth.uid()`), o **SQL real do Lion Systems** (cópia conferida por SHA-256) e as migrations do CRM. Cobertura: os 8 cenários exigidos (acesso próprio, outra empresa, sem associação, leitura, escrita, inativos, autenticação, Lion Systems inalterado), além de histórico e validações. As garantias foram conferidas por mutação: abrir uma política (`USING (true)`) ou alterar uma tabela `public` faz os testes falharem.
 
-Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em versão diferente da usada pelo Supabase, e a plataforma (PostgREST, Auth) é simulada. A validação final precisa ser repetida num ambiente Supabase de desenvolvimento.
+Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em versão diferente da usada pelo Supabase, e a plataforma (PostgREST, Auth) é simulada. Por isso existe também a homologação remota abaixo.
+
+### Homologação remota (Supabase real de desenvolvimento)
+
+`npm.cmd run test:remote` roda `supabase/tests/remote/crm-remote.spec.ts` contra o projeto **`lion-crm-dev`** pela API real (PostgREST + Auth), com login por e-mail e senha dos usuários de teste e **só a chave publishable**. O script recusa rodar se a URL não for a do projeto de dev (`CRM_DEV_PROJECT_REF`) ou se a chave for administrativa. Credenciais ficam em `.env.test.local` (ignorado pelo Git). Os registros criados levam a marca `rt-<timestamp>` e são excluídos ao final pelo admin de cada empresa (o `audit_log` mantém o histórico, por ser append-only).
+
+Cobertura (31 testes): login real e senha errada, JWT `authenticated`, `anon` bloqueado no schema (`42501`), associação por empresa (`active_company_ids`), membros, etapas e permissões de admin, CRUD de clientes, CPF/CNPJ (formato, duplicidade na empresa, mesmo documento em outra empresa), troca de `company_id`, usuários sem associação e inativos, oportunidades (FK composta, responsável de outra empresa/inativo, movimentação de etapa com histórico e autor, `won_at`), atividades, notas, histórico somente leitura e isolado, e tabelas do Lion Systems inalteráveis pelo usuário do CRM.
+
+## Ambiente de desenvolvimento (`lion-crm-dev`)
+
+| Item | Valor |
+|---|---|
+| Projeto | `lion-crm-dev`, ref `vddcajnbqomtjsjnibze`, região São Paulo (`sa-east-1`), plano Free, PostgreSQL 17 |
+| Organização | "jssseg2-8451's projects" (integrada pela Vercel), separada da produção |
+| Base do Lion Systems | **Mínima**, por decisão do José (11/12): `supabase/dev/lion-systems-minimal-baseline.sql` cria só `public.companies`, `public.user_companies` e `public.profiles` (mesmas colunas do `init.sql`), `get_user_companies()` e um gatilho que cria o profile. A política `profiles USING (true)` do Lion Systems **não** foi reproduzida. Nunca aplicar esse arquivo em produção |
+| Migrations | As 5 do CRM, aplicadas em ordem em 11/12/2026 |
+| Catálogo | Conferido por impressão digital (md5) contra o PGlite: tabelas, colunas, constraints, índices, funções, gatilhos, políticas e grants idênticos (a única diferença é que o PG 19 do PGlite lista `NOT NULL` como constraint) |
+| API | Schema `crm` em *Exposed schemas* |
+| Auth | Site URL `http://localhost:3100`; Redirect URLs `http://localhost:3100/redefinir-senha` e as do ambiente de testes (`docs/DEPLOY-TESTES.md`) |
+| Dados de teste | Empresas "Empresa Teste A (DEV)" e "Empresa Teste B (DEV)"; usuários admin A, vendedor A, admin B, sem associação e inativo (e-mails `crm.*@example.com`, senhas só em `.env.test.local`) |
 
 ## Aplicar em um ambiente real
 
@@ -71,7 +90,7 @@ Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em ve
 3. Comparar o banco real com `supabase/tests/fixtures/lion-systems-init.sql`; divergências nas colunas usadas acima bloqueiam a aplicação.
 4. Fazer backup (Database → Backups) ou usar um branch.
 5. Aplicar as migrations em ordem (SQL Editor ou `supabase db push` no ambiente de dev).
-6. Em Settings → API, adicionar `crm` aos *Exposed schemas*.
+6. Em Settings → Data API, adicionar `crm` aos *Exposed schemas* (feito no `lion-crm-dev`).
 7. Rodar o roteiro de verificação manual (dois usuários de empresas diferentes) e registrar o resultado.
 8. Criar o primeiro admin: `select crm.bootstrap_admin('<company_id>', '<user_id>');` e, logado como ele, `select crm.setup_company_defaults('<company_id>');`.
 
