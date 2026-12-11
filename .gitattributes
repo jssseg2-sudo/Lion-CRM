@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+# Cópias fiéis do SQL do Lion-systems: preservar bytes (conferidas por SHA-256)
+supabase/tests/fixtures/lion-systems-*.sql -text

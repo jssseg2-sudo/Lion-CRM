@@ -1,0 +1,29 @@
+# Lion CRM — instruções obrigatórias para agentes
+
+Responda e documente sempre em **português do Brasil**. Fuso America/Fortaleza.
+
+## Antes de desenvolver (nesta ordem)
+
+1. Leia o [README.md](README.md).
+2. Leia o [ARCHITECTURE.md](ARCHITECTURE.md).
+3. Leia o [FUTURE.md](FUTURE.md).
+4. Leia o [docs/INDEX.md](docs/INDEX.md).
+5. Leia a documentação do módulo envolvido em `docs/modules/`.
+6. Leia a nota do projeto no Cérebro: `C:\Projetos\Cerebro\Projetos\Lion CRM.md` (e siga o `C:\Projetos\Cerebro\CLAUDE.md`).
+
+## Regras
+
+7. **Não misture funcionalidades entre módulos.** Cada módulo vive em `src/modules/<id>/` e só conversa com outro por serviços/tipos exportados ou pelo `core`.
+8. **Atualize a documentação após mudanças relevantes**: doc do módulo, `CHANGELOG.md`, `FUTURE.md` (novas necessidades) e `ROADMAP.md` (fases).
+9. **Registre decisões arquiteturais** em [docs/DECISIONS.md](docs/DECISIONS.md) e, quando for decisão do responsável, também em `C:\Projetos\Cerebro\Decisoes\`.
+10. **Nunca execute migrations em produção sem autorização expressa do José Samuel.** Teste antes com `npm.cmd run test:db`.
+
+## Limites permanentes
+
+- Não altere o Lion Systems (`C:\Projetos\Lion-systems`), seu `init.sql` nem tabelas do schema `public`.
+- Não misture dados, clientes ou material da JSSolar. Não reaproveite o `jssolar-propostas`.
+- Nada de dados fictícios, indicadores simulados ou botões sem ação.
+- Interface pronta não é funcionalidade concluída: precisa estar integrada ao banco, validada e testada.
+- Nenhuma chave `service_role` no frontend.
+- Não implemente matriz complexa de permissões antes da fase prevista.
+- Ao terminar uma etapa, atualize a nota `Projetos/Lion CRM.md` do Cérebro (estado, pendências, próxima fase).

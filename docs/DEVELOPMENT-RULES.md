@@ -1,0 +1,47 @@
+# Regras de desenvolvimento
+
+## Fluxo por funcionalidade
+
+1. Consultar a documentação (`CLAUDE.md`, `docs/INDEX.md`, doc do módulo).
+2. Analisar o código existente.
+3. Definir e apresentar o que será alterado e quais arquivos (mudanças relevantes aguardam aprovação).
+4. Implementar.
+5. Testar (`npm.cmd test`, `npm.cmd run build`).
+6. Corrigir erros. Não ignorar testes que falham, não pular testes.
+7. Atualizar a documentação do módulo.
+8. Registrar no `CHANGELOG.md`.
+9. Atualizar `FUTURE.md` com novas necessidades.
+10. Informar o que foi concluído e o que ficou pendente; atualizar a nota do Cérebro.
+
+## Definição de pronto
+
+Uma funcionalidade só está concluída quando está **integrada ao banco, validada e testada**. Interface pronta não basta.
+
+## Código
+
+- TypeScript estrito. Sem `any` em código novo.
+- Módulos isolados (ver ARCHITECTURE). Arquivos pequenos e com uma responsabilidade; acima de ~300 linhas, dividir.
+- Acesso a dados só por serviços do módulo usando `crmDb()`. Nunca gravar em tabelas `public.*`.
+- Regras de negócio críticas também no banco (constraints, gatilhos, RLS), não só no frontend.
+- Datas em `timestamptz`; exibição com `src/lib/datetime.ts` (pt-BR, America/Fortaleza).
+- Textos da interface em pt-BR.
+- Proibido: dados fictícios, botões sem ação, chaves `service_role` no frontend.
+
+## Banco
+
+- Toda mudança é uma nova migration em `supabase/migrations/` (`AAAAMMDDHHMMSS_descricao.sql`). Migrations aplicadas não são editadas.
+- Só objetos no schema `crm`. Toda tabela nova: `company_id`, RLS, políticas, grants explícitos, índice por `company_id`, gatilho de histórico.
+- Testes em `supabase/tests/` para cada política nova, incluindo acesso entre empresas.
+- Produção: somente com autorização expressa (ver DATABASE.md).
+
+## Testes
+
+- Unitários: `tests/*.test.ts` (regras puras, configuração, tokens).
+- Banco/RLS: `supabase/tests/*.test.ts` (PGlite).
+- Ao falhar, reexecutar só o que falhou durante a correção; rodar tudo antes de concluir.
+
+## Git
+
+- Branch principal `main`. Trabalho em branches `fase-NN/descricao` ou `feat/descricao`.
+- Commits em português, no imperativo (`adiciona…`, `corrige…`), um assunto por commit.
+- Nunca versionar `.env*` (exceto `.env.example`), chaves ou dados de clientes.

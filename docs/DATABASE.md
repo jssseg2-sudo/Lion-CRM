@@ -1,0 +1,78 @@
+# Banco de dados — schema `crm`
+
+O Lion CRM usa o **mesmo projeto Supabase** do Lion Systems (identidade compartilhada) e guarda todos os dados comerciais no schema **`crm`**. O schema `public` (Lion Systems) e o `auth` não são alterados.
+
+## Princípios
+
+1. **Isolamento físico**: nenhuma FK, gatilho ou política do CRM fica em tabelas `public.*` ou `auth.*`. As referências a `companies` e `auth.users` são validadas por gatilho. Assim, o Lion Systems continua podendo excluir empresas/usuários sem ser bloqueado pelo CRM, e o histórico comercial é preservado.
+2. **Isolamento lógico**: toda tabela tem `company_id` e RLS. FKs internas são compostas `(company_id, id)`, então nenhum registro aponta para outra empresa.
+3. **Identidade única**: usuários são os do `auth.users`; nome/foto vêm de `public.profiles` (leitura). O CRM guarda só a associação comercial em `crm.members`.
+4. **Histórico não se perde**: `crm.audit_log` é append-only e alimentado por gatilhos `SECURITY DEFINER`.
+5. **Privilégio mínimo**: `anon` não acessa nada; `authenticated` só o que o RLS permite; funções de bootstrap só `service_role`.
+
+## Tabelas
+
+| Tabela | Conteúdo | Observações |
+|---|---|---|
+| `members` | `company_id`, `user_id`, `commercial_role` (`admin`/`seller`), `job_title`, `is_active` | Único por (empresa, usuário). Exige vínculo em `public.user_companies` |
+| `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), cor, ativo | Nome único por empresa (sem diferenciar maiúsculas) |
+| `lead_sources` | nome, ativo | Nome único por empresa |
+| `clients` | tipo (pf/pj), nome, CPF/CNPJ (só dígitos), telefones, e-mail, endereço, origem, observações, `archived_at` | CPF/CNPJ único por empresa entre não arquivados |
+| `opportunities` | cliente, etapa, responsável, título, tipo de projeto, valor, origem, datas de movimento/ganho/perda, motivo de perda | `won_at`/`lost_at`/`last_movement_at` mantidos por gatilho |
+| `activities` | tipo (ligação, WhatsApp, reunião, visita técnica, entrega de proposta, negociação, retorno, outro), vencimento, conclusão, responsável | Liga a oportunidade e/ou cliente |
+| `notes` | texto, autor | Só o autor edita; só admin exclui |
+| `audit_log` | entidade, ação, descrição, diferenças (`changes`), autor, data/hora | Somente leitura para usuários |
+
+Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no app).
+
+## Funções
+
+| Função | Uso | Quem executa |
+|---|---|---|
+| `crm.active_company_ids()` | Empresas onde o usuário logado opera (membro comercial ativo + `user_companies` ativo + perfil liberado) | authenticated (usada no RLS) |
+| `crm.is_company_member(uuid)` / `crm.is_company_admin(uuid)` | Checagens do RLS | authenticated |
+| `crm.is_active_member(empresa, usuário)` | Valida responsáveis | authenticated |
+| `crm.setup_company_defaults(uuid)` | Cria as 9 etapas e 7 origens padrão se ainda não existirem | admin comercial da empresa |
+| `crm.bootstrap_admin(empresa, usuário)` | Cria/reativa o primeiro admin comercial | **somente service_role** (SQL Editor) |
+
+## Políticas RLS (resumo)
+
+| Tabela | Ler | Criar/editar | Excluir |
+|---|---|---|---|
+| members, pipeline_stages, lead_sources | membro | admin | admin |
+| clients, opportunities, activities | membro | membro | admin |
+| notes | membro | membro (edita só as próprias) | admin |
+| audit_log | membro | — (gatilho) | — |
+
+Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** recebe acesso automático ao CRM.
+
+## Migrations
+
+| Arquivo | Conteúdo |
+|---|---|
+| `20261211160000_crm_schema_and_members.sql` | Schema, utilitários, `members`, funções de acesso, `bootstrap_admin` |
+| `20261211160100_crm_catalogs.sql` | `pipeline_stages`, `lead_sources`, `setup_company_defaults` |
+| `20261211160200_crm_core_tables.sql` | `clients`, `opportunities`, `activities`, `notes` e gatilhos |
+| `20261211160300_crm_audit_log.sql` | `audit_log` e gatilhos de histórico |
+| `20261211160400_crm_rls_and_grants.sql` | RLS e privilégios |
+
+## Testes
+
+`npm.cmd run test:db` monta um Postgres em memória (PGlite), carrega uma simulação mínima do Supabase (papéis `anon`/`authenticated`/`service_role`, `auth.uid()`), o **SQL real do Lion Systems** (cópia conferida por SHA-256) e as migrations do CRM. Cobertura: os 8 cenários exigidos (acesso próprio, outra empresa, sem associação, leitura, escrita, inativos, autenticação, Lion Systems inalterado), além de histórico e validações. As garantias foram conferidas por mutação: abrir uma política (`USING (true)`) ou alterar uma tabela `public` faz os testes falharem.
+
+Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em versão diferente da usada pelo Supabase, e a plataforma (PostgREST, Auth) é simulada. A validação final precisa ser repetida num ambiente Supabase de desenvolvimento.
+
+## Aplicar em um ambiente real
+
+**Produção exige autorização expressa do José Samuel.** Para qualquer ambiente:
+
+1. Confirmar o projeto (`egwhcudzvuiymgeqxaph` é o de produção do Lion Systems).
+2. Inspecionar: schemas existentes (`crm` não pode existir), extensões (`pgcrypto`), estrutura de `public.companies`, `public.user_companies` (`is_active`), `public.profiles` (`is_blocked`, `deleted_at`), políticas RLS e grants.
+3. Comparar o banco real com `supabase/tests/fixtures/lion-systems-init.sql`; divergências nas colunas usadas acima bloqueiam a aplicação.
+4. Fazer backup (Database → Backups) ou usar um branch.
+5. Aplicar as migrations em ordem (SQL Editor ou `supabase db push` no ambiente de dev).
+6. Em Settings → API, adicionar `crm` aos *Exposed schemas*.
+7. Rodar o roteiro de verificação manual (dois usuários de empresas diferentes) e registrar o resultado.
+8. Criar o primeiro admin: `select crm.bootstrap_admin('<company_id>', '<user_id>');` e, logado como ele, `select crm.setup_company_defaults('<company_id>');`.
+
+Reverter (somente ambiente de dev): `drop schema crm cascade;` remove tudo do CRM sem tocar no Lion Systems.

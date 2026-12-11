@@ -1,0 +1,15 @@
+# Registro de decisões arquiteturais
+
+| # | Data | Decisão | Motivo | Aprovação |
+|---|---|---|---|---|
+| D01 | 2026-12-11 | Projeto independente em `C:\Projetos\Lion-CRM`, mesma stack do Lion Systems | Reaproveitar conhecimento e padrões sem acoplar vendas ao app de campo | José Samuel (autorização da Fase 02) |
+| D02 | 2026-12-11 | Mesmo projeto Supabase, schema exclusivo `crm` | Identidade única (login compartilhado) com dados comerciais isolados | José Samuel |
+| D03 | 2026-12-11 | Identidade visual oficial: azul `#070486`, amarelo `#FFD400`, marfim `#FCF8EC`, Inter Tight + Geist | Marca aprovada em 30/11/2026; laranja descartado | José Samuel |
+| D04 | 2026-12-11 | Sem FKs/gatilhos do CRM em tabelas `public`/`auth`; validação por gatilho no próprio `crm` | FKs criariam gatilhos internos nas tabelas do Lion Systems e poderiam bloquear exclusões lá | Técnica (Fase 02) |
+| D05 | 2026-12-11 | Acesso comercial exige `crm.members` ativo + `user_companies` ativo + perfil liberado; sem herança de cargos do Lion Systems | Requisito de não assumir equivalência de cargos; privilégio mínimo | Técnica, conforme instrução |
+| D06 | 2026-12-11 | FKs compostas `(company_id, id)` entre tabelas do CRM | Impede referências entre empresas mesmo com bug no frontend | Técnica |
+| D07 | 2026-12-11 | `audit_log` único, append-only, alimentado por gatilhos | Histórico reutilizável por todos os módulos e impossível de perder silenciosamente | Técnica |
+| D08 | 2026-12-11 | Testes de banco com PGlite + SQL real do Lion Systems | Não há Docker no PC e o conector Supabase não acessa o projeto; permite testar sem tocar em banco real | Técnica |
+| D09 | 2026-12-11 | Sem backend próprio na Fase 02; SPA estático na Cloudflare | Nada nesta fase exige segredo no servidor | Técnica |
+| D10 | 2026-12-11 | Auth com fluxo PKCE e chave de sessão própria (`lion-crm-auth`) | Mais seguro que o fluxo implícito; não interfere na sessão do Lion Systems | Técnica |
+| D11 | 2026-12-11 | Módulos futuros sem pasta em `src/` (só docs) | Regra de não criar arquivos vazios | Técnica, conforme instrução |

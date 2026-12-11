@@ -1,0 +1,28 @@
+# Changelog
+
+Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/), versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [0.1.0] - 2026-12-11
+
+Fase 02 — Estruturação.
+
+### Adicionado
+
+- Projeto independente em `C:\Projetos\Lion-CRM` com repositório Git próprio.
+- Stack igual à do Lion Systems 1.9.0 (React 19.2.6, Vite 7.3.8, React Router 7.15.0, Tailwind 4.3.0, Base UI 1.4.1, TanStack Query 5.100.9, Zustand 5.0.13, supabase-js 2.105.4), versões fixadas.
+- Estrutura modular: `src/core`, `src/modules`, `src/components`, registro de módulos com manifesto.
+- Design system com a identidade oficial da Lion (azul `#070486`, amarelo `#FFD400`, marfim `#FCF8EC`, Inter Tight + Geist), temas claro/escuro/automático e teste automático de contraste WCAG AA.
+- Componentes: botão, campos, select, card, dialog, menu, tabela, badge, avatar, estados de carregamento/vazio/erro, toasts.
+- Layout: barra lateral recolhível, menu em gaveta no celular, cabeçalho com título, empresa e menu do usuário.
+- Autenticação com Supabase Auth compartilhado: login, logout, recuperação e redefinição de senha, sessão, rotas protegidas, contexto de empresa e tela "sem acesso comercial".
+- Tela de boas-vindas sem indicadores fictícios; páginas dos módulos futuros informam a fase de entrega.
+- Schema `crm` com 5 migrations: `members`, `pipeline_stages`, `lead_sources`, `clients`, `opportunities`, `activities`, `notes`, `audit_log`, funções de acesso, gatilhos de histórico e RLS por empresa.
+- 33 testes de banco (isolamento entre empresas, usuários sem associação/inativos/bloqueados, anon, escrita, histórico, validações e prova de que o Lion Systems não muda) e 21 testes unitários.
+- Documentação: README, CLAUDE, ARCHITECTURE, ROADMAP, FUTURE, docs/ e documentos por módulo.
+- Integração documental com o Cérebro (`Projetos/Lion CRM.md`, índice e decisões).
+- `wrangler.jsonc` para hospedar o SPA na Cloudflare (sem deploy).
+
+### Segurança
+
+- Nenhuma migration executada em produção. Nenhum arquivo do Lion Systems alterado.
+- App recusa chave `service_role` nas variáveis do navegador.

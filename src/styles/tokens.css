@@ -1,0 +1,99 @@
+/*
+ * Lion CRM — tokens de design (fonte única de cores e tipografia).
+ * Identidade oficial da Lion Engenharia (aprovada em 30/11/2026).
+ * Documentação: docs/DESIGN-SYSTEM.md
+ */
+
+:root {
+  /* Marca */
+  --lion-primary: #070486;     /* azul profundo */
+  --lion-accent: #FFD400;      /* amarelo: destaques e ações */
+  --lion-background: #FCF8EC;  /* marfim */
+
+  /* Escala de apoio derivada da marca */
+  --lion-primary-strong: #05036a;
+  --lion-primary-soft: #e8e7fb;
+  --lion-accent-strong: #e6be00;
+  --lion-accent-soft: #fff6c2;
+  --lion-ink: #14132b;
+  --lion-gray-50: #f7f6f1;
+  --lion-gray-100: #efede6;
+  --lion-gray-200: #dfdcd2;
+  --lion-gray-400: #9a978d;
+  --lion-gray-600: #5c5a53;
+  --lion-gray-800: #2e2d29;
+
+  --font-heading-family: "Inter Tight Variable", "Inter Tight", system-ui, sans-serif;
+  --font-body-family: "Geist Variable", "Geist", system-ui, sans-serif;
+
+  /* Papéis semânticos — tema claro */
+  --background: var(--lion-background);
+  --foreground: var(--lion-ink);
+  --surface: #ffffff;
+  --surface-foreground: var(--lion-ink);
+  --muted: var(--lion-gray-100);
+  --muted-foreground: var(--lion-gray-600);
+  --border: var(--lion-gray-200);
+  --input: var(--lion-gray-200);
+  --ring: var(--lion-primary);
+
+  --primary: var(--lion-primary);
+  --primary-foreground: #ffffff;
+  --accent: var(--lion-accent);
+  --accent-foreground: var(--lion-primary);     /* azul sobre amarelo (contraste ~10:1) */
+  --highlight: var(--lion-accent-soft);
+  --highlight-foreground: var(--lion-primary);
+
+  --success: #167a3e;
+  --success-foreground: #ffffff;
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+
+  --sidebar: var(--lion-primary);
+  --sidebar-foreground: #f4f3ff;
+  --sidebar-muted: #b9b8ec;
+  --sidebar-active: var(--lion-accent);
+  --sidebar-active-foreground: var(--lion-primary);
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+
+  --radius: 0.75rem;
+  --shadow-card: 0 1px 2px rgba(20, 19, 43, 0.06), 0 1px 1px rgba(20, 19, 43, 0.04);
+}
+
+.dark {
+  --background: #0c0b24;
+  --foreground: #f1f0fa;
+  --surface: #15143a;
+  --surface-foreground: #f1f0fa;
+  --muted: #1d1c47;
+  --muted-foreground: #b3b1d6;
+  --border: #2c2a63;
+  --input: #2c2a63;
+  --ring: var(--lion-accent);
+
+  /* No escuro, o azul da marca perde contraste: a ação principal passa a ser o amarelo. */
+  --primary: var(--lion-accent);
+  --primary-foreground: var(--lion-primary);
+  --accent: var(--lion-accent);
+  --accent-foreground: var(--lion-primary);
+  --highlight: #2a2860;
+  --highlight-foreground: #fff1a6;
+
+  --success: #4ccb7f;
+  --success-foreground: #06200f;
+  --warning: #ffcf5c;
+  --warning-foreground: #2b1d00;
+  --danger: #ff8a80;
+  --danger-foreground: #2b0703;
+
+  --sidebar: #08072b;
+  --sidebar-foreground: #f1f0fa;
+  --sidebar-muted: #9d9bc9;
+  --sidebar-active: var(--lion-accent);
+  --sidebar-active-foreground: var(--lion-primary);
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
