@@ -57,7 +57,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
           {stalled ? <Badge variant="warning">Parada há {daysSince(opp.last_movement_at, ctx.now)} dias</Badge> : null}
         </div>
         <SheetTitle>{opp.client.name}</SheetTitle>
-        <SheetDescription>{opp.title}{opp.project_type && opp.project_type !== opp.title ? ` · ${opp.project_type}` : ""}</SheetDescription>
+        <SheetDescription>{[opp.title !== opp.client.name ? opp.title : null, opp.project_type !== opp.title ? opp.project_type : null].filter(Boolean).join(" · ") || "Oportunidade"}</SheetDescription>
         <div className="mt-1 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => onMove(opp)}><ArrowRightLeft /> Mover etapa</Button>
           {(opp.client.whatsapp || opp.client.phone) ? (

@@ -97,13 +97,12 @@ export function PipelinePage() {
       <section className="animate-rise flex flex-col gap-4 [animation-delay:80ms]">
         <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} />
         {all.length === 0 ? (
-          <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda"
+          <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-8"
             description="Cadastre a primeira oportunidade para começar a acompanhar o funil. Ela entra em “Lead recebido”.">
-            <Button onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+            <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
           </EmptyState>
-        ) : (
-          <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
-        )}
+        ) : null}
+        <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
       </section>
 
       <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} />

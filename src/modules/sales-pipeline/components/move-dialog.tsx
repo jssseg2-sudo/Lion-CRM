@@ -49,7 +49,7 @@ export function MoveDialog({ request, stages, pending, onCancel, onConfirm }: {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
       <DialogContent>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1">
             <DialogTitle>{isLost ? "Registrar venda perdida" : "Mover oportunidade"}</DialogTitle>
             <DialogDescription>

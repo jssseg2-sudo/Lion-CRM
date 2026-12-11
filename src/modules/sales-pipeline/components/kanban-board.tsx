@@ -1,6 +1,6 @@
 import {
-  DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, closestCorners, useDroppable, useSensor, useSensors,
-  type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, closestCorners, pointerWithin, useDroppable, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,12 @@ const columnKeyboardCoordinates: KeyboardCoordinateGetter = (event, { currentCoo
     case "ArrowUp": return { ...currentCoordinates, y: currentCoordinates.y - 80 };
     default: return undefined;
   }
+};
+
+/** Mouse/toque: a coluna sob o ponteiro. Teclado (sem ponteiro): a coluna mais próxima. */
+const collision: CollisionDetection = (args) => {
+  if (args.pointerCoordinates) return pointerWithin(args);
+  return closestCorners(args);
 };
 
 export function KanbanBoard({ stages, groups, ctx, onDrop }: {
@@ -54,7 +60,7 @@ export function KanbanBoard({ stages, groups, ctx, onDrop }: {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collision}
       onDragStart={handleStart}
       onDragEnd={handleEnd}
       onDragCancel={() => setActiveId(null)}

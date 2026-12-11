@@ -118,7 +118,8 @@ function CardMenu({ opp, ctx }: { opp: Opportunity; ctx: CardContext }) {
       >
         <MoreHorizontal className="size-4" />
       </MenuTrigger>
-      <MenuContent>
+      {/* Eventos do menu (em portal) não podem subir até o card e abrir os detalhes. */}
+      <MenuContent onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
         <MenuItem onClick={() => ctx.onOpen(opp)}>Abrir detalhes</MenuItem>
         <MenuLabel className="flex items-center gap-1.5"><ArrowRightLeft className="size-3.5" aria-hidden /> Mover para</MenuLabel>
         {ctx.stages.filter((s) => s.id !== opp.stage_id).map((s) => (
