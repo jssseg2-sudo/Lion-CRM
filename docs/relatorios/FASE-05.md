@@ -3,10 +3,29 @@ tipo: relatorio
 projeto: Lion CRM
 fase: 05 - Membros e regras do funil (revisão de QA e Segurança)
 data: 2026-12-11
-status: REPROVADA pelo QA — 1 achado alto e 1 médio em aberto (ambos com correção pequena); migration 009 e RPCs sem falha de segurança
+status: APROVADA pelo QA no reteste de 11/12/2026 — nenhum achado crítico, alto ou médio em aberto
 ---
 
 # Fase 05 — Membros e regras do funil (QA e Segurança)
+
+## Reteste (após as correções dos commits 6f9a26a e ff5576b) — APROVADA
+
+| Verificação | Resultado |
+|---|---|
+| `npm test` (unitários + banco PGlite) | 192/192 |
+| `npm run build` | ok |
+| `npm run test:remote` (dev, inclui o teste novo do diretório) | 40/40 |
+| `npm run test:e2e` completo (funil 8 + clientes 12 + membros 26 + segurança 19) | 65/65 |
+| E2E de membros rodado 2 vezes seguidas, com conferência do dev entre as rodadas | 26/26 e 26/26; equipe, cargos, regras e candidato à inclusão idênticos ao original |
+| Autocura: dev sujado de propósito (usuário "sem vínculo" incluído com cargo `[E2E]`) e E2E rodado em seguida | 26/26; o teste removeu o resto sozinho e restaurou |
+
+Achados anteriores: **#1 (alto) corrigido** (a tela de regras marca e desmarca etapas sem cair; E2E passa); **#2 (médio) corrigido** (migration 010: `crm.company_directory` devolve e-mail só para administrador, vendedor recebe nulo, ordenação só por nome; teste de segurança por API 19/19, testes de banco e remoto novos); **#3 (baixo) corrigido** (mensagem "Informe um número inteiro de 1 a 365 dias." junto do campo); **#4 (baixo) corrigido** (iniciais de "E2E Admin (DEV)" agora "ED"; teste `avatar-initials.test.ts`). Revisão das correções: migration mantém assinatura, colunas, `SECURITY DEFINER`, `search_path` vazio e grants; o front continua com o fallback "Membro" quando não há nome nem e-mail. Sem achados novos. Informativos 5 e 6 seguem como estavam.
+
+**Causa da falha da pré-condição do dev (24/26 do Frontend):** uma execução anterior interrompida deixou "Teste CRM NO_MEMBER" como membro e o cargo do teste de HTML no vendedor; a rodada seguinte fotografou esse estado sujo como "original" e o restaurou sujo. Correção no teste: ao começar, o E2E remove o usuário "sem vínculo" da equipe e limpa cargos `[E2E]`/de HTML antes de fotografar o estado. Se a API não permitisse, o passo manual seria apagar a linha em `crm.members` desse usuário; a API (DELETE de admin) permite, então não há passo manual.
+
+---
+
+## Revisão original (reprovada) — mantida como histórico
 
 Branch `feat/fase-05-membros` (commits da00d84…556f360), migration `20261211230000_crm_members_phase05.sql` já aplicada no `lion-crm-dev`. Revisão feita no `lion-crm-dev`, com login real de vendedor e administrador da Empresa Teste A. Nada em produção, nada de `service_role`, nenhum código do produto alterado por esta revisão.
 
@@ -53,8 +72,7 @@ Verificado por API com contas reais: vendedor não executa nenhuma RPC de admini
 
 ## Pendências
 
-- **Reprovada até corrigir os achados 1 e 2** e reexecutar `npm run test:e2e` (membros e segurança ficam 100% verdes com as correções; a segurança já prova o #2 e a tela prova o #1).
-- Corrigir 3 e 4 junto (baixos).
+- (Histórico) Reprovada até corrigir os achados 1 e 2 e 3 e 4: todos corrigidos e verificados no reteste acima.
 - Não testado: produção (proibido); Lion Systems real (vínculo de usuários é simulado pelos usuários de teste); migração em dados reais antigos; desempenho com muitos membros; leitores de tela; Safari/Firefox (só Chromium).
 - `docs/DEVELOPMENT-RULES.md` (seção E2E) precisa listar as variáveis que os E2E novos usam: `VITE_SUPABASE_ANON_KEY`, `CRM_TEST_COMPANY_A`, `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` e (opcional) `E2E_AUTHOR_NAME` — nome do usuário do `E2E_EMAIL`, usado pelo teste do funil (antes fixo em "E2E Funil (teste automatizado)").
 - `npm run test:e2e` agora roda funil, clientes, membros e segurança; exige o Chromium do Playwright (`npx playwright install chromium`).

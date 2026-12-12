@@ -155,6 +155,16 @@ before(async () => {
   const seller = await createClient(env.VITE_SUPABASE_URL!, env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false } }).auth.signInWithPassword({ email: env.E2E_EMAIL!, password: env.E2E_PASSWORD! });
   if (seller.error) throw new Error(`login do vendedor falhou: ${seller.error.message}`);
   sellerId = seller.data.user!.id;
+  // Autocura: se uma execução anterior foi interrompida (Ctrl+C, queda de rede), sobram restos de teste no dev.
+  // Antes de fotografar o estado "original": o usuário de teste "sem vínculo" volta a ser só candidato à inclusão
+  // e os cargos escritos por este teste são limpos, para a restauração nunca gravar sujeira como se fosse original.
+  for (const m of await listMembers()) {
+    if (env.CRM_TEST_NO_MEMBER_EMAIL && m.email === env.CRM_TEST_NO_MEMBER_EMAIL) {
+      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+    } else if (/^\[E2E\] cargo|^<img src=x/.test(m.job_title ?? "")) {
+      await crm().rpc("update_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: m.commercial_role, p_job_title: null });
+    }
+  }
   original = await listMembers();
   originalSettings = await settingsRow();
   // Pré-condições do cenário de teste.
