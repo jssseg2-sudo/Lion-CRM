@@ -12,7 +12,7 @@ import { useAuth } from "@/core/auth/auth-provider";
 import { formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, STAGE_TONE, changedFieldsLabel, memberName } from "../domain/labels";
-import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telHref } from "../domain/pipeline";
+import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telHref, type PipelineRules } from "../domain/pipeline";
 import {
   useAddActivity, useAddNote, useArchiveOpportunity, useCompleteActivity, useOpportunityDetail, useUpdateOpportunity,
 } from "../hooks/use-pipeline";
@@ -25,6 +25,7 @@ type Ctx = {
   members: DirectoryMember[];
   sources: LeadSource[];
   now: Date;
+  rules: PipelineRules;
 };
 
 const dt = (iso: string) => formatDateTime(iso);
@@ -47,7 +48,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
   const [confirmArchive, setConfirmArchive] = useState(false);
   const archive = useArchiveOpportunity(opp.id);
   const overdue = isOverdue(opp, ctx.stagesById, ctx.now);
-  const stalled = isStalled(opp, ctx.stagesById, ctx.now);
+  const stalled = isStalled(opp, ctx.stagesById, ctx.now, ctx.rules);
 
   return (
     <>

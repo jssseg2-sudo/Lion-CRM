@@ -3,16 +3,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { EMPTY_FILTERS, FOCUS_OPTIONS, hasActiveFilters, type PipelineFilters } from "../domain/pipeline";
+import { EMPTY_FILTERS, focusOptions, hasActiveFilters, type PipelineFilters, type PipelineRules } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
 import type { DirectoryMember, LeadSource } from "../types";
 
-export function PipelineFiltersBar({ value, onChange, members, sources, resultCount }: {
+export function PipelineFiltersBar({ value, onChange, members, sources, resultCount, rules }: {
   value: PipelineFilters;
   onChange: (f: PipelineFilters) => void;
   members: DirectoryMember[];
   sources: LeadSource[];
   resultCount: number;
+  rules: PipelineRules;
 }) {
   const [showMore, setShowMore] = useState(false);
   const set = <K extends keyof PipelineFilters>(k: K, v: PipelineFilters[K]) => onChange({ ...value, [k]: v });
@@ -33,7 +34,7 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
           />
         </div>
         <div role="radiogroup" aria-label="Foco rápido" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
-          {FOCUS_OPTIONS.map((f) => (
+          {focusOptions(rules).map((f) => (
             <button
               key={f.value}
               type="button"

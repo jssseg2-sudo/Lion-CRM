@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
+import { DEFAULT_PIPELINE_RULES, type PipelineRules } from "../domain/pipeline";
 import * as svc from "../services/pipeline-service";
+import * as settingsSvc from "../services/pipeline-settings-service";
 import type { Opportunity } from "../types";
 
 /** Intervalo de atualização automática do funil (outras pessoas movendo cards). */
@@ -12,6 +14,7 @@ export const pipelineKeys = {
   all: (companyId: string) => ["crm", "pipeline", companyId] as const,
   stages: (companyId: string) => ["crm", "pipeline", companyId, "stages"] as const,
   sources: (companyId: string) => ["crm", "pipeline", companyId, "sources"] as const,
+  settings: (companyId: string) => ["crm", "pipeline", companyId, "settings"] as const,
   directory: (companyId: string) => ["crm", "pipeline", companyId, "directory"] as const,
   opportunities: (companyId: string) => ["crm", "pipeline", companyId, "opportunities"] as const,
   detail: (companyId: string, id: string) => ["crm", "pipeline", companyId, "detail", id] as const,
@@ -29,6 +32,53 @@ export function useStages() {
 export function useLeadSources() {
   const companyId = useCompanyId();
   return useQuery({ queryKey: pipelineKeys.sources(companyId), queryFn: () => svc.fetchLeadSources(companyId), staleTime: 5 * 60_000 });
+}
+
+/** Linha de regras gravada da empresa (null = vale o padrão). Usada pela tela de configurações. */
+export function useCompanySettings() {
+  const companyId = useCompanyId();
+  return useQuery({ queryKey: pipelineKeys.settings(companyId), queryFn: () => settingsSvc.fetchCompanySettings(companyId) });
+}
+
+/**
+ * Regras do funil (dias para parada, propostas pendentes). Se não for possível
+ * ler, o funil continua com os padrões e `failed` avisa na tela; nunca bloqueia o quadro.
+ */
+export function usePipelineRules(): { rules: PipelineRules; loading: boolean; failed: boolean } {
+  const companyId = useCompanyId();
+  const q = useQuery({
+    queryKey: [...pipelineKeys.settings(companyId), "rules"],
+    queryFn: () => settingsSvc.fetchPipelineRules(companyId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  return { rules: q.data ?? DEFAULT_PIPELINE_RULES, loading: q.isPending, failed: q.isError };
+}
+
+function useInvalidateSettings() {
+  const companyId = useCompanyId();
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: pipelineKeys.settings(companyId) });
+}
+
+export function useSaveSettings() {
+  const companyId = useCompanyId();
+  const invalidate = useInvalidateSettings();
+  return useMutation({
+    mutationFn: (input: { stalledDays: number; proposalStageKeys: string[] }) => settingsSvc.saveCompanySettings({ companyId, ...input }),
+    onSuccess: () => notify.success("Regras do funil salvas"),
+    onSettled: invalidate,
+  });
+}
+
+export function useResetSettings() {
+  const companyId = useCompanyId();
+  const invalidate = useInvalidateSettings();
+  return useMutation({
+    mutationFn: () => settingsSvc.resetCompanySettings(companyId),
+    onSuccess: () => notify.success("Regras voltaram ao padrão"),
+    onSettled: invalidate,
+  });
 }
 
 export function useDirectory() {

@@ -1,14 +1,14 @@
 import { AlertTriangle, CircleDollarSign, Hourglass, Target, ThumbsDown, Trophy, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { STALLED_DAYS, formatBRL, type PipelineFocus, type PipelineStats } from "../domain/pipeline";
+import { formatBRL, type PipelineFocus, type PipelineStats } from "../domain/pipeline";
 
 /**
  * Indicadores do funil calculados a partir das oportunidades carregadas do
  * banco (respeitando os filtros ativos). Nenhum número é estimado ou fixo.
  */
-export function PipelineStatsBar({ stats, focus, onFocus }: {
-  stats: PipelineStats; focus: PipelineFocus; onFocus: (f: PipelineFocus) => void;
+export function PipelineStatsBar({ stats, focus, onFocus, stalledDays }: {
+  stats: PipelineStats; focus: PipelineFocus; onFocus: (f: PipelineFocus) => void; stalledDays: number;
 }) {
   const pct = stats.conversionRate === null ? "—" : `${Math.round(stats.conversionRate * 100)}%`;
   return (
@@ -18,7 +18,7 @@ export function PipelineStatsBar({ stats, focus, onFocus }: {
       <Stat icon={ThumbsDown} label="Perdidas" value={String(stats.lostCount)} detail="ver motivos" tone="danger"
         active={focus === "lost"} onClick={() => onFocus(focus === "lost" ? "all" : "lost")} />
       <Stat icon={Target} label="Conversão" value={pct} detail={stats.conversionRate === null ? "sem decisões ainda" : "ganhas ÷ decididas"} />
-      <Stat icon={Hourglass} label="Paradas" value={String(stats.stalledCount)} detail={`${STALLED_DAYS}+ dias sem mover`} tone="warning"
+      <Stat icon={Hourglass} label="Paradas" value={String(stats.stalledCount)} detail={`${stalledDays}+ dias sem mover`} tone="warning"
         active={focus === "stalled"} onClick={() => onFocus(focus === "stalled" ? "all" : "stalled")} />
       <Stat icon={AlertTriangle} label="Atrasadas" value={String(stats.overdueCount)} detail="atividade vencida" tone="danger"
         active={focus === "overdue"} onClick={() => onFocus(focus === "overdue" ? "all" : "overdue")} />

@@ -1,10 +1,10 @@
-import { KanbanSquare, Plus, Settings2 } from "lucide-react";
+import { KanbanSquare, Plus, Settings2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { notify } from "@/components/feedback/toaster";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
 import { KanbanBoard } from "../components/kanban-board";
@@ -15,7 +15,7 @@ import { OpportunitySheet } from "../components/opportunity-sheet";
 import { PipelineFiltersBar } from "../components/pipeline-filters";
 import { PipelineStatsBar } from "../components/pipeline-stats";
 import { EMPTY_FILTERS, computeStats, filterOpportunities, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
-import { pipelineKeys, useDirectory, useLeadSources, useMoveOpportunity, useOpportunities, useStages } from "../hooks/use-pipeline";
+import { pipelineKeys, useDirectory, useLeadSources, useMoveOpportunity, useOpportunities, usePipelineRules, useStages } from "../hooks/use-pipeline";
 import { OPPORTUNITY_LIMIT, PipelineError, setupCompanyDefaults } from "../services/pipeline-service";
 import type { Opportunity } from "../types";
 
@@ -37,6 +37,7 @@ export function PipelinePage() {
   const directory = useDirectory();
   const opportunities = useOpportunities();
   const move = useMoveOpportunity();
+  const { rules, failed: rulesFailed } = usePipelineRules();
   const now = useNow();
 
   const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
@@ -62,9 +63,9 @@ export function PipelinePage() {
   const sourcesById = useMemo(() => new Map(sourceList.map((s) => [s.id, s])), [sourceList]);
 
   const all = opportunities.data ?? [];
-  const visible = useMemo(() => filterOpportunities(all, filters, stageList, user?.id ?? "", now), [all, filters, stageList, user?.id, now]);
+  const visible = useMemo(() => filterOpportunities(all, filters, stageList, user?.id ?? "", now, rules), [all, filters, stageList, user?.id, now, rules]);
   const groups = useMemo(() => groupByStage(visible, stageList), [visible, stageList]);
-  const stats = useMemo(() => computeStats(visible, stageList, now), [visible, stageList, now]);
+  const stats = useMemo(() => computeStats(visible, stageList, now, rules), [visible, stageList, now, rules]);
   const openOpp = openId ? all.find((o) => o.id === openId) ?? null : null;
 
   // Link externo para uma oportunidade que não está no funil (arquivada ou fora do limite).
@@ -83,7 +84,7 @@ export function PipelinePage() {
   };
 
   const ctx: CardContext = {
-    stages: stageList, stagesById, membersById, sourcesById, now,
+    stages: stageList, stagesById, membersById, sourcesById, now, rules,
     onOpen: (o) => setOpenId(o.id),
     onMoveRequest: (o, toStageId) => setMoveRequest({ opp: o, toStageId }),
   };
@@ -109,13 +110,24 @@ export function PipelinePage() {
             <h2 className="font-heading text-xl font-semibold">Oportunidades em andamento</h2>
             <p className="text-sm text-muted-foreground">Arraste os cards entre as etapas. Toda movimentação fica no histórico.</p>
           </div>
-          <Button variant="accent" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {current.commercial_role === "admin" ? (
+              <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary" })}><SlidersHorizontal /> Regras do funil</Link>
+            ) : null}
+            <Button variant="accent" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+          </div>
         </div>
-        <PipelineStatsBar stats={stats} focus={filters.focus} onFocus={(focus) => setFilters((f) => ({ ...f, focus }))} />
+        {rulesFailed ? (
+          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
+            Não foi possível ler as regras da empresa. Enquanto isso, o funil usa o padrão ({rules.stalledDays} dias para “parada”).
+          </p>
+        ) : null}
+        <PipelineStatsBar stats={stats} focus={filters.focus} stalledDays={rules.stalledDays}
+          onFocus={(focus) => setFilters((f) => ({ ...f, focus }))} />
       </section>
 
       <section className="animate-rise flex flex-col gap-4 [animation-delay:80ms]">
-        <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} />
+        <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} rules={rules} />
         {all.length === 0 ? (
           <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-8"
             description="Cadastre a primeira oportunidade para começar a acompanhar o funil. Ela entra em “Lead recebido”.">
@@ -148,7 +160,7 @@ export function PipelinePage() {
       />
       <OpportunitySheet
         opp={openOpp}
-        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now }}
+        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules }}
         onClose={() => setOpenId(null)}
         onMove={(o) => {
           const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);
