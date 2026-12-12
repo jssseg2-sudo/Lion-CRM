@@ -102,7 +102,7 @@ test("arrastar para Primeiro contato grava a movimentação no histórico", asyn
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("tab", { name: "Histórico" }).click();
   await sheet.getByText('Movida de "Lead recebido" para "Primeiro contato"').waitFor();
-  await sheet.getByText("E2E Funil (teste automatizado)").first().waitFor();
+  await sheet.getByText(env.E2E_AUTHOR_NAME ?? "E2E Funil (teste automatizado)").first().waitFor();
   await shot("03-historico");
 });
 
