@@ -7,8 +7,8 @@ export const membersModule: CrmModule = {
   label: "Membros",
   title: "Membros",
   icon: UserCog,
-  status: "planned",
+  status: "available",
   phase: "Fase 05",
   doc: "docs/modules/MEMBERS.md",
-  summary: "Administradores e vendedores, ativação, responsáveis por oportunidades.",
+  summary: "Quem usa o CRM: administradores e vendedores, cargo, ativação e a regra do último administrador.",
 };

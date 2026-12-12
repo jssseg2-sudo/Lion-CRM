@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 Thumbs.db
 deploy/hostinger/*.zip
+capturas/

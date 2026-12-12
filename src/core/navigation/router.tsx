@@ -8,7 +8,9 @@ import { PublicOnly, RequireAuth } from "@/core/auth/require-auth";
 import { OverviewPage } from "@/modules/overview/overview-page";
 import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
 import { ClientsPage } from "@/modules/clients/pages/clients-page";
+import { MembersPage } from "@/modules/members";
 import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
+import { PipelineSettingsPage } from "@/modules/sales-pipeline/pages/pipeline-settings-page";
 import { NAV_MODULES } from "./modules";
 import { PlannedModulePage } from "./planned-module-page";
 import { NotFoundPage } from "./system-pages";
@@ -18,7 +20,8 @@ import { NotFoundPage } from "./system-pages";
  * core → modules). Chave "" = rota raiz do módulo; as demais são sub-rotas.
  */
 const MODULE_PAGES: Record<string, Record<string, ReactElement>> = {
-  "sales-pipeline": { "": <PipelinePage /> },
+  "sales-pipeline": { "": <PipelinePage />, configuracoes: <PipelineSettingsPage /> },
+  members: { "": <MembersPage /> },
   clients: { "": <ClientsPage />, ":id": <ClientDetailPage /> },
 };
 

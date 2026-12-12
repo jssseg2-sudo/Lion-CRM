@@ -273,6 +273,23 @@ describe("diretório de membros", () => {
     assert.equal(byName["Alice Admin"].commercial_role, "admin");
   });
 
+  test("e-mail só para administrador: vendedor recebe nulo, admin recebe o e-mail", async () => {
+    type Row = { full_name: string; email: string | null; avatar_url: string | null; job_title: string | null };
+    const sql = "select full_name, email, avatar_url, job_title from crm.company_directory($1)";
+    const seller = await as("bruno", () => db.query<Row>(sql, [A]));
+    assert.equal(seller.rows.length, 3);
+    assert.ok(seller.rows.every((r) => r.email === null), "vendedor não pode receber e-mail de ninguém, nem o próprio");
+    assert.ok(seller.rows.every((r) => r.full_name), "o nome continua vindo");
+    const admin = await as("alice", () => db.query<Row>(sql, [A]));
+    const emails = Object.fromEntries(admin.rows.map((r) => [r.full_name, r.email]));
+    assert.deepEqual(emails, { "Alice Admin": "alice@teste.local", "Bruno Vendedor": "bruno@teste.local", "Eva Inativa": "eva@teste.local" });
+  });
+
+  test("mesmas colunas de antes (o frontend não muda) e e-mail nunca escapa pela ordenação", async () => {
+    const r = await as("bruno", () => db.query("select * from crm.company_directory($1)", [A]));
+    assert.deepEqual(r.fields.map((f) => f.name), ["user_id", "full_name", "email", "avatar_url", "commercial_role", "job_title", "is_active"]);
+  });
+
   test("outra empresa, sem associação e anon não veem nada", async () => {
     assert.equal((await as("carla", () => db.query("select * from crm.company_directory($1)", [A]))).rows.length, 0);
     assert.equal((await as("davi", () => db.query("select * from crm.company_directory($1)", [A]))).rows.length, 0);

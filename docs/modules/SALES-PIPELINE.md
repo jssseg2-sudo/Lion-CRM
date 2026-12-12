@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `sales-pipeline` |
 | Entrega | Fase 03 (11/12/2026) |
-| Rota | `/funil` |
+| Rota | `/funil` e `/funil/configuracoes` (Fase 05) |
 | Status | **Disponível.** Integrado ao banco (`lion-crm-dev`), testado (banco, domínio e E2E). Produção depende de autorização para aplicar a migration 006. |
 
 ## Objetivo
@@ -23,6 +23,7 @@ Tela principal do Lion CRM: Kanban das oportunidades comerciais, do lead recebid
 - Indicadores (sobre o que está filtrado): em aberto (quantidade e valor), ganhas (quantidade e valor), perdidas, conversão (ganhas ÷ decididas; "—" quando não há decisões), paradas, atrasadas. Paradas, atrasadas e perdidas são clicáveis e aplicam o foco.
 - Atualização automática a cada 30 s e ao voltar para a aba. Movimento otimista: a tela muda na hora e volta atrás, com aviso, se o banco recusar.
 - Empresa sem etapas: o admin comercial cria as etapas padrão pelo botão "Configurar etapas padrão".
+- **Regras do funil por empresa** (Fase 05, só admin, em `/funil/configuracoes`; botão "Regras do funil" no topo do funil): dias para "parada" (1 a 365) e etapas abertas que contam como "propostas pendentes". Botões "Salvar regras" e "Voltar ao padrão". O funil lê as regras (`fetchPipelineRules`) e as repassa a cards, painel, indicadores e filtros: o texto "Paradas" e o indicador "N+ dias sem mover" acompanham o valor salvo. Se as regras não puderem ser lidas, o funil segue com o padrão e avisa na tela. Vendedor que abrir a página vê aviso de que só admin altera.
 
 ## Regras de negócio
 
@@ -37,14 +38,14 @@ Tela principal do Lion CRM: Kanban das oportunidades comerciais, do lead recebid
 | Próxima atividade = menor vencimento entre as atividades abertas | Gatilho `crm.tg_sync_next_activity` |
 | Responsável deve ser membro comercial ativo | Gatilho `crm.tg_validate_owner` |
 | Criação de cliente + oportunidade é atômica | `crm.create_opportunity` |
-| **Parada** = aberta e 7+ dias sem mudar de etapa | `domain/pipeline.ts` (`STALLED_DAYS`) — a confirmar com o responsável |
+| **Parada** = aberta e N+ dias sem mudar de etapa (padrão 7; ajustável por empresa) | `domain/pipeline.ts` (`PipelineRules.stalledDays`, lida de `crm.company_settings`) |
 | **Atrasada** = aberta com próxima atividade vencida | `domain/pipeline.ts` |
-| **Propostas pendentes** = etapas `proposal_drafting` e `proposal_sent` | `domain/pipeline.ts` |
+| **Propostas pendentes** = etapas escolhidas pelo admin (padrão `proposal_drafting` e `proposal_sent`) | `domain/pipeline.ts` (`PipelineRules.proposalStageKeys`) |
 | Exclusão física só por admin; na tela existe apenas **arquivar** | RLS |
 
 ## Estrutura de dados
 
-`crm.opportunities`, `crm.pipeline_stages` (com `stage_key`), `crm.lead_sources`, `crm.clients`, `crm.activities`, `crm.notes`, `crm.audit_log`. Funções: `move_opportunity`, `create_opportunity`, `company_directory`, `setup_company_defaults`. Detalhes em [DATABASE.md](../DATABASE.md).
+`crm.opportunities`, `crm.pipeline_stages` (com `stage_key`), `crm.company_settings` (Fase 05), `crm.lead_sources`, `crm.clients`, `crm.activities`, `crm.notes`, `crm.audit_log`. Funções: `move_opportunity`, `create_opportunity`, `company_directory`, `setup_company_defaults`. Detalhes em [DATABASE.md](../DATABASE.md).
 
 ## Organização do código
 
@@ -52,10 +53,11 @@ Tela principal do Lion CRM: Kanban das oportunidades comerciais, do lead recebid
 src/modules/sales-pipeline/
 ├── module.ts                      manifesto (status available, wide)
 ├── types.ts                       tipos espelhando o schema crm
-├── domain/pipeline.ts             regras puras: parada, atraso, filtros, indicadores, formatação, validação
+├── domain/pipeline.ts             regras puras: parada, atraso, filtros, indicadores, formatação, validação (aceitam `rules`)
 ├── domain/labels.ts               rótulos (tipos de atividade, tons de etapa, campos do histórico)
 ├── services/pipeline-service.ts   acesso ao banco (crmDb(), RPCs)
-├── hooks/use-pipeline.ts          React Query (consultas, mutações otimistas, atualização automática)
+├── services/pipeline-settings-service.ts  regras por empresa (company_settings)
+├── hooks/use-pipeline.ts          React Query (consultas, mutações otimistas, atualização automática, regras)
 ├── components/
 │   ├── kanban-board.tsx           DndContext, colunas, overlay, acessibilidade
 │   ├── opportunity-card.tsx       card e menu "Mover para"
@@ -64,14 +66,16 @@ src/modules/sales-pipeline/
 │   ├── move-dialog.tsx            confirmação de movimento / motivo de perda
 │   ├── new-opportunity-dialog.tsx nova oportunidade + detecção de duplicidade
 │   └── opportunity-sheet.tsx      painel de detalhes (resumo, atividades, observações, histórico)
-└── pages/pipeline-page.tsx
+└── pages/
+    ├── pipeline-page.tsx          o funil
+    └── pipeline-settings-page.tsx regras do funil (só admin)
 ```
 
 Componentes do design system usados: `Card`, `Badge`, `Button`, `Dialog`, `Sheet`, `Tabs`, `Menu`, `Input/Select/Textarea/FormField`, `Avatar`, `EmptyState/ErrorState/Skeleton`.
 
 ## Rotas
 
-`/funil`
+`/funil`, `/funil/configuracoes` (só admin)
 
 ## Integrações
 
@@ -81,7 +85,7 @@ Componentes do design system usados: `Card`, `Badge`, `Button`, `Dialog`, `Sheet
 
 ## Dependências
 
-Clientes (cadastro rápido aqui; CRUD na Fase 04), Membros (responsáveis via `company_directory`; CRUD na Fase 05), `@dnd-kit/core`.
+Clientes (cadastro rápido aqui; CRUD na Fase 04), Membros (responsáveis via `company_directory`; CRUD na Fase 05, mantido o `company_directory` como fonte do seletor), `@dnd-kit/core`.
 
 ## Testes
 
@@ -95,7 +99,7 @@ Etapas configuráveis pela interface, restaurar arquivadas, tempo real, ordenaç
 
 ## Pendências
 
-- Confirmar com o responsável: 7 dias para "parada" e quais etapas contam como "proposta pendente".
+- Os 7 dias e as etapas de proposta são só o padrão: cada empresa ajusta em `/funil/configuracoes`.
 - Aplicar as migrations em produção (somente com autorização expressa).
 
 ## Histórico de alterações
@@ -103,4 +107,5 @@ Etapas configuráveis pela interface, restaurar arquivadas, tempo real, ordenaç
 | Data | Alteração |
 |---|---|
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
+| 2026-12-11 | Fase 05 (Frontend): página `/funil/configuracoes` (dias para parada e propostas pendentes, salvar e voltar ao padrão) e o funil passou a usar `fetchPipelineRules` em cards, painel, indicadores e filtros (`focusOptions(rules)`). Conferido no dev em claro, escuro e celular. |
 | 2026-12-11 | Fase 03 entregue: Kanban, movimentação com histórico e concorrência, detalhes, atividades, observações, filtros, indicadores, migration 006, testes de banco/domínio/E2E. |

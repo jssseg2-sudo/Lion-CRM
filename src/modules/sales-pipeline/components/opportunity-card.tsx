@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { formatDateTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
-import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, telHref } from "../domain/pipeline";
+import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, telHref, type PipelineRules } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
 import type { DirectoryMember, LeadSource, Opportunity, PipelineStage } from "../types";
 
@@ -16,6 +16,7 @@ export type CardContext = {
   membersById: Map<string, DirectoryMember>;
   sourcesById: Map<string, LeadSource>;
   now: Date;
+  rules: PipelineRules;
   onOpen: (o: Opportunity) => void;
   onMoveRequest: (o: Opportunity, toStageId: string) => void;
 };
@@ -36,7 +37,7 @@ export function OpportunityCardView({ opp, ctx, dragging = false, overlay = fals
   const owner = opp.owner_id ? ctx.membersById.get(opp.owner_id) : undefined;
   const source = opp.lead_source_id ? ctx.sourcesById.get(opp.lead_source_id) : undefined;
   const overdue = isOverdue(opp, ctx.stagesById, ctx.now);
-  const stalled = isStalled(opp, ctx.stagesById, ctx.now);
+  const stalled = isStalled(opp, ctx.stagesById, ctx.now, ctx.rules);
   const phone = opp.client.whatsapp || opp.client.phone;
   const place = [opp.client.city, opp.client.state].filter(Boolean).join(" / ");
 

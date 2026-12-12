@@ -22,9 +22,9 @@ export class PipelineError extends Error {
   }
 }
 
-type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
+export type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
 
-function fail(error: PgError): never {
+export function fail(error: PgError): never {
   const friendly: Record<string, string> = {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um registro com esses dados.",

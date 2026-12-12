@@ -6,7 +6,7 @@
 | 02 Estrutura | Projeto, docs, design system, layout, navegação, auth, schema `crm`, testes de isolamento | Ver checklist abaixo | ✅ Concluída (11/12/2026) — com pendências de ambiente real |
 | 03 Funil Kanban | 9 etapas, cards, arrastar e soltar, movimentações com histórico, filtros, busca, indicadores do funil | Movimentar card grava `audit_log`; testes de regra de negócio; validado em dev | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
 | 04 Clientes | CRUD, validação CPF/CNPJ/CEP, duplicidade, pesquisa, vínculo 1:N com oportunidades | Testes de validação e duplicidade | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
-| 05 Membros | CRUD de membros, admin/vendedor, ativar/desativar, responsáveis | Sem matriz de permissões | ○ |
+| 05 Membros + Configurações | CRUD de membros, admin/vendedor, ativar/desativar, último admin protegido, regras do funil por empresa | Sem matriz de permissões; QA aprova | ✅ Concluída (11/12/2026), aprovada pelo QA — aguardando merge |
 | 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ○ |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ○ |
 | 08 Homologação | Testes, responsividade, revisão de banco, docs | Aprovação do responsável | ○ |
@@ -65,3 +65,14 @@
 - [x] Revisão independente de código e segurança
 - [x] Documentação, CHANGELOG, FUTURE, ROADMAP
 - [ ] Migration em produção — **somente com autorização expressa do José Samuel**
+
+## Fase 05 — checklist de conclusão
+
+- [x] Migrations 009 e 010 testadas em PGlite e aplicadas no `lion-crm-dev`; `npm run test:remote` 40/40
+- [x] Último admin não pode ser desativado, rebaixado ou excluído (banco e tela)
+- [x] Regras do funil por empresa (dias de parada, propostas pendentes) usadas pelo funil
+- [x] `crm.is_active_member` restrita (pendência da 02.1) e e-mail oculto para vendedor (`list_company_members` e `company_directory`)
+- [x] E2E com admin e vendedor (membros 26/26 duas vezes seguidas, segurança 19/19) + regressão funil 8/8 e clientes 12/12
+- [x] QA e segurança: reprovado na 1ª rodada (1 alto, 1 médio, 2 baixos), aprovado no reteste sem achados em aberto
+- [x] Documentação, CHANGELOG, FUTURE, ROADMAP, relatório `docs/relatorios/FASE-05.md`
+- [ ] Migrations em produção — **somente com autorização expressa do José Samuel**
