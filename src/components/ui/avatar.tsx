@@ -1,11 +1,14 @@
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
 import { cn } from "@/lib/utils";
 
+/** Iniciais do nome: ignora palavras sem letra nem número (parênteses, hífen, "&") e pega a 1ª letra/número de cada palavra. */
 export function initialsOf(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const first = parts[0][0] ?? "";
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
+  const initials = name.split(/\s+/)
+    .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0] ?? "")
+    .filter(Boolean);
+  if (initials.length === 0) return "?";
+  const first = initials[0];
+  const last = initials.length > 1 ? initials[initials.length - 1] : "";
   return (first + last).toUpperCase();
 }
 

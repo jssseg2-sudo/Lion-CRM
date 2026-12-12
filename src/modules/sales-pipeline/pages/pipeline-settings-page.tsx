@@ -91,10 +91,10 @@ export function PipelineSettingsPage() {
           <form onSubmit={submit} noValidate className="flex max-w-2xl flex-col gap-4">
             <Card className="flex flex-col gap-3 p-5">
               <h3 className="font-heading font-semibold">Oportunidade parada</h3>
-              <FormField label="Dias sem mudar de etapa" htmlFor="cfg-days" error={daysError && formError ? daysError : null}
+              <FormField label="Dias sem mudar de etapa" htmlFor="cfg-days" error={daysError}
                 hint={`Uma oportunidade aberta vira “Parada” depois desse número de dias sem mudar de etapa (de ${STALLED_DAYS_MIN} a ${STALLED_DAYS_MAX}).`}>
                 <Input id="cfg-days" type="number" inputMode="numeric" min={STALLED_DAYS_MIN} max={STALLED_DAYS_MAX} step={1}
-                  className="w-32" value={daysText} aria-invalid={Boolean(daysError && formError)}
+                  className="w-32" value={daysText} aria-invalid={Boolean(daysError)}
                   onChange={(e) => { setDaysText(e.currentTarget.value); setFormError(null); }} />
               </FormField>
             </Card>
@@ -118,7 +118,12 @@ export function PipelineSettingsPage() {
                         <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border/70 px-4 py-2.5 transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                           checked && "border-primary/40 bg-primary/5 dark:border-accent/40 dark:bg-accent/5")}>
                           <input type="checkbox" className="size-5 shrink-0 accent-primary dark:accent-accent" checked={checked}
-                            onChange={(e) => { setKeys((cur) => e.currentTarget.checked ? [...cur, key] : cur.filter((k) => k !== key)); setFormError(null); }} />
+                            onChange={(e) => {
+                              // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
+                              const on = e.currentTarget.checked;
+                              setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
+                              setFormError(null);
+                            }} />
                           <span className={cn("size-2 shrink-0 rounded-full", STAGE_TONE[s.stage_type].dot)} aria-hidden />
                           <span className="text-sm font-medium">{s.name}</span>
                         </label>

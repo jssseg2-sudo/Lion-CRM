@@ -68,7 +68,7 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 | Abas | `ui/tabs.tsx` | Base UI Tabs; lista em pílula `bg-muted`, aba ativa `bg-surface` + `shadow-card` |
 | Menu | `ui/menu.tsx` | Base UI Menu, `rounded-xl`, `shadow-elevated` |
 | Tabela | `ui/table.tsx` | Rolagem horizontal no celular; cabeçalho em maiúsculas espaçadas |
-| Badge, Avatar | `ui/badge.tsx`, `ui/avatar.tsx` | Badge não quebra linha |
+| Badge, Avatar | `ui/badge.tsx`, `ui/avatar.tsx` | Badge não quebra linha. Avatar: iniciais = 1ª letra/número da primeira e da última palavra; palavras sem letra nem número ("(DEV)" vira DEV, "-" e "&" são ignorados) |
 | Carregamento, vazio, erro | `feedback/states.tsx` | Estado vazio com ícone em quadrado amarelo-claro e anel |
 | Toasts | `feedback/toaster.tsx` | `notify.success/error/info` |
 | Sidebar, cabeçalho, menu mobile | `layout/` | |
