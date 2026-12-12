@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); **Frontend fazendo as telas** no branch `feat/fase-05-membros`. Depois: QA.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Etapa atual: aguardando o José aprovar o merge** do branch `feat/fase-05-membros` na `main`.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -26,7 +26,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 01 Diagnóstico, 02 Estrutura, 02.1 Homologação no dev | ✅ |
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
-| 05 Membros + Configurações | ○ próxima (ver seção 6) |
+| 05 Membros + Configurações | ✅ no dev, QA aprovou, **aguarda merge** |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -103,3 +103,4 @@ Arquiteto define entrega e critérios (aqui)
 |---|---|
 | 2026-12-11 | Rascunho criado pelo Arquiteto após estudar o projeto. |
 | 2026-12-11 | Plano e Fase 05 aprovados pelo José; Fase 05 delegada ao Backend. |
+| 2026-12-11 | Fase 05: QA reprovou (1 alto, 1 médio, 2 baixos), correções do Backend (migration 010) e do Frontend, QA aprovou no reteste. |

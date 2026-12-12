@@ -6,6 +6,18 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 05 — Membros + Configurações do funil**, integrada ao banco:
+  - Tela `/membros`: lista (tabela no computador, cartões no celular) com resumo, incluir membro (entre quem tem vínculo ativo com a empresa), editar cargo comercial e cargo, ativar/desativar com confirmação, selo "Sem vínculo no Lion Systems". Vendedor vê só leitura e sem e-mails.
+  - Regra do último administrador: não é possível desativar, rebaixar ou excluir o único admin efetivo (banco e tela).
+  - Tela `/funil/configuracoes` (só admin): dias para "parada" (1 a 365, padrão 7) e etapas de "propostas pendentes", salvar e voltar ao padrão. O funil passa a usar as regras da empresa.
+- Migration 009 (`20261211230000_crm_members_phase05.sql`): `list_company_members`, `list_addable_users`, `add_member`, `update_member`, `set_member_active`, gatilho do último admin, tabela `crm.company_settings` e `crm.is_active_member` restrita à própria empresa. Aplicada no Supabase de desenvolvimento.
+- Migration 010 (`20261212000000_crm_directory_email_admin_only.sql`): `crm.company_directory` devolve e-mail só para admin. Aplicada no Supabase de desenvolvimento.
+- Testes: 51 de banco e 15 de domínio de membros; E2E `membros.e2e.ts` (26, se restaura sozinho) e `seguranca-fase05.e2e.ts` (19, por API direta); teste das iniciais do avatar. Totais: 192 unitários+banco, 40 remotos, 65 E2E.
+
+### Corrigido (Fase 05)
+
+- Tela de regras do funil caía ao marcar/desmarcar etapa; dias inválidos agora mostram mensagem; iniciais do avatar ignoram palavras sem letra ou número.
+
 - **Fase 04 — Clientes**, integrada ao banco:
   - Lista com pesquisa (nome, CPF/CNPJ, telefone, e-mail, cidade), filtros de tipo, origem e arquivados, paginação no servidor e contagem de oportunidades; tabela no computador e cartões no celular.
   - Cadastro e edição com todos os campos do cliente, máscaras (CPF/CNPJ, telefone, CEP), UF em lista e validação de dígito verificador, inclusive do CNPJ alfanumérico.

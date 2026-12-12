@@ -51,17 +51,30 @@ Uma funcionalidade só está concluída quando está **integrada ao banco, valid
 
 ## Teste de ponta a ponta (E2E)
 
-`npm.cmd run test:e2e` abre o navegador (Playwright), faz login real e percorre o funil (`funil.e2e.ts`: criar, arrastar, histórico, atividades, observação, perda com motivo, filtros, celular/escuro, arquivar) e os clientes (`clientes.e2e.ts`: validações, cadastro, duplicidade, pesquisa, edição/histórico, oportunidade a partir da ficha, arquivar/restaurar, celular, exclusão pelo admin). Só roda contra o projeto de desenvolvimento (recusa a URL de produção). Configuração em `.env.e2e.local` (ignorado pelo Git):
+`npm.cmd run test:e2e` abre o navegador (Playwright), faz login real e percorre o funil (`funil.e2e.ts`: criar, arrastar, histórico, atividades, observação, perda com motivo, filtros, celular/escuro, arquivar), os clientes (`clientes.e2e.ts`: validações, cadastro, duplicidade, pesquisa, edição/histórico, oportunidade a partir da ficha, arquivar/restaurar, celular, exclusão pelo admin), os membros e regras do funil (`membros.e2e.ts`) e a segurança da Fase 05 por API direta (`seguranca-fase05.e2e.ts`). Só roda contra o projeto de desenvolvimento (recusa a URL de produção).
+
+**Navegador:** em um PC novo, rode uma vez na pasta do projeto `npx.cmd playwright install chromium` (instala o Chromium na versão do Playwright do projeto).
+
+Configuração em `.env.e2e.local` (ignorado pelo Git; os valores vêm do `.env.test.local`, nunca de docs):
 
 ```
 E2E_BASE_URL=http://localhost:3100
-E2E_EMAIL=crm.e2e.funil@example.com
-E2E_PASSWORD=<senha do usuário de teste>
-E2E_ADMIN_EMAIL=crm.e2e.admin@example.com   # opcional: teste de exclusão
+E2E_EMAIL=<vendedor de teste da Empresa A>          # CRM_TEST_SELLER_A_EMAIL
+E2E_PASSWORD=<senha do vendedor de teste>
+E2E_ADMIN_EMAIL=<admin de teste da Empresa A>       # CRM_TEST_ADMIN_A_EMAIL (exclusão, membros, regras)
 E2E_ADMIN_PASSWORD=<senha do admin de teste>
+E2E_AUTHOR_NAME=<nome exibido do vendedor>          # opcional: conferência do histórico no funil
 CRM_DEV_PROJECT_REF=vddcajnbqomtjsjnibze
 VITE_SUPABASE_URL=https://vddcajnbqomtjsjnibze.supabase.co
-E2E_SCREENSHOTS=capturas   # opcional
+VITE_SUPABASE_ANON_KEY=<chave publishable do lion-crm-dev>
+CRM_TEST_COMPANY_A=<id da Empresa Teste A>
+CRM_TEST_COMPANY_B=<id da Empresa Teste B>          # segurança: isolamento entre empresas
+CRM_TEST_ADMIN_B_EMAIL=... / CRM_TEST_ADMIN_B_PASSWORD=...
+CRM_TEST_NO_MEMBER_EMAIL=... / CRM_TEST_NO_MEMBER_PASSWORD=...
+CRM_TEST_INACTIVE_EMAIL=... / CRM_TEST_INACTIVE_PASSWORD=...
+E2E_SCREENSHOTS=capturas   # opcional (pasta fora do Git)
 ```
+
+Os testes que alteram a equipe ou as regras do funil restauram o estado original do dev no final.
 
 Os usuários `crm.e2e.funil@example.com` (vendedor) e `crm.e2e.admin@example.com` (admin comercial) existem só no `lion-crm-dev`, na Empresa Teste A. Os registros criados levam o prefixo `[E2E]` e são arquivados no fim.
