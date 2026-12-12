@@ -40,7 +40,7 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.is_valid_cpf_cnpj(texto)` | Dígitos verificadores de CPF (11) ou CNPJ (14, numérico ou alfanumérico); recusa sequências repetidas | authenticated (IMMUTABLE) |
 | `crm.find_client_duplicates(empresa, documento, telefone, whatsapp, email, nome, excluir_id)` | Até 10 clientes parecidos com os motivos (`document`, `phone`, `email`, `name`), arquivados incluídos | authenticated (INVOKER, RLS vale) |
 | `crm.delete_client(cliente)` | Exclui cliente sem oportunidades (e as observações/atividades só dele); recusa com `PT409` se houver oportunidade | admin comercial (INVOKER) |
-| `crm.company_directory(empresa)` | Membros da empresa com nome/e-mail/foto do perfil (inclui inativos, marcados) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
+| `crm.company_directory(empresa)` | Membros da empresa com nome/foto/cargo do perfil (inclui inativos, marcados). **E-mail só para admin comercial** (vendedor recebe `NULL`, desde a migration 010) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
 | `crm.list_company_members(empresa)` | Fase 05. Membros (ativos e inativos) com `member_id`, `user_id`, `full_name`, `email`, `commercial_role`, `job_title`, `is_active`, `has_access` (acesso de fato), datas. **E-mail só para admin** (vendedor recebe `NULL`) | membro ativo da empresa (DEFINER, sem abrir `public.profiles` ao app) |
 | `crm.list_addable_users(empresa)` | Fase 05. Usuários com vínculo ativo em `user_companies`, perfil liberado e que ainda não são membros (`user_id`, `full_name`, `email`; até 500) | admin comercial (DEFINER); outro recebe `42501` |
 | `crm.add_member(empresa, usuário, cargo_comercial, job_title)` | Fase 05. Inclui como `admin` ou `seller`; recusa já-membro (`23505`, dica `already_member`) e sem vínculo ativo (`23514`, dica `not_linked`) | admin comercial (DEFINER) |
@@ -73,8 +73,9 @@ Nenhuma política usa `USING (true)`. O super admin do Lion Systems **não** rec
 | `20261211210000_crm_pipeline_hardening.sql` | Correções da revisão independente: datas de movimento/ganho/perda sempre do sistema, motivo de perda impossível de apagar por UPDATE direto, arquivada não muda de etapa |
 | `20261211220000_crm_clients_phase04.sql` | Fase 04: CHECK do documento ampliado para o CNPJ alfanumérico, validação de CPF/CNPJ (gatilho `clients_validate`, também normaliza documento, nome e e-mail), `find_client_duplicates`, `delete_client`, índices de e-mail e data de cadastro |
 | `20261211230000_crm_members_phase05.sql` | Fase 05: `company_settings`, regra do último admin, `list_company_members`, `list_addable_users`, `add_member`, `update_member`, `set_member_active`, `is_active_member` restrita à própria empresa, `tg_validate_member` (vínculo só exigido ao incluir/reativar) |
+| `20261212000000_crm_directory_email_admin_only.sql` | Fase 05 (correção do QA): `company_directory` passa a entregar o e-mail só ao admin comercial (mesma assinatura e colunas); ordenação só por nome |
 
-Estado no `lion-crm-dev`: migrations 001–008 aplicadas (11/12/2026); **a 009 (Fase 05) está pronta e testada no PGlite, mas ainda não foi aplicada na DEV** (aguarda alguém com acesso ao painel; ver relatório da Fase 05). Produção: nenhuma.
+Estado no `lion-crm-dev`: migrations 001–010 aplicadas (001–008 em 11/12/2026; **009 e 010 aplicadas em 12/12/2026** pelo SQL Editor, `test:remote` 40/40). Produção: nenhuma.
 
 ## Testes
 
@@ -86,7 +87,7 @@ Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em ve
 
 `npm.cmd run test:remote` roda `supabase/tests/remote/crm-remote.spec.ts` contra o projeto **`lion-crm-dev`** pela API real (PostgREST + Auth), com login por e-mail e senha dos usuários de teste e **só a chave publishable**. O script recusa rodar se a URL não for a do projeto de dev (`CRM_DEV_PROJECT_REF`) ou se a chave for administrativa. Credenciais ficam em `.env.test.local` (ignorado pelo Git). Os registros criados levam a marca `rt-<timestamp>` e são excluídos ao final pelo admin de cada empresa (o `audit_log` mantém o histórico, por ser append-only).
 
-Cobertura (39 testes; 8 deles da Fase 05 só passam depois que a 009 for aplicada na DEV): login real e senha errada, JWT `authenticated`, `anon` bloqueado no schema (`42501`), associação por empresa (`active_company_ids`), membros, etapas e permissões de admin, CRUD de clientes, CPF/CNPJ (formato, duplicidade na empresa, mesmo documento em outra empresa), troca de `company_id`, usuários sem associação e inativos, oportunidades (FK composta, responsável de outra empresa/inativo, movimentação de etapa com histórico e autor, `won_at`), atividades, notas, histórico somente leitura e isolado, e tabelas do Lion Systems inalteráveis pelo usuário do CRM.
+Cobertura (40 testes, 9 da Fase 05): login real e senha errada, JWT `authenticated`, `anon` bloqueado no schema (`42501`), associação por empresa (`active_company_ids`), membros, etapas e permissões de admin, CRUD de clientes, CPF/CNPJ (formato, duplicidade na empresa, mesmo documento em outra empresa), troca de `company_id`, usuários sem associação e inativos, oportunidades (FK composta, responsável de outra empresa/inativo, movimentação de etapa com histórico e autor, `won_at`), atividades, notas, histórico somente leitura e isolado, e tabelas do Lion Systems inalteráveis pelo usuário do CRM.
 
 ## Ambiente de desenvolvimento (`lion-crm-dev`)
 

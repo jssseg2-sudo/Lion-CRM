@@ -388,3 +388,19 @@ test("fase05 configurações: membro lê, só admin grava, valida e isola por em
     else await a.from("company_settings").delete().eq("company_id", A);
   }
 });
+
+// ---------------- Diretório de membros: e-mail só para admin (migration 010) ----------------
+test("fase05 diretório: vendedor recebe e-mail nulo, admin recebe, outra empresa e anônimo nada", async () => {
+  type Dir = { user_id: string; full_name: string | null; email: string | null };
+  const seller = await db(users.sellerA).rpc("company_directory", { p_company_id: A });
+  assert.equal(seller.error, null);
+  const sRows = seller.data as Dir[];
+  assert.ok(sRows.length >= 2);
+  assert.ok(sRows.every((r) => r.email === null), "vendedor não pode receber e-mail");
+  const admin = await db(users.adminA).rpc("company_directory", { p_company_id: A });
+  assert.equal(admin.error, null);
+  assert.equal((admin.data as Dir[]).find((r) => r.user_id === users.sellerA.id)?.email, users.sellerA.email);
+  const other = await db(users.adminB).rpc("company_directory", { p_company_id: A });
+  assert.ok(other.error || (other.data as Dir[]).length === 0);
+  assert.ok((await mk().schema("crm").rpc("company_directory", { p_company_id: A })).error);
+});
