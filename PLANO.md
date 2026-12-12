@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Próxima: Fase 05.1, Membros independentes (seção 6), aguardando aprovação do José.** A Fase 06 vem depois.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026; etapa Backend.** A Fase 06 vem depois.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -27,7 +27,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
-| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 📝 plano escrito, **aguarda aprovação do José** |
+| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12), Backend trabalhando no branch `feat/fase-05-1-membros-independentes` |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -62,7 +62,7 @@ Arquiteto define entrega e critérios (aqui)
 - Ninguém faz merge na `main`, publica ou aplica nada em produção sem o aval do José.
 - Mudou escopo ou custo: o Arquiteto pergunta ao José antes.
 
-## 6. Próxima entrega: Fase 05.1, Membros independentes (proposta, aguarda aprovação)
+## 6. Entrega atual: Fase 05.1, Membros independentes (aprovada pelo José em 12/12/2026)
 
 **Objetivo:** Membros vira o cadastro completo de quem usa o CRM. O administrador cria a pessoa com nome, e-mail, cargo e uma senha provisória, e ela entra direto no CRM, sem precisar de cadastro no Lion Systems.
 
@@ -159,7 +159,7 @@ Arquiteto define entrega e critérios (aqui)
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
-2. **Aprovar a Fase 05.1 (seção 6) antes do Calendário.**
+2. ~~Aprovar a Fase 05.1 (seção 6) antes do Calendário~~ aprovado em 12/12/2026.
 3. Revisar as Fases 03 a 05 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
 
@@ -171,4 +171,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-11 | Plano e Fase 05 aprovados pelo José; Fase 05 delegada ao Backend. |
 | 2026-12-11 | Fase 05: QA reprovou (1 alto, 1 médio, 2 baixos), correções do Backend (migration 010) e do Frontend, QA aprovou no reteste. |
 | 2026-12-11 | Merge da Fase 05 na `main` (956ba94), com aval do José. |
-| 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6), aguardando aprovação. |
+| 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
