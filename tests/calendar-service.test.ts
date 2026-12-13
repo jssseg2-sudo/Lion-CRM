@@ -2,8 +2,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CalendarError, completeCalendarActivity, editCalendarActivity, fetchCalendarActivities, PAGE_SIZE,
-  rescheduleCalendarActivity, reopenCalendarActivity,
+  CalendarError, completeCalendarActivity, createCalendarActivity, editCalendarActivity, fetchCalendarActivities,
+  fetchOverdueActivities, OVERDUE_LIMIT, PAGE_SIZE, rescheduleCalendarActivity, reopenCalendarActivity,
 } from "../src/modules/calendar/services/calendar-service.ts";
 
 type Call = [string, ...unknown[]];
@@ -142,5 +142,83 @@ describe("ações", () => {
     await assert.rejects(rescheduleCalendarActivity("emp", "a1", "2026-12-15T22:00", db));
     await assert.rejects(editCalendarActivity("emp", "a1", { title: "" }, db));
     assert.equal(queries.length, 0);
+  });
+});
+
+describe("atrasadas antigas", () => {
+  const now = new Date("2026-12-15T12:00:00Z");
+  const overdue = { companyId: "emp", before: "2026-12-10" };
+  const answer = (rows: unknown[]) => (c: Call[]) => c[0][0] === "rpc" ? team : { data: rows, count: rows.length };
+
+  test("só em aberto, antes do começo do dia em Fortaleza, no formato da consulta por período", async () => {
+    const { db, queries } = fakeDb(answer([row()]));
+    const [item] = await fetchOverdueActivities(overdue, db, now);
+    assert.equal(item.owner_name, "Bruna");
+    assert.equal(item.client_name, "Cliente");
+    const q = queries.find((x) => x[0][0] === "from")!;
+    assert.ok(has(q, "eq", "company_id", "emp"));
+    assert.ok(has(q, "is", "completed_at", null));
+    assert.ok(has(q, "lt", "due_at", "2026-12-10T03:00:00.000Z"));
+    assert.ok(has(q, "order", "due_at"), "mais antigas primeiro");
+    assert.ok(!q.some((c) => c[0] === "eq" && c[1] === "owner_id"));
+  });
+
+  test("dia no futuro nunca inclui o que ainda não venceu; filtro de vendedor", async () => {
+    const { db, queries } = fakeDb(answer([]));
+    await fetchOverdueActivities({ ...overdue, before: "2027-01-01", ownerId: "u9" }, db, now);
+    const q = queries.find((x) => x[0][0] === "from")!;
+    assert.ok(has(q, "lt", "due_at", now.toISOString()));
+    assert.ok(has(q, "eq", "owner_id", "u9"));
+    await assert.rejects(fetchOverdueActivities({ ...overdue, before: "ontem" }, db, now), /Data inválida/);
+  });
+
+  test("devolve no máximo o limite, sem contar as arquivadas", async () => {
+    const gone = { name: "Cliente", archived_at: "2026-01-01T00:00:00Z" };
+    const rows = Array.from({ length: OVERDUE_LIMIT + 60 }, (_, i) => row({ id: `a${i}`, ...(i < 50 ? { client: gone } : {}) }));
+    const result = await fetchOverdueActivities(overdue, fakeDb(answer(rows)).db, now);
+    assert.equal(result.length, OVERDUE_LIMIT);
+    assert.equal(result[0].id, "a50");
+  });
+});
+
+describe("criar atividade", () => {
+  const input = { companyId: "emp", type: "call" as const, title: "  Ligar  ", dueAt: "2026-12-15T22:00:00-03:00" };
+  const answer = (c: Call[]) => c[0][1] === "opportunities" ? { data: { client_id: "c1" } } : { data: { id: "novo" } };
+  const inserted = (queries: Call[][]) => queries.flat().find((c) => c[0] === "insert")![1] as Record<string, unknown>;
+
+  test("só com cliente", async () => {
+    const { db, queries } = fakeDb(answer);
+    assert.equal(await createCalendarActivity({ ...input, clientId: "c7" }, db), "novo");
+    assert.equal(queries.length, 1);
+    assert.deepEqual(inserted(queries), {
+      company_id: "emp", opportunity_id: null, client_id: "c7", title: "Ligar", activity_type: "call", description: null,
+      due_at: "2026-12-16T01:00:00.000Z", owner_id: null,
+    });
+  });
+
+  test("com oportunidade, grava o cliente dela e o responsável informado", async () => {
+    const { db, queries } = fakeDb(answer);
+    await createCalendarActivity({ ...input, opportunityId: "o1", ownerId: "u1", description: " obs " }, db);
+    const row = inserted(queries);
+    assert.deepEqual([row.opportunity_id, row.client_id, row.owner_id, row.description], ["o1", "c1", "u1", "obs"]);
+  });
+
+  test("recusa sem vínculo, cliente de outra oportunidade, oportunidade invisível e dado inválido", async () => {
+    const { db, queries } = fakeDb(answer);
+    await assert.rejects(createCalendarActivity(input, db), /cliente ou uma oportunidade/);
+    await assert.rejects(createCalendarActivity({ ...input, opportunityId: "", clientId: "" }, db), /cliente ou uma oportunidade/);
+    await assert.rejects(createCalendarActivity({ ...input, clientId: "c1", title: " " }, db), /título/);
+    await assert.rejects(createCalendarActivity({ ...input, clientId: "c1", dueAt: "2026-12-15T22:00" }, db), /Data e hora/);
+    assert.equal(queries.length, 0);
+    await assert.rejects(createCalendarActivity({ ...input, opportunityId: "o1", clientId: "outro" }, db), /não é o desta/);
+    const hidden = fakeDb(() => ({ data: null }));
+    await assert.rejects(createCalendarActivity({ ...input, opportunityId: "o1" }, hidden.db), /Oportunidade não encontrada/);
+    assert.ok(![...queries, ...hidden.queries].flat().some((c) => c[0] === "insert"));
+  });
+
+  test("a recusa de reabrir chega com o motivo do banco", async () => {
+    const message = "Este negócio passou para outra pessoa";
+    const { db } = fakeDb(() => ({ error: { message, code: "42501", hint: "reopen_not_allowed" } as { message: string; code: string } }));
+    await assert.rejects(reopenCalendarActivity("emp", "a1", db), (e) => e instanceof CalendarError && e.message === message);
   });
 });

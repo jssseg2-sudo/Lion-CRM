@@ -30,6 +30,13 @@ export function periodBounds(from: string, to: string) {
   return { start: fortalezaDayBoundary(from, "start").toISOString(), end: end.toISOString() };
 }
 
+/** Teto da consulta de atrasadas antigas: o começo do dia `before`, nunca depois de agora. */
+export function overdueLimit(before: string, now: Date = new Date()) {
+  assertDay(before);
+  const start = fortalezaDayBoundary(before, "start");
+  return (start < now ? start : now).toISOString();
+}
+
 /** Dia ("YYYY-MM-DD") em que a atividade cai em Fortaleza. */
 export function fortalezaDay(dueAt: string) {
   return toFortalezaInput(new Date(dueAt)).slice(0, 10);

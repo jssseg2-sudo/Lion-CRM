@@ -17,8 +17,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
-  CalendarError, completeCalendarActivity, editCalendarActivity, fetchCalendarActivities,
-  rescheduleCalendarActivity, reopenCalendarActivity,
+  CalendarError, completeCalendarActivity, createCalendarActivity, editCalendarActivity, fetchCalendarActivities,
+  fetchOverdueActivities, rescheduleCalendarActivity, reopenCalendarActivity,
 } from "../../../src/modules/calendar/services/calendar-service.ts";
 import { fortalezaDay, isActivityOverdue } from "../../../src/modules/calendar/domain/calendar.ts";
 
@@ -600,4 +600,45 @@ test("fase06a calendário: período em Fortaleza, visão por papel e ações", a
     [`Reunião ${RUN}`, "meeting", "Levar proposta", null]);
   // Gestão altera a atividade do time.
   await completeCalendarActivity(A, mine, cal(users.adminA));
+});
+
+test("fase06a.1: atividade só com cliente, atrasadas antigas e reabrir depois da passagem", async () => {
+  const cal = (u: U) => db(u) as NonNullable<Parameters<typeof fetchCalendarActivities>[1]>;
+  const client = await db(users.sellerA).from("clients")
+    .insert({ company_id: A, name: `Só cliente ${RUN}`, client_type: "pf" }).select("id").single();
+  assert.equal(client.error, null, client.error?.message);
+  const clientId = client.data!.id as string;
+  const base = { companyId: A, type: "call" as const, dueAt: "2019-05-02T10:00:00-03:00" };
+
+  const alone = await createCalendarActivity({ ...base, clientId, title: `Retorno ${RUN}` }, cal(users.sellerA));
+  const overdue = async (u: U, before: string, ownerId?: string) =>
+    (await fetchOverdueActivities({ companyId: A, before, ownerId }, cal(u))).filter((a) => a.title.includes(RUN));
+  const [item] = await overdue(users.sellerA, "2019-05-03");
+  assert.deepEqual([item.id, item.owner_id, item.client_name, item.opportunity_id],
+    [alone, users.sellerA.id, `Só cliente ${RUN}`, null]);
+  assert.deepEqual(await overdue(users.sellerA, "2019-05-02"), []);
+  assert.deepEqual((await overdue(users.adminA, "2019-05-03", users.sellerA.id)).map((a) => a.id), [alone]);
+  assert.deepEqual(await overdue(users.adminA, "2019-05-03", users.adminA.id), []);
+  assert.deepEqual(await overdue(users.adminB, "2019-05-03"), []);
+  await assert.rejects(createCalendarActivity({ ...base, clientId, title: `Invasão ${RUN}` }, cal(users.adminB)));
+
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await db(users.sellerA).from("opportunities")
+    .insert({ company_id: A, client_id: clientId, stage_id: st.data!.id, title: `Passagem ${RUN}` }).select("id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+  const task = await createCalendarActivity({ ...base, opportunityId: opp.data!.id, title: `Visita N1 ${RUN}` }, cal(users.sellerA));
+  await completeCalendarActivity(A, task, cal(users.sellerA));
+  assert.equal((await overdue(users.sellerA, "2019-05-03")).length, 1, "concluída não é atrasada");
+  const give = async (owner: U) => assert.equal(
+    (await db(users.adminA).from("opportunities").update({ owner_id: owner.id }).eq("id", opp.data!.id)).error, null);
+
+  await give(users.adminA);
+  await assert.rejects(reopenCalendarActivity(A, task, cal(users.sellerA)),
+    (e) => e instanceof CalendarError && /passou para outra pessoa/.test(e.message));
+  const detach = await db(users.sellerA).from("activities").update({ opportunity_id: null }).eq("id", task);
+  assert.equal(detach.error?.hint, "reopen_not_allowed");
+  await reopenCalendarActivity(A, task, cal(users.adminA));
+  await completeCalendarActivity(A, task, cal(users.adminA));
+  await give(users.sellerA);
+  await reopenCalendarActivity(A, task, cal(users.sellerA));
 });

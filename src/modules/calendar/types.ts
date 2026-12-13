@@ -35,3 +35,18 @@ export type ActivityEdit = {
   /** "" ou null apagam a descrição; sem o campo, ela fica como está. */
   description?: string | null;
 };
+
+/** Atrasadas anteriores a um dia: `before` é "YYYY-MM-DD" de Fortaleza, não incluído. */
+export type OverdueQuery = { companyId: string; before: string; ownerId?: string | null };
+
+/** Nova atividade: pelo menos um entre `opportunityId` e `clientId`. `dueAt` é ISO com fuso. */
+export type NewCalendarActivity = {
+  companyId: string;
+  opportunityId?: string | null;
+  clientId?: string | null;
+  type: ActivityType;
+  title: string;
+  description?: string | null;
+  dueAt: string;
+  ownerId?: string | null;
+};

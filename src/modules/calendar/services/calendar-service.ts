@@ -1,12 +1,11 @@
 /**
- * Acesso a dados do Calendário: consulta por período e ações numa atividade.
- * Quem pode ver e alterar o quê é decidido pelo RLS do banco (crm.activities):
+ * Acesso a dados do Calendário: consultas, criação e ações numa atividade.
+ * Quem pode ver e alterar o quê é decidido pelo banco (RLS e gatilhos de crm.activities):
  * vendedor só as próprias; supervisor, gerente e admin, o time todo.
- * Para CRIAR atividade, use addActivity do módulo Funil.
  */
 import { crmDb } from "../../../core/database/supabase.ts";
-import { parseDueAt, periodBounds, toActivityPatch } from "../domain/calendar.ts";
-import type { ActivityEdit, CalendarActivity, CalendarQuery } from "../types.ts";
+import { CalendarInputError, overdueLimit, parseDueAt, periodBounds, toActivityPatch } from "../domain/calendar.ts";
+import type { ActivityEdit, CalendarActivity, CalendarQuery, NewCalendarActivity, OverdueQuery } from "../types.ts";
 
 type CrmDb = ReturnType<typeof crmDb>;
 
@@ -18,8 +17,10 @@ export class CalendarError extends Error {
 
 const NOT_FOUND = "Atividade não encontrada ou sem permissão.";
 
-function fail(error: { message: string; code?: string }): never {
-  const message = error.code === "42501" ? "Você não tem permissão para esta ação." : error.message;
+function fail(error: { message: string; code?: string; hint?: string }): never {
+  // A recusa de reabrir já vem do banco com o motivo em português.
+  const generic = error.code === "42501" && error.hint !== "reopen_not_allowed";
+  const message = generic ? "Você não tem permissão para esta ação." : error.message;
   throw new CalendarError(message, error.code);
 }
 
@@ -38,45 +39,105 @@ type Row = Omit<CalendarActivity, "owner_name" | "opportunity_title" | "client_n
 
 /** A API do Supabase devolve no máximo 1000 linhas por vez; um mês do time pode passar disso. */
 export const PAGE_SIZE = 1000;
+/** Máximo de atrasadas antigas por consulta (as mais antigas primeiro). */
+export const OVERDUE_LIMIT = 200;
 
-async function fetchRows(query: CalendarQuery, db: CrmDb): Promise<Row[]> {
-  const { start, end } = periodBounds(query.from, query.to);
+/** Atividades de oportunidade ou cliente arquivado ficam de fora, como no funil. */
+const isVisible = (r: Row) =>
+  !r.opportunity?.archived_at && !r.opportunity?.client?.archived_at && !r.client?.archived_at;
+
+const activitiesOf = (companyId: string, db: CrmDb) =>
+  db.from("activities").select(COLUMNS, { count: "exact" }).eq("company_id", companyId);
+
+/** Lê em páginas, em ordem de data, até acabar ou juntar `max` atividades visíveis. */
+async function readRows(select: () => ReturnType<typeof activitiesOf>, max = Infinity): Promise<Row[]> {
   const rows: Row[] = [];
+  let read = 0;
   for (;;) {
-    let select = db.from("activities").select(COLUMNS, { count: "exact" })
-      .eq("company_id", query.companyId).gte("due_at", start).lt("due_at", end);
-    if (query.ownerId) select = select.eq("owner_id", query.ownerId);
-    const { data, error, count } = await select.order("due_at").order("id").range(rows.length, rows.length + PAGE_SIZE - 1);
+    const { data, error, count } = await select().order("due_at").order("id").range(read, read + PAGE_SIZE - 1);
     if (error) fail(error);
     const page = (data ?? []) as unknown as Row[];
-    rows.push(...page);
-    if (page.length === 0 || rows.length >= (count ?? 0)) return rows;
+    read += page.length;
+    rows.push(...page.filter(isVisible));
+    if (page.length === 0 || read >= (count ?? 0) || rows.length >= max) return rows.slice(0, max);
   }
+}
+
+/** Acrescenta os nomes (equipe numa consulta só) e devolve o formato da tela. */
+async function toActivities(companyId: string, rowsPromise: Promise<Row[]>, db: CrmDb): Promise<CalendarActivity[]> {
+  const [rows, team] = await Promise.all([rowsPromise, db.rpc("company_directory", { p_company_id: companyId })]);
+  if (team.error) fail(team.error);
+  const names = new Map(((team.data ?? []) as { user_id: string; full_name: string | null }[])
+    .map((m) => [m.user_id, m.full_name?.trim() || null]));
+
+  return rows.map(({ client, opportunity, ...activity }) => ({
+    ...activity,
+    owner_name: activity.owner_id ? names.get(activity.owner_id) ?? null : null,
+    opportunity_title: opportunity?.title ?? null,
+    client_id: activity.client_id ?? opportunity?.client?.id ?? null,
+    client_name: client?.name ?? opportunity?.client?.name ?? null,
+  }));
 }
 
 /**
  * Atividades do período, em ordem de data, com os nomes de cliente, oportunidade e responsável.
  * São duas consultas no total (atividades e equipe), não uma por item.
- * Atividades de oportunidade ou cliente arquivado ficam de fora, como no funil.
  */
 export async function fetchCalendarActivities(query: CalendarQuery, db: CrmDb = crmDb()): Promise<CalendarActivity[]> {
-  const [rows, team] = await Promise.all([
-    fetchRows(query, db),
-    db.rpc("company_directory", { p_company_id: query.companyId }),
-  ]);
-  if (team.error) fail(team.error);
-  const names = new Map(((team.data ?? []) as { user_id: string; full_name: string | null }[])
-    .map((m) => [m.user_id, m.full_name?.trim() || null]));
+  const { start, end } = periodBounds(query.from, query.to);
+  const select = () => {
+    const q = activitiesOf(query.companyId, db).gte("due_at", start).lt("due_at", end);
+    return query.ownerId ? q.eq("owner_id", query.ownerId) : q;
+  };
+  return toActivities(query.companyId, readRows(select), db);
+}
 
-  return rows
-    .filter((r) => !r.opportunity?.archived_at && !r.opportunity?.client?.archived_at && !r.client?.archived_at)
-    .map(({ client, opportunity, ...activity }) => ({
-      ...activity,
-      owner_name: activity.owner_id ? names.get(activity.owner_id) ?? null : null,
-      opportunity_title: opportunity?.title ?? null,
-      client_id: activity.client_id ?? opportunity?.client?.id ?? null,
-      client_name: client?.name ?? opportunity?.client?.name ?? null,
-    }));
+/**
+ * Atrasadas anteriores ao dia `before` (para a Agenda não esconder pendência antiga):
+ * sem conclusão, com data já vencida e antes de 00:00 de Fortaleza desse dia.
+ * No máximo OVERDUE_LIMIT, das mais antigas para as mais novas.
+ */
+export async function fetchOverdueActivities(query: OverdueQuery, db: CrmDb = crmDb(), now: Date = new Date()): Promise<CalendarActivity[]> {
+  const limit = overdueLimit(query.before, now);
+  const select = () => {
+    const q = activitiesOf(query.companyId, db).is("completed_at", null).lt("due_at", limit);
+    return query.ownerId ? q.eq("owner_id", query.ownerId) : q;
+  };
+  return toActivities(query.companyId, readRows(select, OVERDUE_LIMIT), db);
+}
+
+/**
+ * Cria uma atividade ligada a uma oportunidade ou só a um cliente. Devolve o id.
+ * Com oportunidade, o cliente gravado é o dela (como no funil).
+ * Sem `ownerId`, o banco deixa a tarefa com o próprio vendedor; para gestor fica sem responsável.
+ */
+export async function createCalendarActivity(input: NewCalendarActivity, db: CrmDb = crmDb()): Promise<string> {
+  const opportunityId = input.opportunityId || null;
+  let clientId = input.clientId || null;
+  if (!opportunityId && !clientId) throw new CalendarInputError("Escolha um cliente ou uma oportunidade.");
+  const fields = toActivityPatch({ title: input.title, type: input.type, description: input.description ?? null });
+  const dueAt = parseDueAt(input.dueAt);
+
+  if (opportunityId) {
+    const opp = await db.from("opportunities").select("client_id")
+      .eq("company_id", input.companyId).eq("id", opportunityId).maybeSingle();
+    if (opp.error) fail(opp.error);
+    if (!opp.data) throw new CalendarError("Oportunidade não encontrada.", "not_found");
+    const dealClient = (opp.data as { client_id: string }).client_id;
+    if (clientId && clientId !== dealClient) throw new CalendarInputError("O cliente não é o desta oportunidade.");
+    clientId = dealClient;
+  }
+
+  const { data, error } = await db.from("activities").insert({
+    company_id: input.companyId,
+    opportunity_id: opportunityId,
+    client_id: clientId,
+    ...fields,
+    due_at: dueAt,
+    owner_id: input.ownerId ?? null,
+  }).select("id").single();
+  if (error) fail(error);
+  return (data as { id: string }).id;
 }
 
 /**
