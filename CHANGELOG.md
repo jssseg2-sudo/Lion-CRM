@@ -6,7 +6,15 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
-- **Fase 05.1 — Membros independentes (backend; telas ainda não):**
+- **Fase 05.1 — Membros independentes (telas):**
+  - `/membros`: "Novo membro" com senha provisória mostrada uma vez, "Gerar nova senha provisória", edição do nome, resumo com os 4 cargos; ações só para o que o cargo permite.
+  - Tela "Troque sua senha", que bloqueia o app até a troca.
+  - Vendedor sem filtro nem campo de responsável; supervisor para cima ganha "Passar para outro vendedor"; regras do funil para gerente e administrador.
+  - CPF/CNPJ de cliente de outro vendedor aparece como erro no próprio campo. Janelas longas rolam dentro da tela no celular.
+  - Tarefa criada no negócio passa a ficar com o responsável pelo negócio, não com quem criou.
+  - Totais: 238 testes unitários+banco.
+
+- **Fase 05.1 — Membros independentes (backend):**
   - Cargos vendedor, supervisor, gerente e administrador com permissões no RLS; vendedor vê e altera só o próprio.
   - Acesso sem depender de `user_companies`; nome do membro em `crm.members`.
   - Edge Function `crm-members`: cria o login com senha provisória (ou vincula conta existente) e gera nova senha; troca obrigatória no primeiro acesso.

@@ -5,7 +5,7 @@
 | Módulo | `members` |
 | Entrega | Fase 05 e 05.1 |
 | Rota | `/membros` |
-| Status | **Disponível** (Fase 05). **Fase 05.1 em andamento**: banco, Edge Function e serviços prontos no `lion-crm-dev`; faltam as telas, o E2E e o QA. Produção depende de autorização. |
+| Status | **Disponível** (Fase 05). **Fase 05.1**: banco, Edge Function, serviços e telas prontos no `lion-crm-dev`; faltam o E2E dos 4 cargos e o QA. Produção depende de autorização. |
 
 ## Objetivo
 
@@ -13,16 +13,20 @@ Gerenciar quem usa o CRM e com qual cargo comercial, sem duplicar a identidade d
 
 ## Funcionalidades
 
-- **Lista da equipe**: tabela no computador, cartões no celular (sem rolagem horizontal). Ativos primeiro, depois inativos. Mostra nome, "Você", cargo comercial, cargo, situação e, só para administrador, o e-mail.
-- **Resumo** com as contagens reais (`summarizeMembers`): ativos, administradores, vendedores, inativos. Aviso quando há membros ativos sem vínculo no Lion Systems.
-- **Incluir membro** (só admin): escolhe entre quem tem vínculo ativo na empresa e ainda não é membro (`fetchAddableUsers`), define cargo comercial (Administrador ou Vendedor) e cargo (até 120 caracteres).
-- **Editar** cargo comercial e cargo (só admin).
-- **Desativar e reativar** com confirmação (só admin).
-- **Último administrador**: o botão "Desativar" fica desabilitado e o seletor de cargo comercial travado, com explicação na tela (`wouldRemoveLastAdmin`). Se o banco recusar mesmo assim (`isLastAdmin`, `isAlreadyMember`, `isNotLinked`), a mensagem em português aparece dentro da janela aberta.
-- **Selo "Sem vínculo no Lion Systems"** quando `has_access = false` (a pessoa perdeu o vínculo com a empresa e não entra no CRM). Ela ainda pode ser desativada.
-- **Vendedor** vê a lista em modo leitura: sem botões de gestão e sem e-mails (o banco já entrega `email = NULL` para ele).
-- Atalho para **Regras do funil** (só admin), que fica em `/funil/configuracoes` (ver [SALES-PIPELINE.md](SALES-PIPELINE.md)).
-- Responsáveis das oportunidades continuam vindo de `company_directory` (decisão do Arquiteto, Fase 05); depois de qualquer mudança aqui a lista de responsáveis do funil é recarregada.
+- **Lista da equipe**: tabela em telas largas, cartões no celular e no tablet (sem rolagem horizontal a 360 px). Ativos primeiro, depois inativos. Mostra nome, "Você", cargo comercial, cargo/função, situação e o e-mail quando o banco entrega (só para quem pode gerenciar aquele cargo).
+- **Resumo** com as contagens reais (`summarizeMembers`): ativos, administradores, gerentes, supervisores, vendedores e inativos.
+- **Novo membro** (gerente e administrador): nome, e-mail, cargo comercial (só os de `assignableRoles`) e cargo/função. O resultado `created` mostra a **senha provisória uma única vez**, com botão copiar; o resultado `linked` avisa que a pessoa entra com a senha que já usa.
+- **Editar** nome, cargo comercial e cargo/função; **desativar e reativar** com confirmação; **Gerar nova senha provisória** com confirmação. Cada botão aparece só se o banco permitir (`can_manage`, `can_reset_password`).
+- **Selos**: "Aguarda 1º acesso" (`must_change_password`) e "Conta bloqueada" (`has_access = false`). Contas que também são do Lion Systems mostram "Senha trocada pelo Lion Systems".
+- **Último administrador**: "Desativar" desabilitado e cargo travado, com explicação na tela.
+- **Vendedor e supervisor** veem a lista em modo leitura.
+- **Troque sua senha** (primeiro acesso e depois de nova senha provisória): ocupa o app inteiro até a troca, valida com `validateNewPassword` e tem "Sair".
+- Atalho para **Regras do funil** (gerente e administrador), em `/funil/configuracoes` (ver [SALES-PIPELINE.md](SALES-PIPELINE.md)).
+- Responsáveis das oportunidades continuam vindo de `company_directory`; depois de qualquer mudança aqui a lista é recarregada.
+
+### A senha provisória na tela
+
+Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria a resposta no cache). A senha fica só no estado da janela aberta, que é desmontada ao fechar; não vai para cache, armazenamento do navegador, console ou URL. Um toque fora da janela não a fecha.
 
 ## Fase 05.1: membros independentes (backend)
 
@@ -31,10 +35,6 @@ Gerenciar quem usa o CRM e com qual cargo comercial, sem duplicar a identidade d
 - Nova senha provisória: `resetMemberPassword`, só quando `can_reset_password` for verdadeiro.
 - Primeiro acesso: com `must_change_password`, mostrar "Troque sua senha" e usar `changeProvisionalPassword(nova)`. Até lá os dados vêm vazios.
 - Apoio para as telas em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`.
-- **Falta nas telas**: elas ainda testam `commercial_role === "admin"` (funil, regras do funil, membros) e o resumo só conta administradores e vendedores.
-
-A descrição de telas acima é a da Fase 05.
-
 ## Regras de negócio
 
 - E-mail vem de `auth.users` e foto de `public.profiles`; o **nome** do membro fica em `crm.members`
@@ -53,17 +53,23 @@ A descrição de telas acima é a da Fase 05.
 ```
 src/modules/members/
 ├── module.ts                         manifesto (status available)
-├── index.ts                          API pública (MembersPage, roleLabel, tipos)
+├── index.ts                          API pública (páginas, regras de cargo, tipos)
 ├── types.ts                          tipos das funções do banco
 ├── domain/members.ts                 regras puras (cargo, último admin, resumo)
 ├── services/members-service.ts       funções do banco e da Edge Function crm-members
-├── hooks/use-members.ts              React Query + mensagens de erro em português
+├── hooks/use-members.ts              React Query; criar e gerar senha fora do cache
+├── hooks/member-messages.ts          mensagens de erro em português (puro)
 ├── components/
 │   ├── members-summary.tsx           contagens da equipe
-│   ├── add-member-dialog.tsx         incluir membro
-│   ├── edit-member-dialog.tsx        editar cargo comercial e cargo
+│   ├── new-member-dialog.tsx         novo membro
+│   ├── temporary-password.tsx        senha provisória (uma vez, com copiar)
+│   ├── reset-password-dialog.tsx     gerar nova senha provisória
+│   ├── edit-member-dialog.tsx        editar nome, cargo comercial e cargo/função
+│   ├── role-hints.ts                 o que cada cargo faz
 │   └── member-status-dialog.tsx      confirmar desativar/reativar
-└── pages/members-page.tsx            tela /membros (tabela, cartões, ações)
+└── pages/
+    ├── members-page.tsx              tela /membros (tabela, cartões, ações)
+    └── first-access-page.tsx         "Troque sua senha" (usada pelo RequireAuth)
 ```
 
 Componentes do design system usados: `Card`, `Badge`, `Avatar`, `Button`, `Dialog`, `Table`, `Input/Select/FormField`, `EmptyState/ErrorState/Skeleton`.
@@ -95,7 +101,8 @@ Supabase Auth compartilhado com o Lion Systems. O usuário **não** precisa exis
 
 ## Pendências
 
-- Fase 05.1: telas (Frontend) e E2E dos 4 cargos (QA). Os E2E atuais supõem que "inativo" é o vínculo inativo no Lion Systems, o que não vale mais.
+- Fase 05.1: E2E dos 4 cargos (QA). Os E2E atuais usam o botão "Incluir membro" e o seletor de responsável, que mudaram, e supõem que "inativo" é o vínculo inativo no Lion Systems.
+- `add_member` e `list_addable_users` continuam no serviço, sem tela que os use.
 - Regra do último administrador conferida no banco; na tela a prévia depende de haver um só administrador efetivo.
 
 ## Histórico de alterações
@@ -105,3 +112,4 @@ Supabase Auth compartilhado com o Lion Systems. O usuário **não** precisa exis
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-11 | Fase 05 (Frontend): tela `/membros` com lista (tabela/cartões), resumo, incluir, editar, ativar/desativar com confirmação, regra do último administrador e selo de falta de vínculo; vendedor em modo leitura. Conferida no navegador contra o dev em claro, escuro e celular (375 px) como administrador. |
 | 2026-12-12 | Fase 05.1 (Backend): membros independentes, 4 cargos no RLS, senha provisória e Edge Function `crm-members`. Migrations 011 e 012 no dev. |
+| 2026-12-12 | Fase 05.1 (Frontend): novo membro com senha provisória, nova senha, edição do nome, 4 cargos no resumo, tela "Troque sua senha" e telas respeitando o cargo. Conferida no dev em desktop e 360 px, claro e escuro. |
