@@ -8,6 +8,10 @@
  *
  * Execução (no PC):  npm.cmd run test:remote
  * Credenciais em .env.test.local (ignorado pelo Git). Ver docs/DEVELOPMENT-RULES.md.
+ *
+ * Desde a Fase 05.1 o acesso depende só de crm.members: os usuários "sem
+ * associação" e "inativo" são desativados no CRM durante a execução (se
+ * estiverem ativos) e voltam ao estado anterior no final.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -38,6 +42,7 @@ const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRef
 const db = (u: U) => u.c!.schema("crm");
 const RUN = `rt-${Date.now()}`; // marca os registros criados nesta execução
 const created = { clients: [] as string[], opps: [] as string[] };
+const reactivate: string[] = [];
 
 before(async () => {
   for (const u of Object.values(users)) {
@@ -45,6 +50,14 @@ before(async () => {
     const { data, error } = await u.c.auth.signInWithPassword({ email: u.email, password: u.password });
     if (error) throw new Error(`login falhou para ${u.email}: ${error.message}`);
     u.id = data.user!.id;
+  }
+  const list = await db(users.adminA).rpc("list_company_members", { p_company_id: A });
+  assert.equal(list.error, null, list.error?.message);
+  for (const u of [users.noMember, users.inactive]) {
+    if (!(list.data as { user_id: string; is_active: boolean }[]).some((m) => m.user_id === u.id && m.is_active)) continue;
+    const off = await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: u.id, p_is_active: false });
+    assert.equal(off.error, null, off.error?.message);
+    reactivate.push(u.id!);
   }
 });
 
@@ -54,6 +67,7 @@ after(async () => {
   if (created.opps.length) await a.from("opportunities").delete().in("id", created.opps);
   await a.from("clients").delete().like("name", `%${RUN}%`);
   await b.from("clients").delete().like("name", `%${RUN}%`);
+  for (const id of reactivate) await a.rpc("set_member_active", { p_company_id: A, p_user_id: id, p_is_active: true });
   for (const u of Object.values(users)) await u.c?.auth.signOut();
 });
 
@@ -314,23 +328,12 @@ test("fase05 membros: editar cargo do vendedor e voltar ao estado original", asy
   const after = ((await a.rpc("list_company_members", { p_company_id: A })).data as MemberRowRemote[]).find((m) => m.user_id === users.sellerA.id)!;
   assert.equal(after.is_active, true);
 });
-test("fase05 membros: incluir quem não é membro, ou ser recusado sem vínculo, e limpar", async () => {
+test("fase05 membros: add_member recusa quem não tem vínculo e quem já é membro", async () => {
   const a = db(users.adminA);
-  const r = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller", p_job_title: RUN });
-  try {
-    if (r.error) {
-      // sem vínculo ativo com a empresa: recusado com a dica estável
-      assert.equal(r.error.hint, "not_linked");
-    } else {
-      assert.equal(r.data.commercial_role, "seller");
-      const dup = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller" });
-      assert.equal(dup.error?.hint, "already_member");
-    }
-  } finally {
-    if (!r.error) await a.from("members").delete().eq("company_id", A).eq("user_id", users.noMember.id);
-  }
-  const still = await a.rpc("list_company_members", { p_company_id: A });
-  assert.ok(!(still.data as MemberRowRemote[]).some((m) => m.user_id === users.noMember.id), "limpeza deve remover o membro de teste");
+  const unknown = await a.rpc("add_member", { p_company_id: A, p_user_id: "00000000-0000-4000-8000-000000000000", p_commercial_role: "seller" });
+  assert.equal(unknown.error?.hint, "not_linked");
+  const dup = await a.rpc("add_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "seller" });
+  assert.equal(dup.error?.hint, "already_member");
 });
 test("fase05 membros: último administrador não é desativado nem rebaixado (PT409)", async () => {
   for (const [admin, company] of [[users.adminA, A], [users.adminB, B]] as const) {
@@ -358,7 +361,7 @@ test("fase05 is_active_member: só responde sobre a própria empresa", async () 
   assert.notEqual(none.data, true);
 });
 
-test("fase05 configurações: membro lê, só admin grava, valida e isola por empresa", async () => {
+test("fase05 configurações: membro lê, vendedor não grava, valida e isola por empresa", async () => {
   const a = db(users.adminA);
   const original = (await a.from("company_settings").select("stalled_days,proposal_stage_keys").eq("company_id", A).maybeSingle()).data;
   try {
@@ -403,4 +406,62 @@ test("fase05 diretório: vendedor recebe e-mail nulo, admin recebe, outra empres
   const other = await db(users.adminB).rpc("company_directory", { p_company_id: A });
   assert.ok(other.error || (other.data as Dir[]).length === 0);
   assert.ok((await mk().schema("crm").rpc("company_directory", { p_company_id: A })).error);
+});
+
+// ---------------- Fase 05.1: cargos, senha provisória e função crm-members ----------------
+// Nada aqui cria conta: as chamadas à função são todas recusadas antes de gravar.
+test("fase051: vendedor não vê cliente de outra pessoa e o CPF repetido não expõe o cadastro", async () => {
+  const mine = await db(users.adminA).from("clients")
+    .insert({ company_id: A, name: `Do admin ${RUN}`, client_type: "pf", document: "11144477735" }).select("id").single();
+  assert.equal(mine.error, null, mine.error?.message);
+  assert.equal((await db(users.sellerA).from("clients").select("id").eq("id", mine.data!.id)).data!.length, 0);
+  const dup = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup2 ${RUN}`, client_type: "pf", document: "11144477735" });
+  assert.equal(dup.error?.code, "23505");
+  assert.equal(dup.error?.hint, "duplicate_document");
+  assert.equal(dup.error?.message, "Já existe um cliente com esse documento, fale com seu supervisor");
+  assert.ok(!dup.error?.details, "sem detalhes do outro cadastro");
+});
+test("fase051: vendedor não passa negócio; admin passa e o vendedor deixa de ver", async () => {
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await db(users.sellerA).from("opportunities")
+    .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Transferência ${RUN}` }).select("id,owner_id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+  created.opps.push(opp.data!.id);
+  assert.equal(opp.data!.owner_id, users.sellerA.id, "negócio do vendedor nasce dele");
+  const denied = await db(users.sellerA).from("opportunities").update({ owner_id: users.adminA.id }).eq("id", opp.data!.id);
+  assert.equal(denied.error?.hint, "transfer_not_allowed");
+  const moved = await db(users.adminA).from("opportunities").update({ owner_id: users.adminA.id }).eq("id", opp.data!.id);
+  assert.equal(moved.error, null, moved.error?.message);
+  assert.equal((await db(users.sellerA).from("opportunities").select("id").eq("id", opp.data!.id)).data!.length, 0);
+});
+test("fase051: my_memberships, marca de senha e funções reservadas", async () => {
+  const me = await db(users.sellerA).rpc("my_memberships");
+  assert.equal(me.error, null, me.error?.message);
+  assert.deepEqual((me.data as { company_id: string; must_change_password: boolean }[]).map((m) => [m.company_id, m.must_change_password]), [[A, false]]);
+  assert.equal((await db(users.sellerA).rpc("complete_password_change")).data, false);
+  assert.ok((await db(users.adminA).from("members").update({ must_change_password: true }).eq("user_id", users.sellerA.id!)).error);
+  assert.ok((await db(users.adminA).from("member_accounts").select("user_id")).error);
+  for (const [fn, args] of [
+    ["prepare_member_account", { p_actor_id: users.adminA.id, p_company_id: A, p_email: "x@example.com", p_role: "seller" }],
+    ["prepare_password_reset", { p_actor_id: users.adminA.id, p_member_id: users.adminA.id }],
+  ] as const) {
+    assert.equal((await db(users.adminA).rpc(fn, args)).error?.code, "42501", fn);
+  }
+});
+test("fase051 função crm-members: recusa sem sessão, vendedor, dados inválidos e e-mail que já é membro", async () => {
+  const call = async (client: SupabaseClient, body: Record<string, unknown>) => {
+    const { error } = await client.functions.invoke("crm-members", { body });
+    assert.ok(error, "deveria recusar");
+    const res = (error as { context?: Response }).context!;
+    const payload = (await res.json()) as { error?: { code?: string } };
+    return [res.status, payload.error?.code];
+  };
+  const create = { action: "create", companyId: A, email: users.sellerA.email, fullName: "Teste Remoto", role: "seller" };
+  assert.equal((await call(mk(), create))[0], 401);
+  assert.deepEqual(await call(users.sellerA.c!, create), [403, "forbidden"]);
+  assert.deepEqual(await call(users.adminB.c!, create), [403, "forbidden"]);
+  assert.deepEqual(await call(users.adminA.c!, { ...create, role: "owner" }), [400, "invalid_request"]);
+  assert.deepEqual(await call(users.adminA.c!, create), [409, "already_member"]);
+  const member = await db(users.adminA).from("members").select("id").eq("company_id", A).eq("user_id", users.sellerA.id!).single();
+  assert.deepEqual(await call(users.adminA.c!, { action: "reset_password", memberId: member.data!.id }), [409, "reset_not_allowed"]);
 });

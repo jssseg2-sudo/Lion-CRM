@@ -4,31 +4,42 @@ import { isCommercialRole } from "@/core/shared/roles";
 import type { CommercialMembership, SharedProfile } from "@/types/crm";
 import { useAuth } from "./auth-provider";
 
+type MembershipRow = {
+  member_id: string;
+  company_id: string;
+  company_name: string | null;
+  user_id: string;
+  full_name: string;
+  commercial_role: string;
+  job_title: string | null;
+  must_change_password: boolean;
+};
+
 /**
- * Associações comerciais ativas do usuário logado.
- * O RLS do schema crm já devolve só as empresas onde ele é membro ativo
- * (e com vínculo ativo e perfil liberado no cadastro compartilhado).
+ * Associações comerciais ativas do usuário logado, pela função
+ * crm.my_memberships(). Ela responde mesmo com troca de senha pendente
+ * (must_change_password) e para quem não tem vínculo no Lion Systems.
  */
 export async function fetchMemberships(userId: string): Promise<CommercialMembership[]> {
-  const { data: members, error } = await crmDb()
-    .from("members")
-    .select("id, company_id, user_id, commercial_role, job_title, is_active")
-    .eq("user_id", userId)
-    .eq("is_active", true);
+  const { data, error } = await crmDb().rpc("my_memberships");
   if (error) throw error;
-  if (!members?.length) return [];
 
-  const ids = members.map((m) => m.company_id as string);
-  const { data: companies, error: companiesError } = await requireSupabase()
-    .from("companies")
-    .select("id, name")
-    .in("id", ids);
-  if (companiesError) throw companiesError;
-  const names = new Map((companies ?? []).map((c) => [c.id as string, c.name as string]));
-
-  return members
-    .filter((m) => isCommercialRole(m.commercial_role))
-    .map((m) => ({ ...(m as CommercialMembership), company_name: names.get(m.company_id as string) ?? "Empresa" }));
+  return ((data ?? []) as MembershipRow[])
+    .filter((m) => m.user_id === userId)
+    .flatMap((m) => {
+      if (!isCommercialRole(m.commercial_role)) return [];
+      return [{
+        id: m.member_id,
+        company_id: m.company_id,
+        user_id: m.user_id,
+        full_name: m.full_name,
+        commercial_role: m.commercial_role,
+        job_title: m.job_title,
+        is_active: true,
+        must_change_password: m.must_change_password,
+        company_name: m.company_name ?? "Empresa",
+      }];
+    });
 }
 
 export async function fetchProfile(userId: string): Promise<SharedProfile | null> {

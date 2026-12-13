@@ -29,7 +29,10 @@ export function fail(error: PgError): never {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um registro com esses dados.",
   };
-  throw new PipelineError(friendly[error.code ?? ""] ?? error.message, error.code, error.hint ?? undefined);
+  // Regras com texto próprio do banco: documento de cliente de outro vendedor e repasse de negócio.
+  const fromDatabase = error.hint === "duplicate_document" || error.hint === "transfer_not_allowed";
+  const message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? error.message;
+  throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
 
 function normalizeOpportunity(row: Record<string, unknown>): Opportunity {

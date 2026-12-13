@@ -8,6 +8,9 @@ export type CrmMember = {
   commercial_role: CommercialRole;
   job_title: string | null;
   is_active: boolean;
+  full_name: string;
+  /** Senha provisória ainda não trocada: o banco nega os dados até trocar. */
+  must_change_password: boolean;
 };
 
 /** Contexto comercial do usuário logado em uma empresa. */
