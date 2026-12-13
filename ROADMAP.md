@@ -7,7 +7,7 @@
 | 03 Funil Kanban | 9 etapas, cards, arrastar e soltar, movimentações com histórico, filtros, busca, indicadores do funil | Movimentar card grava `audit_log`; testes de regra de negócio; validado em dev | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
 | 04 Clientes | CRUD, validação CPF/CNPJ/CEP, duplicidade, pesquisa, vínculo 1:N com oportunidades | Testes de validação e duplicidade | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
 | 05 Membros + Configurações | CRUD de membros, admin/vendedor, ativar/desativar, último admin protegido, regras do funil por empresa | Sem matriz de permissões; QA aprova | ✅ Concluída (11/12/2026), aprovada pelo QA, na `main` (956ba94) e no site de teste |
-| 05.1 Membros independentes | Logins criados pelo CRM (Edge Function), senha provisória com troca obrigatória, 4 cargos (vendedor, supervisor, gerente, administrador) com permissões no RLS, acesso sem depender de `user_companies` | E2E dos 4 cargos; QA aprova | 🔄 Em andamento (aprovada pelo José em 12/12/2026): backend e telas prontos no dev; faltam E2E e QA |
+| 05.1 Membros independentes | Logins criados pelo CRM (Edge Function), senha provisória com troca obrigatória, 4 cargos (vendedor, supervisor, gerente, administrador) com permissões no RLS, acesso sem depender de `user_companies` | E2E dos 4 cargos; QA aprova | ✅ Concluída (13/12/2026), aprovada pelo QA no reteste, na `main` (c1ff30e); migrations 011–013 e função `crm-members` só no dev |
 | 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ○ |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ○ |
 | 08 Homologação | Testes, responsividade, revisão de banco, docs | Aprovação do responsável | ○ |
@@ -76,4 +76,15 @@
 - [x] E2E com admin e vendedor (membros 26/26 duas vezes seguidas, segurança 19/19) + regressão funil 8/8 e clientes 12/12
 - [x] QA e segurança: reprovado na 1ª rodada (1 alto, 1 médio, 2 baixos), aprovado no reteste sem achados em aberto
 - [x] Documentação, CHANGELOG, FUTURE, ROADMAP, relatório `docs/relatorios/FASE-05.md`
+- [ ] Migrations em produção — **somente com autorização expressa do José Samuel**
+
+## Fase 05.1 — checklist de conclusão
+
+- [x] Logins criados pelo CRM pela Edge Function `crm-members` (chave de serviço só no ambiente da função), senha provisória exibida uma vez, troca obrigatória
+- [x] 4 cargos (vendedor, supervisor, gerente, administrador) com RLS por cargo; acesso sem depender de `user_companies`
+- [x] Migrations 011–013 testadas em PGlite e aplicadas no `lion-crm-dev`; `npm run test:remote` 45/45 duas vezes seguidas
+- [x] npm test 250/250, test:db 193/193, test:e2e 108/109 + 1 todo (do Lion Systems)
+- [x] QA e segurança: reprovado na 1ª rodada (0 alto, 1 médio, baixos), aprovado no reteste; N1 e N2 no FUTURE
+- [x] Documentação, CHANGELOG, relatório `docs/relatorios/FASE-05-1.md`
+- [ ] Corrigir no Lion Systems de produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin`/`is_blocked` (decisão 6 do PLANO)
 - [ ] Migrations em produção — **somente com autorização expressa do José Samuel**
