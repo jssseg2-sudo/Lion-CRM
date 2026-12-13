@@ -11,6 +11,10 @@
  *     "propostas pendentes" (para vendedor e administrador).
  *  5. Texto com HTML no cargo não executa (XSS) e rota protegida sem login.
  *
+ * Fase 05.1: "Incluir membro" virou "Novo membro" (nome + e-mail). A conta incluída
+ * é sempre a de QA "e2e-f051-qa-membros@example.com": na primeira execução ela é
+ * criada (senha provisória, que o teste não guarda); depois, só é vinculada.
+ *
  * Dados de teste: tudo o que muda na equipe/regras da Empresa Teste A é restaurado no `after`
  * (cargos, ativos, regras do funil; membro incluído é removido; oportunidades [E2E] são arquivadas).
  * A "idade" do card é simulada na RESPOSTA da API (route do Playwright), porque o banco impede
@@ -44,9 +48,12 @@ const RUN = `[E2E] Fase05 ${new Date().toISOString().slice(0, 16).replace("T", "
 const CARGO = `[E2E] cargo ${Math.random().toString(36).slice(2, 6)}`;
 const LAST_ADMIN = "A empresa precisa de pelo menos um administrador ativo. Promova outro membro antes de desativar ou rebaixar este.";
 const DAY = 86_400_000;
+const NEW_EMAIL = "e2e-f051-qa-membros@example.com";
+const NEW_NAME = "QA Membro Incluído F051";
 
 type Row = Record<string, unknown>;
-type Member = { user_id: string; full_name: string | null; email: string | null; commercial_role: "admin" | "seller"; job_title: string | null; is_active: boolean; has_access: boolean };
+type Role = "admin" | "manager" | "supervisor" | "seller";
+type Member = { user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
 
 let browser: Browser;
 const contexts: BrowserContext[] = [];
@@ -70,7 +77,7 @@ async function listMembers(): Promise<Member[]> {
   return data as Member[];
 }
 const byId = async (id: string) => (await listMembers()).find((m) => m.user_id === id)!;
-const setRole = async (id: string, role: "admin" | "seller", job?: string | null) => {
+const setRole = async (id: string, role: Role, job?: string | null) => {
   const m = await byId(id);
   const r = await crm().rpc("update_member", { p_company_id: A, p_user_id: id, p_commercial_role: role, p_job_title: job === undefined ? m.job_title : job });
   assert.equal(r.error, null, r.error?.message);
@@ -79,6 +86,8 @@ const nameOf = (m: Member) => m.full_name?.trim() || m.email || "Sem nome";
 const summary = (list: Member[]) => ({
   active: list.filter((m) => m.is_active).length,
   admins: list.filter((m) => m.is_active && m.commercial_role === "admin").length,
+  managers: list.filter((m) => m.is_active && m.commercial_role === "manager").length,
+  supervisors: list.filter((m) => m.is_active && m.commercial_role === "supervisor").length,
   sellers: list.filter((m) => m.is_active && m.commercial_role === "seller").length,
   inactive: list.filter((m) => !m.is_active).length,
 });
@@ -101,10 +110,11 @@ async function openMembers(page: Page) {
   await page.getByRole("heading", { name: "Equipe comercial" }).waitFor();
   await page.getByRole("table", { name: "Membros" }).waitFor();
 }
-const rowOf = (page: Page, name: string) => page.getByRole("table", { name: "Membros" }).getByRole("row").filter({ hasText: name });
+const rowOf = (page: Page, name: string) => page.getByRole("table", { name: "Membros" }).getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+const action = (page: Page, verb: "Editar" | "Desativar" | "Reativar", name: string) => page.getByRole("button", { name: `${verb} ${name}`, exact: true });
 const statNumber = async (page: Page, label: string) => {
   const text = await page.getByRole("list", { name: "Resumo da equipe" }).getByRole("listitem").filter({ hasText: label }).first().textContent();
-  return Number(/(\d+)\s*$/.exec(text ?? "")?.[1]);
+  return Number(/^\s*(\d+)/.exec(text ?? "")?.[1]);
 };
 
 /** Faz a API devolver as oportunidades [E2E] desta execução com a última movimentação `ageDays` dias atrás. */
@@ -156,10 +166,10 @@ before(async () => {
   if (seller.error) throw new Error(`login do vendedor falhou: ${seller.error.message}`);
   sellerId = seller.data.user!.id;
   // Autocura: se uma execução anterior foi interrompida (Ctrl+C, queda de rede), sobram restos de teste no dev.
-  // Antes de fotografar o estado "original": o usuário de teste "sem vínculo" volta a ser só candidato à inclusão
+  // Antes de fotografar o estado "original": a conta de QA incluída pela tela sai da equipe
   // e os cargos escritos por este teste são limpos, para a restauração nunca gravar sujeira como se fosse original.
   for (const m of await listMembers()) {
-    if (env.CRM_TEST_NO_MEMBER_EMAIL && m.email === env.CRM_TEST_NO_MEMBER_EMAIL) {
+    if (m.email === NEW_EMAIL) {
       await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
     } else if (/^\[E2E\] cargo|^<img src=x/.test(m.job_title ?? "")) {
       await crm().rpc("update_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: m.commercial_role, p_job_title: null });
@@ -183,10 +193,15 @@ after(async () => {
     // 2) Administradores primeiro (nunca ficar sem admin), depois o resto.
     const ordered = [...original].sort((a, b) => Number(b.commercial_role === "admin") - Number(a.commercial_role === "admin"));
     for (const o of ordered) {
-      await crm().rpc("update_member", { p_company_id: A, p_user_id: o.user_id, p_commercial_role: o.commercial_role, p_job_title: o.job_title });
-      if (o.is_active) await crm().rpc("set_member_active", { p_company_id: A, p_user_id: o.user_id, p_is_active: true });
+      const cur = now.find((x) => x.user_id === o.user_id);
+      if (!cur || cur.commercial_role !== o.commercial_role || cur.job_title !== o.job_title) {
+        await crm().rpc("update_member", { p_company_id: A, p_user_id: o.user_id, p_commercial_role: o.commercial_role, p_job_title: o.job_title });
+      }
+      if (o.is_active && !cur?.is_active) await crm().rpc("set_member_active", { p_company_id: A, p_user_id: o.user_id, p_is_active: true });
     }
-    for (const o of original.filter((x) => !x.is_active)) await crm().rpc("set_member_active", { p_company_id: A, p_user_id: o.user_id, p_is_active: false });
+    for (const o of original.filter((x) => !x.is_active)) {
+      if (now.find((x) => x.user_id === o.user_id)?.is_active) await crm().rpc("set_member_active", { p_company_id: A, p_user_id: o.user_id, p_is_active: false });
+    }
     // 3) Regras do funil.
     if (originalSettings.length === 0) await crm().from("company_settings").delete().eq("company_id", A);
     else await crm().from("company_settings").upsert({ company_id: A, stalled_days: originalSettings[0].stalled_days, proposal_stage_keys: originalSettings[0].proposal_stage_keys }, { onConflict: "company_id" });
@@ -231,8 +246,8 @@ describe("1. visão do vendedor (somente leitura)", () => {
     const table = page.getByRole("table", { name: "Membros" });
     for (const m of original) await table.getByText(nameOf({ ...m, email: null }) === "Sem nome" ? "Sem nome" : (m.full_name ?? "Sem nome"), { exact: true }).first().waitFor();
     await page.getByRole("note").filter({ hasText: "modo leitura" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Incluir membro" }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar) / }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Novo membro" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar|Gerar nova senha)/ }).count(), 0);
     assert.equal(await page.getByRole("link", { name: "Regras do funil" }).count(), 0);
     assert.equal(await table.getByRole("columnheader", { name: "Ações" }).count(), 0);
     const text = (await page.locator("body").innerText()) + (await page.locator("body").innerHTML());
@@ -254,7 +269,7 @@ describe("1. visão do vendedor (somente leitura)", () => {
     await m.goto(`${BASE}/membros`);
     await m.getByRole("heading", { name: "Equipe comercial" }).waitFor();
     await m.getByRole("list", { name: "Membros" }).waitFor();
-    assert.equal(await m.getByRole("button", { name: /^(Editar|Desativar|Reativar|Incluir)/ }).count(), 0);
+    assert.equal(await m.getByRole("button", { name: /^(Editar|Desativar|Reativar|Novo membro|Gerar nova senha)/ }).count(), 0);
     const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `rolagem lateral de ${overflow}px`);
     assert.ok(!/@/.test(await m.locator("body").innerText()), "e-mail na tela do celular");
@@ -262,7 +277,7 @@ describe("1. visão do vendedor (somente leitura)", () => {
   });
 });
 
-describe("2. administrador: incluir, editar, desativar e reativar", () => {
+describe("2. administrador: novo membro, editar, desativar e reativar", () => {
   let page: Page;
   before(async () => { page = await login(env.E2E_ADMIN_EMAIL!, env.E2E_ADMIN_PASSWORD!); });
 
@@ -271,56 +286,58 @@ describe("2. administrador: incluir, editar, desativar e reativar", () => {
     const list = await listMembers();
     const s = summary(list);
     assert.equal(await statNumber(page, "Ativos"), s.active);
-    assert.equal(await statNumber(page, "Administradores"), s.admins);
+    assert.equal(await statNumber(page, "Admins"), s.admins);
+    assert.equal(await statNumber(page, "Gerentes"), s.managers);
+    assert.equal(await statNumber(page, "Supervisores"), s.supervisors);
     assert.equal(await statNumber(page, "Vendedores"), s.sellers);
     assert.equal(await statNumber(page, "Inativos"), s.inactive);
     for (const m of list) if (m.email) await page.getByRole("table", { name: "Membros" }).getByText(m.email, { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Incluir membro" }).waitFor();
+    await page.getByRole("button", { name: "Novo membro" }).waitFor();
     await page.getByRole("link", { name: "Regras do funil" }).waitFor();
     await shot("admin-lista", page);
   });
 
-  test("incluir: exige escolher a pessoa, recusa cargo longo, inclui e o banco confirma", async () => {
-    const addable = ((await crm().rpc("list_addable_users", { p_company_id: A })).data ?? []) as { user_id: string; full_name: string; email: string }[];
-    assert.ok(addable.length >= 1, "precisa haver alguém com vínculo ativo na Empresa A que ainda não é membro (usuário de teste sem associação)");
-    const who = addable[0];
-
+  test("novo membro: valida nome, e-mail e cargo longo, inclui e o banco confirma", async () => {
     await openMembers(page);
-    await page.getByRole("button", { name: "Incluir membro" }).first().click();
+    await page.getByRole("button", { name: "Novo membro" }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("heading", { name: "Incluir membro" }).waitFor();
-    await dialog.getByRole("button", { name: "Incluir membro" }).click();
-    await dialog.getByText("Escolha a pessoa que será incluída.").waitFor();
+    await dialog.getByRole("heading", { name: "Novo membro" }).waitFor();
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await dialog.getByRole("alert").filter({ hasText: "nome precisa ter" }).waitFor();
+    await dialog.getByLabel("Nome", { exact: true }).fill(NEW_NAME);
+    await dialog.getByLabel("E-mail").fill("sem-arroba");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await dialog.getByRole("alert").filter({ hasText: "e-mail válido" }).waitFor();
 
-    await dialog.getByLabel("Pessoa").selectOption({ value: who.user_id });
-    await dialog.getByLabel("Cargo (opcional)").fill("x".repeat(121));
-    await dialog.getByText("O cargo pode ter no máximo 120 caracteres.").waitFor();
-    await dialog.getByLabel("Cargo (opcional)").fill(`  ${CARGO}  `);
+    await dialog.getByLabel("E-mail").fill(NEW_EMAIL);
+    await dialog.getByLabel("Cargo/função (opcional)").fill("x".repeat(121));
+    await dialog.getByText("O cargo pode ter no máximo 120 caracteres.").first().waitFor();
+    await dialog.getByLabel("Cargo/função (opcional)").fill(`  ${CARGO}  `);
     await dialog.getByLabel("Cargo comercial").selectOption("seller");
-    await shot("incluir", page);
-    await dialog.getByRole("button", { name: "Incluir membro" }).click();
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    // Primeira execução: conta nova ("Membro criado"); depois: conta já existe ("Membro incluído").
+    await dialog.getByRole("heading", { name: /^Membro (criado|incluído)$/ }).waitFor();
+    await dialog.locator("button", { hasText: /^(Já anotei, fechar|Fechar)$/ }).click();
     await dialog.waitFor({ state: "hidden" });
-    await page.getByText("Membro incluído").first().waitFor();
 
-    const row = rowOf(page, who.full_name);
-    await row.getByText(CARGO, { exact: true }).waitFor();
-    await row.getByText("Ativo", { exact: true }).waitFor();
-    const m = await byId(who.user_id);
+    const m = (await listMembers()).find((x) => x.email === NEW_EMAIL)!;
+    assert.ok(m, "o membro não foi gravado");
     assert.equal(m.job_title, CARGO, "cargo deveria ter sido aparado");
     assert.equal(m.commercial_role, "seller");
     assert.equal(m.is_active, true);
-    // Já é membro: sai da lista de candidatos e a API recusa incluir de novo.
-    const again = await crm().rpc("add_member", { p_company_id: A, p_user_id: who.user_id, p_commercial_role: "seller", p_job_title: null });
+    const row = rowOf(page, nameOf(m));
+    await row.getByText(CARGO, { exact: true }).waitFor();
+    await row.getByText("Ativo", { exact: true }).waitFor();
+    // Já é membro: a API recusa incluir de novo.
+    const again = await crm().rpc("add_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: "seller", p_job_title: null });
     assert.equal(again.error?.hint, "already_member");
-    const left = ((await crm().rpc("list_addable_users", { p_company_id: A })).data ?? []) as { user_id: string }[];
-    assert.ok(!left.some((u) => u.user_id === who.user_id));
   });
 
   test("editar: Salvar só habilita com mudança; cargo persiste após recarregar e fica no banco", async () => {
     const target = original.find((m) => m.commercial_role === "seller" && m.is_active && m.user_id !== sellerId && m.has_access) ?? original.find((m) => m.user_id === sellerId)!;
     const name = nameOf(target);
     await openMembers(page);
-    await page.getByRole("button", { name: `Editar ${name}` }).click();
+    await action(page, "Editar", name).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: "Editar membro" }).waitFor();
     assert.equal(await dialog.getByRole("button", { name: "Salvar" }).isDisabled(), true, "Salvar deveria estar desabilitado sem mudanças");
@@ -341,7 +358,7 @@ describe("2. administrador: incluir, editar, desativar e reativar", () => {
     const name = nameOf(target);
     const evil = `<img src=x onerror="window.__xss=1"><b>negrito</b>`;
     await openMembers(page);
-    await page.getByRole("button", { name: `Editar ${name}` }).click();
+    await action(page, "Editar", name).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Cargo (opcional)").fill(evil);
     await dialog.getByRole("button", { name: "Salvar" }).click();
@@ -359,14 +376,14 @@ describe("2. administrador: incluir, editar, desativar e reativar", () => {
     const before = summary(await listMembers());
     await openMembers(page);
 
-    await page.getByRole("button", { name: `Desativar ${name}` }).click();
+    await action(page, "Desativar", name).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("heading", { name: "Desativar membro" }).waitFor();
     await dialog.getByRole("button", { name: "Cancelar" }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal((await byId(victim.user_id)).is_active, true, "Cancelar não pode desativar");
 
-    await page.getByRole("button", { name: `Desativar ${name}` }).click();
+    await action(page, "Desativar", name).click();
     await dialog.getByRole("button", { name: "Desativar", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByText("Membro desativado").first().waitFor();
@@ -376,7 +393,7 @@ describe("2. administrador: incluir, editar, desativar e reativar", () => {
     assert.equal(await statNumber(page, "Ativos"), before.active - 1);
     await shot("desativado", page);
 
-    await page.getByRole("button", { name: `Reativar ${name}` }).click();
+    await action(page, "Reativar", name).click();
     await dialog.getByRole("heading", { name: "Reativar membro" }).waitFor();
     await dialog.getByRole("button", { name: "Reativar", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
@@ -390,7 +407,7 @@ describe("2. administrador: incluir, editar, desativar e reativar", () => {
     const m = await login(env.E2E_ADMIN_EMAIL!, env.E2E_ADMIN_PASSWORD!, { width: 390, height: 844 });
     await m.goto(`${BASE}/membros`);
     await m.getByRole("list", { name: "Membros" }).waitFor();
-    await m.getByRole("button", { name: "Incluir membro" }).first().waitFor();
+    await m.getByRole("button", { name: "Novo membro" }).first().waitFor();
     assert.ok((await m.getByRole("button", { name: /^Editar / }).count()) >= 2);
     const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `rolagem lateral de ${overflow}px`);
@@ -410,19 +427,19 @@ describe("3. último administrador", () => {
   test("com 2 administradores o botão Desativar do outro está liberado", async () => {
     await setRole(other.user_id, "admin", other.job_title);
     await openMembers(page);
-    assert.equal(await page.getByRole("button", { name: `Desativar ${nameOf(other)}` }).isDisabled(), false);
+    assert.equal(await action(page, "Desativar", nameOf(other)).isDisabled(), false);
   });
 
   test("com 1 administrador efetivo: Desativar desabilitado com explicação e cargo travado", async () => {
     await setRole(other.user_id, "seller", other.job_title); // sobra só o admin do teste
     await openMembers(page);
     const me = nameOf(original.find((m) => m.user_id === adminId)!);
-    const button = page.getByRole("button", { name: `Desativar ${me}` });
+    const button = action(page, "Desativar", me);
     assert.equal(await button.isDisabled(), true, "Desativar do último admin deveria estar desabilitado");
     await rowOf(page, me).getByText(LAST_ADMIN).waitFor();
     await shot("ultimo-admin", page);
 
-    await page.getByRole("button", { name: `Editar ${me}` }).click();
+    await action(page, "Editar", me).click();
     const dialog = page.getByRole("dialog");
     assert.equal(await dialog.getByLabel("Cargo comercial").isDisabled(), true, "o cargo comercial do último admin deveria estar travado");
     await dialog.getByText(LAST_ADMIN).waitFor();
@@ -447,7 +464,7 @@ describe("3. último administrador", () => {
   test("promover outro membro libera o botão do primeiro (pela tela)", async () => {
     await openMembers(page);
     const me = nameOf(original.find((m) => m.user_id === adminId)!);
-    await page.getByRole("button", { name: `Editar ${nameOf(other)}` }).click();
+    await action(page, "Editar", nameOf(other)).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Cargo comercial").selectOption("admin");
     await dialog.getByRole("button", { name: "Salvar" }).click();
@@ -464,10 +481,10 @@ describe("3. último administrador", () => {
     // A tela acha que há 2 administradores...
     await openMembers(page);
     const me = nameOf(original.find((m) => m.user_id === adminId)!);
-    assert.equal(await page.getByRole("button", { name: `Desativar ${me}` }).isDisabled(), false);
+    assert.equal(await action(page, "Desativar", me).isDisabled(), false);
     // ...mas outra pessoa já rebaixou o outro (acontece em outra aba ou computador).
     await setRole(other.user_id, "seller", other.job_title);
-    await page.getByRole("button", { name: `Desativar ${me}` }).click();
+    await action(page, "Desativar", me).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Desativar", exact: true }).click();
     await dialog.getByRole("alert").filter({ hasText: LAST_ADMIN }).waitFor();
@@ -591,9 +608,13 @@ describe("4. regras do funil e cards parados", () => {
     await card(admin).waitFor({ state: "detached" });
   });
 
-  test("o vendedor enxerga a mesma regra da empresa, sem o atalho de configurar", async () => {
+  test("o vendedor enxerga a mesma regra da empresa (no negócio dele), sem o atalho de configurar", async () => {
     aging.ageDays = 3;
     await saveRulesViaApi(3);
+    // Fase 05.1: o vendedor só vê os próprios negócios; o [E2E] passa a ser dele.
+    const moved = await crm().from("opportunities").update({ owner_id: sellerId }).eq("id", oppId).select("id");
+    assert.equal(moved.error, null, moved.error?.message);
+    assert.equal(moved.data?.length, 1, "o responsável não foi alterado");
     const s = await fakeAging(seller);
     s.ageDays = 3;
     await seller.goto(`${BASE}/funil`);

@@ -7,6 +7,10 @@
  * empresa B mexendo na A, anônimo, e-mail vazando para vendedor, validações.
  *
  * - Nunca usa service_role. Recusa rodar fora do projeto de dev.
+ * - Fase 05.1: as contas CRM_TEST_NO_MEMBER_* e CRM_TEST_INACTIVE_* viraram
+ *   vendedores ativos no dev. "Inativo" agora é uma conta própria de QA
+ *   (e2e-f051-qa-inativo), desativada antes dos testes; "sem associação" é o
+ *   admin da empresa B, que não é membro da A.
  * - Não deixa rastro: guarda o estado da equipe e das configurações da empresa A
  *   antes e confere se ficou igual no fim (after).
  * - Credenciais: .env.e2e.local (ignorado pelo Git). Nunca vão para docs/relatórios.
@@ -16,6 +20,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { account, adminA as signAdminA, deactivate } from "./fase051-contas.ts";
 
 const env = process.env;
 const URL = env.VITE_SUPABASE_URL ?? "";
@@ -59,6 +64,8 @@ const stateOf = async () => {
 };
 
 let before_: Awaited<ReturnType<typeof stateOf>>;
+/** Membro DESATIVADO da A, com sessão aberta antes da desativação (token ainda válido). */
+let disabled: U;
 
 before(async () => {
   for (const u of Object.values(users)) {
@@ -67,6 +74,10 @@ before(async () => {
     if (error) throw new Error(`login falhou para ${u.email}: ${error.message}`);
     u.id = data.user!.id;
   }
+  const admin = await signAdminA();
+  const off = await account(admin, "inativo", "QA Inativo F051", "seller");
+  await deactivate(admin, [off.id]);
+  disabled = { email: off.email, password: off.password, id: off.id, c: off.c };
   before_ = await stateOf();
 });
 
@@ -126,8 +137,13 @@ describe("vendedor chamando funções de admin direto pela API", () => {
     assert.ok(data.length >= 2);
     for (const m of data) assert.equal(m.email, null, "e-mail vazou para o vendedor em list_company_members");
     // Só as colunas esperadas (sem telefone, foto, bloqueio).
-    const allowed = new Set(["member_id", "user_id", "full_name", "email", "commercial_role", "job_title", "is_active", "has_access", "created_at", "updated_at"]);
+    const allowed = new Set(["member_id", "user_id", "full_name", "email", "commercial_role", "job_title", "is_active", "has_access", "created_at", "updated_at", "must_change_password", "can_manage", "can_reset_password"]);
     for (const k of Object.keys(data[0])) assert.ok(allowed.has(k), `coluna inesperada: ${k}`);
+    // Fase 05.1: as permissões calculadas têm de vir sempre falsas para o vendedor.
+    for (const m of data) {
+      assert.equal(m.can_manage, false, "vendedor recebeu can_manage");
+      assert.equal(m.can_reset_password, false, "vendedor recebeu can_reset_password");
+    }
   });
 });
 
@@ -194,7 +210,7 @@ describe("empresa B tentando mexer na empresa A", () => {
   });
 });
 
-describe("anônimo, sem vínculo e membro inativo", () => {
+describe("anônimo, sem associação e membro inativo", () => {
   test("anon não executa nenhuma função nova nem lê company_settings/members", async () => {
     const calls: [string, Row][] = [
       ["list_company_members", { p_company_id: A }],
@@ -214,8 +230,8 @@ describe("anônimo, sem vínculo e membro inativo", () => {
     }
   });
 
-  test("usuário sem vínculo e membro inativo não veem equipe nem regras da A", async () => {
-    for (const u of [users.noMember, users.inactive]) {
+  test("quem não é membro e membro desativado (token ainda válido) não veem equipe nem regras da A", async () => {
+    for (const u of [users.adminB, disabled]) {
       assert.equal((await list(u, A)).data.length, 0, `${u.email} listou membros da A`);
       assert.equal((await settingsOf(u, A)).length, 0, `${u.email} leu regras da A`);
       denied((await crm(u).rpc("list_addable_users", { p_company_id: A })).error);
