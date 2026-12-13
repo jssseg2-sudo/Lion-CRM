@@ -35,6 +35,20 @@ export function greetingFor(value: Date) {
 /** Deslocamento fixo de Fortaleza (sem horário de verão desde 2008). */
 export const APP_UTC_OFFSET = "-03:00";
 
+/**
+ * Faixa de datas aceita, em Fortaleza. É a mesma das restrições do banco (migration 015):
+ * fora dela (infinito, antes de Cristo, ano 20000) as telas não conseguem formatar.
+ */
+export const DATE_MIN = "2000-01-01";
+export const DATE_MAX = "2100-12-31";
+export const DATE_RANGE_MESSAGE = "A data precisa estar entre 01/01/2000 e 31/12/2100.";
+
+/** true se a data (ISO com fuso) existe e está dentro da faixa. */
+export function isDateInRange(value: string) {
+  const time = Date.parse(value);
+  return time >= fortalezaDayBoundary(DATE_MIN, "start").getTime() && time <= fortalezaDayBoundary(DATE_MAX, "end").getTime();
+}
+
 /** "YYYY-MM-DD" (data civil em Fortaleza) → início ou fim desse dia como Date. */
 export function fortalezaDayBoundary(day: string, edge: "start" | "end") {
   return new Date(`${day}T${edge === "start" ? "00:00:00.000" : "23:59:59.999"}${APP_UTC_OFFSET}`);

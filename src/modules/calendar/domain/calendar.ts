@@ -1,6 +1,6 @@
 /** Regras puras do Calendário: período e dia em Fortaleza, atraso e validação das edições. */
 import { ACTIVITY_TYPES, type ActivityType } from "../../../core/shared/activities.ts";
-import { fortalezaDayBoundary, toFortalezaInput } from "../../../lib/datetime.ts";
+import { DATE_RANGE_MESSAGE, fortalezaDayBoundary, isDateInRange, toFortalezaInput } from "../../../lib/datetime.ts";
 import type { ActivityEdit } from "../types.ts";
 
 export const TITLE_MIN = 2; // mesmos limites da coluna title no banco
@@ -52,6 +52,7 @@ export function parseDueAt(value: string) {
   const withZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value);
   if (!withZone || Number.isNaN(Date.parse(value))) throw new CalendarInputError("Data e hora inválidas.");
   assertDay(value.slice(0, 10));
+  if (!isDateInRange(value)) throw new CalendarInputError(DATE_RANGE_MESSAGE);
   return new Date(value).toISOString();
 }
 
