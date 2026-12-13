@@ -140,7 +140,7 @@ Arquiteto define entrega e critérios (aqui)
   - `{action:"reset_password", memberId}` → `{status:"reset", temporaryPassword}`.
   - Erros: `{error:{code,message}}`. Códigos: `invalid_request`, `not_authenticated`, `forbidden`, `reserved_email`, `member_not_found`, `already_member`, `reset_not_allowed`, `member_inactive`, `internal`.
 - Serviços para o front: `createMember`, `resetMemberPassword`, `changeProvisionalPassword`, `updateMember` (aceita `fullName`). Regras em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`. Passar negócio: `updateOpportunity(id, {owner_id})`.
-- **Ajustes do Backend em relação ao plano** (aceitos pelo Arquiteto; o item 1 depende do José, seção 7):
+- **Ajustes do Backend em relação ao plano** (aceitos pelo Arquiteto; o item 1 foi confirmado pelo José em 12/12):
   1. **D33:** "Gerar nova senha provisória" só para contas criadas pelo CRM nesta empresa, sem vínculo no Lion Systems e sem outra empresa. Nos outros casos: `reset_not_allowed`. Evita tomar a conta de alguém do Lion Systems.
   2. Perfil bloqueado ou excluído no Lion Systems continua sem acesso; e-mail de super admin do Lion é recusado.
   3. Ao passar um negócio, as tarefas abertas dele vão junto.
@@ -178,7 +178,7 @@ Arquiteto define entrega e critérios (aqui)
 2. ~~Aprovar a Fase 05.1 (seção 6) antes do Calendário~~ aprovado em 12/12/2026.
 3. Revisar as Fases 03 a 05 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
-5. Confirmar a D33 da Fase 05.1: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá. Recomendação do Arquiteto: aceitar.
+5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 
 ## Histórico
 
@@ -189,4 +189,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-11 | Fase 05: QA reprovou (1 alto, 1 médio, 2 baixos), correções do Backend (migration 010) e do Frontend, QA aprovou no reteste. |
 | 2026-12-11 | Merge da Fase 05 na `main` (956ba94), com aval do José. |
 | 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
-| 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. D33 aguarda o José. Frontend delegado. |
+| 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. Frontend delegado. D33 confirmada pelo José. |
