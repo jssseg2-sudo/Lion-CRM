@@ -6,6 +6,12 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 06d — correções do QA (telas):**
+  - Data impossível mostra "Data inválida" em vez de derrubar o Calendário ou o Funil.
+  - Página que falha mostra uma tela em português, com "Recarregar" e "Voltar ao início".
+  - Campos de data limitados a 2000–2100, com aviso em português.
+  - Erros do Calendário em português; "200+" só quando há mais atrasadas; data absurda na URL volta para hoje.
+  - Antigo dono não vê mais "Reabrir", "Editar" nem "Mudar data" na tarefa concluída de negócio que passou (D38).
 - **Fase 06d — correções do QA (parte de dados):**
   - Datas impossíveis (infinito, antes de Cristo, ano 20000) não entram mais no banco nem pelo serviço: faixa de 2000 a 2100 (migration 015).
   - Falha de rede no Calendário mostra mensagem em português.

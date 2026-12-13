@@ -5,7 +5,7 @@
 | Módulo | `calendar` |
 | Entrega | Fase 06 |
 | Rota | `/calendario` |
-| Status | 06a, 06a.1 (dados) e 06b (telas) na branch. O QA (06c) reprovou; 06d: parte do Backend pronta, falta a do Frontend e o reteste. Só no dev. |
+| Status | 06a, 06a.1 (dados) e 06b (telas) na branch. O QA (06c) reprovou; 06d (correções, dados e telas) pronta na branch, falta o reteste do QA. Só no dev. |
 
 ## Objetivo
 
@@ -69,9 +69,19 @@ Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities
 - **Supervisor, gerente e admin:** filtro "Toda a equipe / vendedor" e inicial do responsável em cada atividade. Vendedor não vê o filtro.
 - **Estados:** carregando (esqueleto), erro com "Tentar de novo" e vazio. A tela se atualiza a cada minuto.
 
+## Telas: correções do QA (06d)
+
+- **Data impossível:** a formatação nunca derruba a tela; mostra "Data inválida" (Calendário e Funil). Na Agenda, o item fica num bloco "Data inválida" no topo, com "Mudar data" para corrigir.
+- **Tela de erro:** se uma página falhar, aparece "Esta tela não abriu", com "Recarregar" e "Voltar ao início"; o menu continua (`RouteErrorPage`, em `core/navigation`).
+- **Campos de data:** `min`/`max` da faixa e aviso em português antes de enviar, inclusive com ano de 6 dígitos (`dateFieldError`, em `@/lib/datetime`).
+- **Erros:** `components/error-text.ts` só deixa passar o texto em português do serviço.
+- **Atrasadas:** "200+" só quando `hasMore`; o número continua certo depois de concluir ou editar (`patchList`).
+- **URL:** `?dia=` fora de 2000 a 2100 volta para hoje.
+- **D38:** tarefa concluída de negócio que passou não tem "Reabrir", "Editar" nem "Mudar data" para o antigo dono, e não é arrastável (`taskActions`).
+
 ## Componentes
 
-`src/modules/calendar/`: `pages/calendar-page.tsx`; `components/` com `calendar-views.tsx` (Mês, Semana, Dia, Agenda), `activity-item.tsx` (cartão e etiqueta), `activity-form.tsx`, `activity-sheet.tsx` (detalhes, edição e "Mudar data"), `activity-style.ts` (ícone e cor por tipo) e `view-logic.ts` (regras de tela, testadas em `tests/calendar-view.test.ts`); `hooks/use-calendar.ts`.
+`src/modules/calendar/`: `pages/calendar-page.tsx`; `components/` com `calendar-views.tsx` (Mês, Semana, Dia, Agenda), `activity-item.tsx` (cartão e etiqueta), `activity-form.tsx`, `activity-sheet.tsx` (detalhes, edição e "Mudar data"), `activity-style.ts` (ícone e cor por tipo) e `error-text.ts` (mensagens de erro) e `view-logic.ts` (regras de tela, testadas em `tests/calendar-view.test.ts` e `tests/calendar-screen-safety.test.ts`); `hooks/use-calendar.ts`.
 
 A tela usa `fetchDirectory`, `fetchOpportunities`, `searchClients` e `opportunityHref`, expostos por `src/modules/sales-pipeline/index.ts`.
 
@@ -106,3 +116,4 @@ Funil e Clientes.
 | 2026-12-13 | Fase 06a.1: criar só com cliente, atrasadas antigas e regra de reabrir (N1, migration 014). |
 | 2026-12-13 | Fase 06b: telas `/calendario` (Mês, Semana, Dia, Agenda), criar, editar, concluir e mudar data. |
 | 2026-12-13 | Fase 06d (dados): faixa de datas (migration 015), trava da tarefa concluída (016, D38), erro de rede em português e `hasMore` nas atrasadas. |
+| 2026-12-13 | Fase 06d (telas): "Data inválida" sem quebrar, tela de erro amigável, faixa nos campos de data, erros em português, `hasMore` e botões da D38. |
