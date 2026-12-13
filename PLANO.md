@@ -199,6 +199,41 @@ Arquiteto define entrega e critérios (aqui)
   - metas por vendedor;
   - bloquear o login também no Lion Systems.
 
+## 6b. Próxima entrega proposta: Fase 06 (Calendário), aguarda aprovação do José
+
+**Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
+
+**O que já existe (não refazer):**
+- Tabela `crm.activities` com tipo, título, data (`due_at`), conclusão (`completed_at`), dono e vínculo com cliente ou oportunidade.
+- Regras de acesso por papel da 05.1: vendedor só enxerga e altera as próprias atividades.
+- Índices por empresa + data e por dono + data (consulta por período já é rápida).
+- Selo "Atividade atrasada" no cartão do funil: o critério "atrasadas aparecem no funil" já está cumprido.
+- Biblioteca de arrastar (`@dnd-kit`) já instalada.
+
+**Decisão técnica do Arquiteto:** calendário feito por nós, sem biblioteca nova e sem custo. Motivo: só precisamos de mês, semana e dia; uma biblioteca pronta pesa no celular e é difícil de deixar com a cara do CRM.
+
+**O que o José vai ver:**
+- Menu "Calendário" (`/calendario`) com visões **Mês**, **Semana**, **Dia** e **Agenda** (lista dos próximos dias).
+- Cores por tipo de atividade; nome ou inicial do vendedor quando o gestor vê o time.
+- Atrasadas em vermelho; botão "Concluir" com um toque.
+- Criar atividade clicando no dia, sempre ligada a um cliente ou oportunidade.
+- Mudar a data arrastando (computador) ou pelo botão "Mudar data" (celular).
+- Abrir a atividade leva ao cliente ou à oportunidade.
+- Gestor e admin filtram por vendedor.
+- Horário sempre de Fortaleza.
+
+**Entregas (uma por vez, cada uma só avança com aprovação do QA):**
+
+| Entrega | Quem | Pronto quando |
+|---|---|---|
+| 06a Dados | Backend | Consulta de atividades por período (com filtro de vendedor) e ações concluir, reabrir e mudar data; testes provando que vendedor não vê nem altera atividade de outro; testes passando local e no dev |
+| 06b Tela | Frontend | Visões mês, semana, dia e agenda funcionando em 360 px e no computador; criar, editar, concluir, arrastar; prints anexados |
+| 06c Conferência | QA | Regras por papel, fuso de Fortaleza, atrasadas, celular; relatório `docs/relatorios/FASE-06.md` aprovado |
+
+**Fora desta fase:** avisos por e-mail ou WhatsApp, lembretes, integração com Google Calendar (fica no futuro), atividades repetidas.
+
+**Custo:** nenhum serviço novo. Banco continua só no dev.
+
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
@@ -207,6 +242,7 @@ Arquiteto define entrega e critérios (aqui)
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
+7. Aprovar a Fase 06 (seção 6b) e escolher a visão que abre primeiro no celular.
 
 ## Histórico
 
