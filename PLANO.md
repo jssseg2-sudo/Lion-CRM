@@ -29,7 +29,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
-| 07 Relatórios | ○ |
+| 07 Relatórios | Aprovada pelo José (13/12/2026), seção 6c; começa depois da 06e |
 | 08 Homologação e produção | ○ |
 | Depois da 08 | Propostas, WhatsApp, planilhas, PWA (FUTURE, P3) |
 
@@ -292,7 +292,9 @@ Arquiteto define entrega e critérios (aqui)
 
 **Custo:** nenhum serviço novo. Banco continua só no dev.
 
-## 6c. Fase 07 (Relatórios): PROPOSTA, aguarda o José
+## 6c. Fase 07 (Relatórios): APROVADA pelo José em 13/12/2026
+
+**Aprovada com as fórmulas abaixo.** Conversão confirmada: ganhos ÷ (ganhos + perdidos) no período. Começa com a 07a (Backend) logo depois que a 06e for aprovada pelo QA e entrar na `main`. Até lá ninguém cria a branch, porque a pasta é compartilhada e a 06e está em andamento.
 
 **Ordem confirmada pelo José em 13/12/2026:** a 07 é Relatórios, como no roteiro. Propostas continua depois da 08. Para quando chegar a vez dela: hoje a Lion monta proposta em planilha ou Word/PDF.
 
@@ -360,7 +362,7 @@ Arquiteto define entrega e critérios (aqui)
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 7. ~~Aprovar a Fase 06 (seção 6b)~~ aprovada em 13/12/2026; no celular abre a Agenda.
-8. Aprovar a Fase 07 Relatórios (seção 6c) e as fórmulas.
+8. ~~Aprovar a Fase 07 Relatórios (seção 6c) e as fórmulas~~ aprovada em 13/12/2026; conversão = ganhos ÷ (ganhos + perdidos) no período.
 
 ## Histórico
 
@@ -389,3 +391,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | Fase 06: **QA APROVOU no reteste** (d88c2ba).<br>• A1, B1 (Calendário), B2 e B3 fechados.<br>• D37 e D38 ok.<br>• Sem regressão.<br>• As migrations 015 e 016 aplicam sem erro sobre dados fora da faixa (testado em banco local).<br>Achados novos, baixos: R1, erro de rede em inglês também em Clientes e Membros; R2, cosmético no painel do Funil. Aguarda o José para o merge. |
 | 2026-12-13 | José aprovou o merge, o envio ao GitHub e a publicação. Merge na `main` (b2a5ea5) enviado ao GitHub; conferido na `main`: npm test 321/321, test:db 211/211, lint e build ok. Publicado no site de teste pelo Arquiteto (só banco dev; páginas 200, `.htaccess` 403). Entrega curta 06e (R1 Backend, depois R2 Frontend, depois QA) delegada ao Backend. |
 | 2026-12-13 | José confirmou a ordem do roteiro: Fase 07 = Relatórios; Propostas depois da 08 (hoje a Lion faz proposta em planilha ou Word/PDF). Proposta da Fase 07 escrita (seção 6c), aguarda aprovação. |
+| 2026-12-13 | **Fase 07 Relatórios APROVADA pelo José** (seção 6c). Conversão = ganhos ÷ (ganhos + perdidos) no período. 07a (Backend) começa depois que a 06e entrar na `main`. |
