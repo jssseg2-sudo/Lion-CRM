@@ -28,7 +28,7 @@ export type DirectoryMember = {
   full_name: string | null;
   email: string | null;
   avatar_url: string | null;
-  commercial_role: "admin" | "seller";
+  commercial_role: "admin" | "manager" | "supervisor" | "seller";
   job_title: string | null;
   is_active: boolean;
 };

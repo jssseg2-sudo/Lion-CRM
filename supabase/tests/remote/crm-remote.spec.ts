@@ -8,6 +8,10 @@
  *
  * Execução (no PC):  npm.cmd run test:remote
  * Credenciais em .env.test.local (ignorado pelo Git). Ver docs/DEVELOPMENT-RULES.md.
+ *
+ * Desde a Fase 05.1 o acesso depende só de crm.members: os usuários "sem
+ * associação" e "inativo" são desativados no CRM durante a execução (se
+ * estiverem ativos) e voltam ao estado anterior no final.
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -37,7 +41,45 @@ const users: Record<string, U> = {
 const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false, flowType: "pkce" } });
 const db = (u: U) => u.c!.schema("crm");
 const RUN = `rt-${Date.now()}`; // marca os registros criados nesta execução
-const created = { clients: [] as string[], opps: [] as string[] };
+const reactivate: string[] = [];
+
+// CPF e CNPJ novos a cada execução: sobra de uma rodada interrompida não atrapalha a próxima.
+const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10));
+const checkDigit = (d: number[], weights: number[]) => {
+  const r = d.reduce((sum, v, i) => sum + v * weights[i], 0) % 11;
+  return r < 2 ? 0 : 11 - r;
+};
+function newCpf() {
+  const d = digits(9);
+  d.push(checkDigit(d, [10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  d.push(checkDigit(d, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return d.join("");
+}
+function newCnpj() {
+  const d = [...digits(8), 0, 0, 0, 1];
+  d.push(checkDigit(d, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  d.push(checkDigit(d, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return d.join("");
+}
+const CPF = newCpf();
+const CPF_ADMIN = newCpf();
+const CNPJ = newCnpj();
+
+/**
+ * Apaga o que esta execução criou na empresa, dos filhos para os pais (as chaves
+ * estrangeiras são RESTRICT). Devolve os problemas, para a sobra não passar calada.
+ */
+async function cleanup(u: U, company: string): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [table, column] of [["notes", "body"], ["activities", "title"], ["opportunities", "title"], ["clients", "name"]] as const) {
+    const del = await db(u).from(table).delete().eq("company_id", company).like(column, `%${RUN}%`);
+    if (del.error) problems.push(`${table}: ${del.error.message}`);
+    const left = await db(u).from(table).select("id").eq("company_id", company).like(column, `%${RUN}%`);
+    if (left.error) problems.push(`${table}: ${left.error.message}`);
+    else if (left.data.length) problems.push(`${table}: sobraram ${left.data.length}`);
+  }
+  return problems;
+}
 
 before(async () => {
   for (const u of Object.values(users)) {
@@ -46,15 +88,22 @@ before(async () => {
     if (error) throw new Error(`login falhou para ${u.email}: ${error.message}`);
     u.id = data.user!.id;
   }
+  const list = await db(users.adminA).rpc("list_company_members", { p_company_id: A });
+  assert.equal(list.error, null, list.error?.message);
+  for (const u of [users.noMember, users.inactive]) {
+    if (!(list.data as { user_id: string; is_active: boolean }[]).some((m) => m.user_id === u.id && m.is_active)) continue;
+    const off = await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: u.id, p_is_active: false });
+    assert.equal(off.error, null, off.error?.message);
+    reactivate.push(u.id!);
+  }
 });
 
 after(async () => {
   // limpeza feita pelo admin da própria empresa (exclusão física é só de admin)
-  const a = db(users.adminA), b = db(users.adminB);
-  if (created.opps.length) await a.from("opportunities").delete().in("id", created.opps);
-  await a.from("clients").delete().like("name", `%${RUN}%`);
-  await b.from("clients").delete().like("name", `%${RUN}%`);
+  const problems = [...(await cleanup(users.adminA, A)), ...(await cleanup(users.adminB, B))];
+  for (const id of reactivate) await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: id, p_is_active: true });
   for (const u of Object.values(users)) await u.c?.auth.signOut();
+  assert.deepEqual(problems, [], "a limpeza deixou dados de teste no dev");
 });
 
 // ---------------- Autenticação ----------------
@@ -127,10 +176,10 @@ test("bootstrap_admin não é executável por authenticated", async () => {
 let cA = "", cB = "";
 test("clientes: vendedorA cria cliente na A (created_by pelo gatilho)", async () => {
   const { data, error } = await db(users.sellerA).from("clients")
-    .insert({ company_id: A, name: `Cliente A ${RUN}`, client_type: "pf", document: "52998224725", created_by: users.adminB.id })
+    .insert({ company_id: A, name: `Cliente A ${RUN}`, client_type: "pf", document: CPF, created_by: users.adminB.id })
     .select().single();
   assert.equal(error, null, error?.message);
-  cA = data!.id; created.clients.push(cA);
+  cA = data!.id;
   assert.equal(data!.created_by, users.sellerA.id, "created_by enviado pelo cliente deve ser ignorado");
 });
 test("clientes: vendedorA não cria cliente na B", async () => {
@@ -139,11 +188,11 @@ test("clientes: vendedorA não cria cliente na B", async () => {
 });
 test("clientes: mesmo CPF em outra empresa é permitido", async () => {
   const { data, error } = await db(users.adminB).from("clients")
-    .insert({ company_id: B, name: `Cliente B ${RUN}`, client_type: "pf", document: "52998224725" }).select().single();
+    .insert({ company_id: B, name: `Cliente B ${RUN}`, client_type: "pf", document: CPF }).select().single();
   assert.equal(error, null, error?.message); cB = data!.id;
 });
 test("clientes: CPF duplicado na mesma empresa é bloqueado", async () => {
-  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup ${RUN}`, document: "52998224725" });
+  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup ${RUN}`, document: CPF });
   assert.equal(error?.code, "23505");
 });
 test("clientes: documento com máscara/formato inválido é bloqueado", async () => {
@@ -151,7 +200,7 @@ test("clientes: documento com máscara/formato inválido é bloqueado", async ()
   assert.equal(error?.code, "23514");
 });
 test("clientes: CNPJ de 14 dígitos é aceito", async () => {
-  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `PJ ${RUN}`, client_type: "pj", document: "11222333000181" });
+  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `PJ ${RUN}`, client_type: "pj", document: CNPJ });
   assert.equal(error, null, error?.message);
 });
 test("clientes: adminB não lê, não altera e não exclui clientes da A", async () => {
@@ -186,7 +235,7 @@ test("oportunidades: vendedorA cria oportunidade associada ao cliente", async ()
   const { data, error } = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, owner_id: users.sellerA.id, title: `Usina 10 kWp ${RUN}`, estimated_value: 45000 })
     .select().single();
-  assert.equal(error, null, error?.message); oA = data!.id; created.opps.push(oA);
+  assert.equal(error, null, error?.message); oA = data!.id;
 });
 test("oportunidades: cliente de outra empresa é recusado (FK composta)", async () => {
   const st = await db(users.adminA).from("pipeline_stages").select("id").eq("position", 1).single();
@@ -314,23 +363,12 @@ test("fase05 membros: editar cargo do vendedor e voltar ao estado original", asy
   const after = ((await a.rpc("list_company_members", { p_company_id: A })).data as MemberRowRemote[]).find((m) => m.user_id === users.sellerA.id)!;
   assert.equal(after.is_active, true);
 });
-test("fase05 membros: incluir quem não é membro, ou ser recusado sem vínculo, e limpar", async () => {
+test("fase05 membros: add_member recusa quem não tem vínculo e quem já é membro", async () => {
   const a = db(users.adminA);
-  const r = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller", p_job_title: RUN });
-  try {
-    if (r.error) {
-      // sem vínculo ativo com a empresa: recusado com a dica estável
-      assert.equal(r.error.hint, "not_linked");
-    } else {
-      assert.equal(r.data.commercial_role, "seller");
-      const dup = await a.rpc("add_member", { p_company_id: A, p_user_id: users.noMember.id, p_commercial_role: "seller" });
-      assert.equal(dup.error?.hint, "already_member");
-    }
-  } finally {
-    if (!r.error) await a.from("members").delete().eq("company_id", A).eq("user_id", users.noMember.id);
-  }
-  const still = await a.rpc("list_company_members", { p_company_id: A });
-  assert.ok(!(still.data as MemberRowRemote[]).some((m) => m.user_id === users.noMember.id), "limpeza deve remover o membro de teste");
+  const unknown = await a.rpc("add_member", { p_company_id: A, p_user_id: "00000000-0000-4000-8000-000000000000", p_commercial_role: "seller" });
+  assert.equal(unknown.error?.hint, "not_linked");
+  const dup = await a.rpc("add_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "seller" });
+  assert.equal(dup.error?.hint, "already_member");
 });
 test("fase05 membros: último administrador não é desativado nem rebaixado (PT409)", async () => {
   for (const [admin, company] of [[users.adminA, A], [users.adminB, B]] as const) {
@@ -358,7 +396,7 @@ test("fase05 is_active_member: só responde sobre a própria empresa", async () 
   assert.notEqual(none.data, true);
 });
 
-test("fase05 configurações: membro lê, só admin grava, valida e isola por empresa", async () => {
+test("fase05 configurações: membro lê, vendedor não grava, valida e isola por empresa", async () => {
   const a = db(users.adminA);
   const original = (await a.from("company_settings").select("stalled_days,proposal_stage_keys").eq("company_id", A).maybeSingle()).data;
   try {
@@ -403,4 +441,92 @@ test("fase05 diretório: vendedor recebe e-mail nulo, admin recebe, outra empres
   const other = await db(users.adminB).rpc("company_directory", { p_company_id: A });
   assert.ok(other.error || (other.data as Dir[]).length === 0);
   assert.ok((await mk().schema("crm").rpc("company_directory", { p_company_id: A })).error);
+});
+
+// ---------------- Fase 05.1: cargos, senha provisória e função crm-members ----------------
+// Nada aqui cria conta: as chamadas à função são todas recusadas antes de gravar.
+test("fase051: vendedor não vê cliente de outra pessoa e o CPF repetido não expõe o cadastro", async () => {
+  const mine = await db(users.adminA).from("clients")
+    .insert({ company_id: A, name: `Do admin ${RUN}`, client_type: "pf", document: CPF_ADMIN }).select("id").single();
+  assert.equal(mine.error, null, mine.error?.message);
+  assert.equal((await db(users.sellerA).from("clients").select("id").eq("id", mine.data!.id)).data!.length, 0);
+  const dup = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup2 ${RUN}`, client_type: "pf", document: CPF_ADMIN });
+  assert.equal(dup.error?.code, "23505");
+  assert.equal(dup.error?.hint, "duplicate_document");
+  assert.equal(dup.error?.message, "Já existe um cliente com esse documento, fale com seu supervisor");
+  assert.ok(!dup.error?.details, "sem detalhes do outro cadastro");
+});
+test("fase051: vendedor não passa negócio; admin passa e o vendedor deixa de ver", async () => {
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await db(users.sellerA).from("opportunities")
+    .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Transferência ${RUN}` }).select("id,owner_id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+  assert.equal(opp.data!.owner_id, users.sellerA.id, "negócio do vendedor nasce dele");
+  const denied = await db(users.sellerA).from("opportunities").update({ owner_id: users.adminA.id }).eq("id", opp.data!.id);
+  assert.equal(denied.error?.hint, "transfer_not_allowed");
+  const moved = await db(users.adminA).from("opportunities").update({ owner_id: users.adminA.id }).eq("id", opp.data!.id);
+  assert.equal(moved.error, null, moved.error?.message);
+  assert.equal((await db(users.sellerA).from("opportunities").select("id").eq("id", opp.data!.id)).data!.length, 0);
+});
+test("fase051: my_memberships, marca de senha e funções reservadas", async () => {
+  const me = await db(users.sellerA).rpc("my_memberships");
+  assert.equal(me.error, null, me.error?.message);
+  assert.deepEqual((me.data as { company_id: string; must_change_password: boolean }[]).map((m) => [m.company_id, m.must_change_password]), [[A, false]]);
+  assert.equal((await db(users.sellerA).rpc("complete_password_change")).data, false);
+  assert.ok((await db(users.adminA).from("members").update({ must_change_password: true }).eq("user_id", users.sellerA.id!)).error);
+  assert.ok((await db(users.adminA).from("member_accounts").select("user_id")).error);
+  for (const [fn, args] of [
+    ["prepare_member_account", { p_actor_id: users.adminA.id, p_company_id: A, p_email: "x@example.com", p_role: "seller" }],
+    ["prepare_password_reset", { p_actor_id: users.adminA.id, p_member_id: users.adminA.id }],
+  ] as const) {
+    assert.equal((await db(users.adminA).rpc(fn, args)).error?.code, "42501", fn);
+  }
+});
+test("fase051 função crm-members: recusa sem sessão, vendedor, dados inválidos e e-mail que já é membro", async () => {
+  const call = async (client: SupabaseClient, body: Record<string, unknown>) => {
+    const { error } = await client.functions.invoke("crm-members", { body });
+    assert.ok(error, "deveria recusar");
+    const res = (error as { context?: Response }).context!;
+    const payload = (await res.json()) as { error?: { code?: string } };
+    return [res.status, payload.error?.code];
+  };
+  const create = { action: "create", companyId: A, email: users.sellerA.email, fullName: "Teste Remoto", role: "seller" };
+  assert.equal((await call(mk(), create))[0], 401);
+  assert.deepEqual(await call(users.sellerA.c!, create), [403, "forbidden"]);
+  assert.deepEqual(await call(users.adminB.c!, create), [403, "forbidden"]);
+  assert.deepEqual(await call(users.adminA.c!, { ...create, role: "owner" }), [400, "invalid_request"]);
+  assert.deepEqual(await call(users.adminA.c!, create), [409, "already_member"]);
+  const member = await db(users.adminA).from("members").select("id").eq("company_id", A).eq("user_id", users.sellerA.id!).single();
+  assert.deepEqual(await call(users.adminA.c!, { action: "reset_password", memberId: member.data!.id }), [409, "reset_not_allowed"]);
+});
+test("fase051 QA: tarefas acompanham o negócio, sem INSERT direto e marca de senha escondida", async () => {
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await db(users.sellerA).from("opportunities")
+    .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Duas etapas ${RUN}` }).select("id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+  const task = await db(users.sellerA).from("activities")
+    .insert({ company_id: A, client_id: cA, opportunity_id: opp.data!.id, activity_type: "call", title: `Ligar ${RUN}`, due_at: new Date().toISOString() })
+    .select("id").single();
+  assert.equal(task.error, null, task.error?.message);
+
+  const assign = async (owner: string | null) =>
+    assert.equal((await db(users.adminA).from("opportunities").update({ owner_id: owner }).eq("id", opp.data!.id)).error, null);
+  const ownerNow = async () => (await db(users.adminA).from("activities").select("owner_id").eq("id", task.data!.id).single()).data!.owner_id;
+  await assign(null);
+  assert.equal(await ownerNow(), null);
+  assert.equal((await db(users.sellerA).from("activities").select("id").eq("id", task.data!.id)).data!.length, 0);
+  await assign(users.adminA.id!);
+  assert.equal(await ownerNow(), users.adminA.id);
+
+  const insert = await db(users.adminA).from("members").insert({ company_id: A, user_id: users.noMember.id, commercial_role: "seller" });
+  assert.equal(insert.error?.code, "42501");
+  for (const u of [users.adminA, users.sellerA]) {
+    assert.equal((await db(u).from("members").select("must_change_password")).error?.code, "42501");
+  }
+  assert.equal((await db(users.sellerA).from("members").select("id,full_name")).error, null);
+  // Editar e ativar continuam funcionando pelas funções.
+  const edit = await db(users.adminA).rpc("update_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "seller" });
+  assert.equal(edit.error, null, edit.error?.message);
+  const active = await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: true });
+  assert.equal(active.error, null, active.error?.message);
 });

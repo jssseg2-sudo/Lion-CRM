@@ -2,6 +2,8 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
+import { useCompany } from "@/core/auth/company-context";
+import { seesAllRecords } from "@/modules/members";
 import { cn } from "@/lib/utils";
 import { EMPTY_FILTERS, focusOptions, hasActiveFilters, type PipelineFilters, type PipelineRules } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
@@ -16,6 +18,8 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
   rules: PipelineRules;
 }) {
   const [showMore, setShowMore] = useState(false);
+  // Vendedor só tem os próprios negócios: filtrar por responsável não faz sentido.
+  const seesAll = seesAllRecords(useCompany().current.commercial_role);
   const set = <K extends keyof PipelineFilters>(k: K, v: PipelineFilters[K]) => onChange({ ...value, [k]: v });
   const extraActive = value.owner !== "all" || value.sourceId !== "all" || Boolean(value.from) || Boolean(value.to);
 
@@ -57,18 +61,20 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
       </div>
 
       {showMore ? (
-        <div id="filtros-avancados" className="grid gap-3 rounded-xl border border-border/70 bg-surface p-4 shadow-card sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="f-owner">Responsável</Label>
-            <Select id="f-owner" value={value.owner} onChange={(e) => set("owner", e.currentTarget.value)}>
-              <option value="all">Todos</option>
-              <option value="mine">Somente meus</option>
-              <option value="none">Sem responsável</option>
-              {members.map((m) => (
-                <option key={m.user_id} value={m.user_id}>{memberName(m)}{m.is_active ? "" : " (inativo)"}</option>
-              ))}
-            </Select>
-          </div>
+        <div id="filtros-avancados" className={cn("grid gap-3 rounded-xl border border-border/70 bg-surface p-4 shadow-card sm:grid-cols-2", seesAll ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+          {seesAll ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="f-owner">Responsável</Label>
+              <Select id="f-owner" value={value.owner} onChange={(e) => set("owner", e.currentTarget.value)}>
+                <option value="all">Todos</option>
+                <option value="mine">Somente meus</option>
+                <option value="none">Sem responsável</option>
+                {members.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>{memberName(m)}{m.is_active ? "" : " (inativo)"}</option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="f-source">Origem do lead</Label>
             <Select id="f-source" value={value.sourceId} onChange={(e) => set("sourceId", e.currentTarget.value)}>

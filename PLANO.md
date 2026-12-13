@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Etapa atual: aguardando o José aprovar o merge** do branch `feat/fase-05-membros` na `main`.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). Etapa atual: aguarda o José aprovar o merge na `main`.** A Fase 06 vem depois.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -26,7 +26,8 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 01 Diagnóstico, 02 Estrutura, 02.1 Homologação no dev | ✅ |
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
-| 05 Membros + Configurações | ✅ no dev, QA aprovou, **aguarda merge** |
+| 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
+| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ QA aprovou no reteste (12/12). Aguarda o José aprovar o merge do branch `feat/fase-05-1-membros-independentes` |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -61,41 +62,151 @@ Arquiteto define entrega e critérios (aqui)
 - Ninguém faz merge na `main`, publica ou aplica nada em produção sem o aval do José.
 - Mudou escopo ou custo: o Arquiteto pergunta ao José antes.
 
-## 6. Próxima entrega: Fase 05, Membros + Configurações do funil (proposta)
+## 6. Entrega atual: Fase 05.1, Membros independentes (aprovada pelo José em 12/12/2026)
 
-**Objetivo:** o admin comercial gerencia quem usa o CRM e ajusta as regras do funil, sem depender de SQL.
+**Objetivo:** Membros vira o cadastro completo de quem usa o CRM. O administrador cria a pessoa com nome, e-mail, cargo e uma senha provisória, e ela entra direto no CRM, sem precisar de cadastro no Lion Systems.
 
-### Backend
-1. Função para o admin listar os membros da empresa com nome e e-mail (sem abrir `public.profiles` inteiro).
-2. Função para o admin listar quem tem vínculo ativo com a empresa (`public.user_companies`) e ainda não é membro, e incluí-lo como Administrador ou Vendedor.
-3. Editar cargo comercial e cargo (`job_title`); ativar/desativar.
-4. Regra no banco: **não permitir desativar ou rebaixar o último administrador** da empresa.
-5. Tabela `crm.company_settings` (lê membro, edita admin): dias para "parada" (padrão 7) e etapas de "propostas pendentes" (padrão elaboração + enviada). O funil passa a ler daqui em vez das constantes.
-6. Restringir `crm.is_active_member` a quem é membro da empresa (pendência da 02.1, obrigatória antes da produção).
-7. Testes de banco: isolamento entre empresas, vendedor não consegue gerenciar, anon bloqueado, último admin.
+**Decisões do José (12/12/2026):**
+- Continua no **mesmo projeto Supabase** do Lion Systems, e **os logins são criados pelo CRM**.
+- Primeiro acesso com **senha provisória**: o próprio sistema gera, o admin entrega à pessoa e ela é obrigada a trocar no primeiro login. Não depende de e-mail.
+- 4 cargos, com estas permissões:
 
-### Frontend
-1. Tela `/membros`: lista (tabela no computador, cartões no celular), incluir, editar cargo, ativar/desativar, com confirmações.
-2. Tela de configurações do funil (só admin): dias de parada e etapas de propostas pendentes.
-3. Vendedor vê a lista em modo leitura, sem botões de gestão.
-4. Segue o design system, claro/escuro, celular sem rolagem horizontal.
+| Pode | Vendedor | Supervisor | Gerente | Administrador |
+|---|---|---|---|---|
+| Ver e mexer nos **próprios** clientes, negócios e tarefas | ✓ | ✓ | ✓ | ✓ |
+| Ver e mexer nos de **todos** | — | ✓ | ✓ | ✓ |
+| Passar um negócio para outro vendedor | — | ✓ | ✓ | ✓ |
+| Cadastrar, editar e desativar vendedores e supervisores | — | — | ✓ | ✓ |
+| Configurações do funil | — | — | ✓ | ✓ |
+| Cadastrar, editar e desativar gerentes e administradores | — | — | — | ✓ |
+
+"Próprios" quer dizer:
+- **negócio** e **tarefa**: `owner_id` = a pessoa;
+- **cliente**: criado por ela (`created_by`) ou com pelo menos um negócio dela.
+
+### O que muda na base (Backend)
+
+1. **Cargos.** `commercial_role` passa a aceitar `admin`, `manager`, `supervisor` e `seller`. Os membros atuais mantêm o cargo que têm. A regra de "último administrador" continua valendo.
+2. **Independência do Lion Systems.**
+   - O acesso ao CRM deixa de exigir vínculo em `public.user_companies`. Passa a valer só o `crm.members` ativo (revisa D05 e D27).
+   - O nome do membro fica no próprio `crm.members`. O app não depende mais de `public.profiles` para exibir nomes.
+   - `company_id` continua sendo a empresa Lion Engenharia de `public.companies`, só para leitura.
+   - Nada no schema `public` é alterado.
+3. **Função de servidor `crm-members` (Supabase Edge Function, gratuita).** Esta é a primeira peça de servidor do CRM. Ela usa a chave `service_role`, que fica **só** no ambiente da função e nunca no front. A função faz:
+   - **criar membro**:
+     - confere se quem chama é admin ou gerente, e se o cargo pedido é permitido para ele;
+     - se o e-mail **não** tem conta, cria o login com senha provisória gerada pelo sistema e marca "precisa trocar a senha";
+     - se o e-mail **já tem** conta (por exemplo, alguém do Lion Systems), só vincula ao CRM, sem mexer na senha dela;
+   - **gerar nova senha provisória** para um membro (o "esqueci a senha" sem e-mail). Segue a mesma regra de quem pode gerenciar quem.
+   - A senha provisória aparece **uma vez só** para o admin, e nunca é gravada em log, auditoria ou banco do CRM.
+4. **Troca obrigatória da senha.** Enquanto "precisa trocar a senha" estiver marcado:
+   - o banco nega acesso aos dados do CRM;
+   - a pessoa só consegue trocar a senha.
+
+   Depois da troca, a marcação sai.
+5. **Permissões por cargo no RLS**, conforme a tabela acima, para clientes, negócios, tarefas, histórico e relatórios.
+   - Vendedor não enxerga dados de outros nem por API direta.
+   - Para CPF/CNPJ que já existe num cliente de outro vendedor: mensagem "já existe um cliente com esse documento, fale com seu supervisor", sem mostrar os dados.
+6. **Gerente não promove ninguém** a gerente nem a administrador, e não edita nem desativa administradores ou gerentes.
+7. **Desativar** continua sendo o "excluir" do CRM. O histórico fica, e o login do Lion Systems **não** é bloqueado.
+8. Testes de banco (PGlite) cobrindo:
+   - cada cargo, com o que ele **não** pode fazer;
+   - vendedor A tentando ler e editar dados do vendedor B;
+   - gerente tentando criar admin;
+   - pessoa com senha provisória tentando ler dados;
+   - último admin;
+   - membro sem `user_companies` entrando normalmente.
+   - Testes da função com uma conta falsa, sem nenhuma chamada a produção.
+
+### Telas (Frontend)
+
+1. `/membros`:
+   - "Novo membro": nome, e-mail, cargo e cargo/função, com a lista de cargos limitada ao que quem está logado pode dar;
+   - depois de salvar, mostra a senha provisória uma vez, com botão copiar e o aviso "entregue à pessoa; ela troca no 1º acesso";
+   - editar, desativar, reativar e "Gerar nova senha provisória";
+   - quem não pode gerenciar vê só a lista.
+2. Tela **"Troque sua senha"** no primeiro acesso, que bloqueia o resto do app até a troca.
+3. Funil, clientes e tarefas respeitam o cargo:
+   - o vendedor vê só o que é dele;
+   - supervisor e acima veem tudo e ganham "Passar para outro vendedor" no negócio.
+4. Design system, claro e escuro, e celular sem rolagem horizontal.
+
+### Entrega do Backend (12/12/2026, conferida pelo Arquiteto)
+
+- Commits 2310280 (migrations e RLS), d5516d2 (função e serviços), a9aef2f (docs).
+- Migrations `20261212120000_crm_independent_members_phase051.sql` e `20261212120100_crm_rls_by_role_phase051.sql`, aplicadas **só no dev**. Função `crm-members` publicada **só no dev**.
+- **Contrato da função** (`supabase.functions.invoke('crm-members')`):
+  - `{action:"create", companyId, email, fullName, role, jobTitle?}` → `{status:"created", userId, memberId, temporaryPassword}` ou `{status:"linked", userId, memberId}` (e-mail que já tinha conta: sem senha nova).
+  - `{action:"reset_password", memberId}` → `{status:"reset", temporaryPassword}`.
+  - Erros: `{error:{code,message}}`. Códigos: `invalid_request`, `not_authenticated`, `forbidden`, `reserved_email`, `member_not_found`, `already_member`, `reset_not_allowed`, `member_inactive`, `internal`.
+- Serviços para o front: `createMember`, `resetMemberPassword`, `changeProvisionalPassword`, `updateMember` (aceita `fullName`). Regras em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`. Passar negócio: `updateOpportunity(id, {owner_id})`.
+- **Ajustes do Backend em relação ao plano** (aceitos pelo Arquiteto; o item 1 foi confirmado pelo José em 12/12):
+  1. **D33:** "Gerar nova senha provisória" só para contas criadas pelo CRM nesta empresa, sem vínculo no Lion Systems e sem outra empresa. Nos outros casos: `reset_not_allowed`. Evita tomar a conta de alguém do Lion Systems.
+  2. Perfil bloqueado ou excluído no Lion Systems continua sem acesso; e-mail de super admin do Lion é recusado.
+  3. Ao passar um negócio, as tarefas abertas dele vão junto.
+  4. `add_member` antigo continua exigindo vínculo Lion; o caminho novo é a função.
+- **Atenção:** o banco do dev já aplica as regras novas (vendedor vê só o que é dele), mas o site de teste ainda tem o front antigo. Sobrou no dev uma conta de teste desativada (`smoke-fase051-…@example.com`).
+
+### Entrega do Frontend (12/12/2026, conferida pelo Arquiteto)
+
+- Commits a267a27 (telas) e 91b78f1 (docs). Capturas em `capturas/fase-05.1/` (desktop e 360 px, claro e escuro).
+- Mudanças de comportamento aceitas pelo Arquiteto:
+  - tarefa nova num negócio fica com o responsável pelo negócio, não com quem criou;
+  - "Passar para outro vendedor" também permite "Deixar sem responsável". Só supervisor ou acima vê o negócio nesse caso.
+- Não testado pelo Frontend no navegador: cargo gerente, e desativar/reativar. O aviso "e-mail já tinha conta" só foi testado com resposta simulada.
+- Ficaram no dev, desativados ou arquivados, dados de teste `e2e-f051-*` e registros `[E2E]`.
+
+### Correções pedidas pelo QA (12/12/2026, relatório `docs/relatorios/FASE-05-1.md`)
+
+**Backend (primeiro):**
+- **M1:** quando o responsável de um negócio muda, **todas** as tarefas abertas do negócio vão para o novo responsável. Se o negócio ficar sem responsável, as tarefas abertas também ficam sem responsável, e só supervisor ou acima as vê. Vale também ao sair de "sem responsável" para um vendedor.
+- **B3:** "Gerar nova senha provisória" recusa quem é super admin no Lion Systems (lista `super_admin_emails` ou marca de super admin).
+- **B4:** gerente não inclui membro por gravação direta em `crm.members`. Incluir só pelas funções.
+- **B5** (recomendado): "precisa trocar a senha" não é legível pelos colegas por leitura direta.
+- **B6** (recomendado): não vincular conta cujo e-mail nunca foi confirmado; devolver erro claro.
+
+**Frontend (depois do Backend):**
+- **B1:** primeiro acesso sem rolagem horizontal em 360 px, com e-mail longo.
+- **B2:** Esc não fecha a janela da senha provisória.
+- **B7:** texto das regras do funil passa a citar gerente e administrador.
+- `package.json`: `test:e2e` passa a rodar as duas suítes novas do QA.
+- `react-router` atualizado para 7.18.7 ou mais (alerta alto do `npm audit`), sem mudar mais nada.
+
+**Bloqueio antes da produção (Lion Systems, não é desta fase):** pelo `init.sql`, `public.profiles` é legível sem login e cada usuário pode marcar `is_super_admin` e `is_blocked` no próprio perfil. Como o CRM cria logins na mesma base, isso precisa ser conferido e corrigido na produção do Lion Systems antes de o CRM ir para produção. Decisão do José (seção 7).
 
 ### Critérios de pronto (QA confere)
-- [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
-- [ ] Migration aplicada no `lion-crm-dev` e `npm.cmd run test:remote` passando
-- [ ] E2E novo de membros e configurações com login real (admin e vendedor) + regressão do funil e clientes
-- [ ] Último admin não pode ser desativado (testado no banco e na tela)
-- [ ] Alterar "dias para parada" muda os cards parados no funil
-- [ ] Revisão de segurança sem achado crítico ou alto em aberto
-- [ ] Docs atualizadas: MEMBERS.md, SALES-PIPELINE.md, DATABASE.md, DECISIONS, CHANGELOG, FUTURE, ROADMAP, nota do Cérebro
 
-**Fora desta fase:** convite de usuário novo por e-mail, matriz de permissões, metas por vendedor.
+- [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
+- [ ] Migration aplicada no `lion-crm-dev`, `test:remote` passando e a função publicada **só no dev**
+- [ ] E2E com login real dos 4 cargos:
+  - admin cria vendedor;
+  - vendedor entra com a senha provisória, é obrigado a trocar e vê só os próprios dados;
+  - supervisor passa um negócio;
+  - gerente não consegue criar admin.
+- [ ] Senha provisória e `service_role` não aparecem em nenhum log, resposta repetida, bundle do front nem no Git
+- [ ] Revisão de segurança sem achado crítico ou alto em aberto
+- [ ] Docs: MEMBERS.md, DATABASE.md, ARCHITECTURE.md (identidade e primeira Edge Function), DECISIONS (revisão de D05 e D27, decisões novas), CHANGELOG, FUTURE, ROADMAP, nota do Cérebro
+
+**Riscos e atenções:**
+- **Mesma base de logins.** Uma pessoa criada pelo CRM também passa a existir na base de logins do Lion Systems, e o gatilho do próprio Lion Systems cria o perfil dela.
+  - Sem vínculo de empresa lá, ela não deve ver nada no Lion Systems. O QA confere isso no dev.
+  - Quem já usa o Lion Systems e é vinculado ao CRM continua com **uma senha só** para os dois.
+- **Publicar a função.** Precisa do login da Supabase CLI no dev. Se pedir login, o José entra quando for a hora.
+- **Custo:** R$ 0. Edge Functions estão incluídas no plano atual do Supabase.
+- **Fora desta fase:**
+  - convite por e-mail;
+  - equipes (supervisor só da própria equipe);
+  - metas por vendedor;
+  - bloquear o login também no Lion Systems.
 
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
-2. Revisar as Fases 03 e 04 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
-3. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
+2. ~~Aprovar a Fase 05.1 (seção 6) antes do Calendário~~ aprovado em 12/12/2026.
+3. Revisar as Fases 03 a 05 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
+4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
+5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
+6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 
 ## Histórico
 
@@ -104,3 +215,11 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-11 | Rascunho criado pelo Arquiteto após estudar o projeto. |
 | 2026-12-11 | Plano e Fase 05 aprovados pelo José; Fase 05 delegada ao Backend. |
 | 2026-12-11 | Fase 05: QA reprovou (1 alto, 1 médio, 2 baixos), correções do Backend (migration 010) e do Frontend, QA aprovou no reteste. |
+| 2026-12-11 | Merge da Fase 05 na `main` (956ba94), com aval do José. |
+| 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
+| 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. Frontend delegado. D33 confirmada pelo José. |
+| 2026-12-12 | Fase 05.1: Frontend entregou (a267a27, 91b78f1). Arquiteto conferiu: npm test 238/238, build ok, senha provisória sem storage nem log no código, capturas revisadas. QA delegado. |
+| 2026-12-12 | Fase 05.1: QA reprovou (f7fb89d, faa00dc): 0 crítico, 0 alto; M1, B1, B3 e B4 obrigatórios, B2 e B5–B7 recomendados. Alerta sobre o Lion Systems na produção (decisão 6). Correções delegadas ao Backend. |
+| 2026-12-12 | Fase 05.1: Backend corrigiu M1 e B3–B6 (migration 013, c29ffa4, 0078e51). O Arquiteto achou o `test:remote` não repetível (sobra de tarefa de teste no dev); Backend limpou só os dados da rodada e corrigiu (9c87fd8). Conferido: test:remote 45/45 em duas rodadas seguidas. Correções do Frontend delegadas. |
+| 2026-12-12 | Fase 05.1: Frontend corrigiu B1, B2 e B7, a mensagem de `email_not_confirmed`, o `test:e2e` e o `react-router-dom` 7.18.7 (558caf8, daba06b). Conferido: npm test 250/250, build ok, audit sem alto, captura de 360 px revisada. Aceito: tarefa criada por supervisor num negócio sem responsável fica com ele até o negócio ganhar responsável. Reteste do QA delegado. |
+| 2026-12-12 | Fase 05.1: **QA APROVOU no reteste** (0b9f588, d1df34b). Sem crítico, alto ou médio. Ficam para depois (baixos): N1, o antigo responsável consegue reabrir pela API a própria tarefa concluída depois da passagem (já existia), e N2, `update_member` e `set_member_active` sem `FOR UPDATE`. O B6 foi provado só em banco local. Restam no dev 63 registros antigos de auditoria com a marca de senha (só a marca, nunca a senha). Arquiteto conferiu: npm test 250/250, build ok. Aguarda o José para o merge. |

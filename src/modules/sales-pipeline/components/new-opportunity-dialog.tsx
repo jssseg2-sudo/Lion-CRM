@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { FormField, Input, Select } from "@/components/ui/field";
 import { useAuth } from "@/core/auth/auth-provider";
+import { useCompany } from "@/core/auth/company-context";
+import { seesAllRecords } from "@/modules/members";
 import { formatPhone, validateNewOpportunity } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
 import { useClientSearch, useCreateOpportunity } from "../hooks/use-pipeline";
@@ -32,6 +34,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
   onCreated?: (opportunityId: string) => void;
 }) {
   const { user } = useAuth();
+  // Vendedor cria sempre para si; escolher responsável é de supervisor para cima.
+  const seesAll = seesAllRecords(useCompany().current.commercial_role);
   const myId = members.some((m) => m.user_id === user?.id && m.is_active) ? user!.id : "";
   const firstOpen = stages.find((s) => s.stage_type === "open")?.id ?? "";
   const [form, setForm] = useState<Form>(() => emptyForm(myId, firstOpen));
@@ -64,7 +68,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
       },
       opportunity: {
         title: values.title, project_type: form.projectType.trim() || null, estimated_value: values.value,
-        lead_source_id: form.sourceId || null, owner_id: form.ownerId || null, stage_id: form.stageId || null,
+        lead_source_id: form.sourceId || null, owner_id: (seesAll ? form.ownerId : user?.id) || null, stage_id: form.stageId || null,
         expected_close_date: form.expectedClose || null,
       },
     }).then((created) => { onOpenChange(false); onCreated?.(created.id); }).catch(() => undefined);
@@ -160,12 +164,14 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
                   {sources.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Responsável comercial" htmlFor="no-owner">
-                <Select id="no-owner" value={form.ownerId} onChange={(e) => set("ownerId", e.currentTarget.value)}>
-                  <option value="">Sem responsável</option>
-                  {members.filter((m) => m.is_active).map((m) => <option key={m.user_id} value={m.user_id}>{memberName(m)}</option>)}
-                </Select>
-              </FormField>
+              {seesAll ? (
+                <FormField label="Responsável comercial" htmlFor="no-owner">
+                  <Select id="no-owner" value={form.ownerId} onChange={(e) => set("ownerId", e.currentTarget.value)}>
+                    <option value="">Sem responsável</option>
+                    {members.filter((m) => m.is_active).map((m) => <option key={m.user_id} value={m.user_id}>{memberName(m)}</option>)}
+                  </Select>
+                </FormField>
+              ) : null}
               <FormField label="Etapa inicial" htmlFor="no-stage">
                 <Select id="no-stage" value={form.stageId} onChange={(e) => set("stageId", e.currentTarget.value)}>
                   {stages.filter((s) => s.stage_type === "open").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

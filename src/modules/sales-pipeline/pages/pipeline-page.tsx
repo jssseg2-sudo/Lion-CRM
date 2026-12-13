@@ -7,6 +7,7 @@ import { notify } from "@/components/feedback/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
+import { canConfigureFunnel, seesAllRecords } from "@/modules/members";
 import { KanbanBoard } from "../components/kanban-board";
 import { MoveDialog, type MoveRequest } from "../components/move-dialog";
 import { NewOpportunityDialog } from "../components/new-opportunity-dialog";
@@ -100,7 +101,7 @@ export function PipelinePage() {
       </ErrorState>
     );
   }
-  if (stageList.length === 0) return <NoStages isAdmin={current.commercial_role === "admin"} companyId={current.company_id} />;
+  if (stageList.length === 0) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -108,10 +109,12 @@ export function PipelinePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-heading text-xl font-semibold">Oportunidades em andamento</h2>
-            <p className="text-sm text-muted-foreground">Arraste os cards entre as etapas. Toda movimentação fica no histórico.</p>
+            <p className="text-sm text-muted-foreground">
+              {seesAllRecords(current.commercial_role) ? "Negócios de toda a equipe." : "Os seus negócios."} Arraste os cards entre as etapas; tudo fica no histórico.
+            </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {current.commercial_role === "admin" ? (
+            {canConfigureFunnel(current.commercial_role) ? (
               <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary" })}><SlidersHorizontal /> Regras do funil</Link>
             ) : null}
             <Button variant="accent" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
@@ -185,8 +188,8 @@ function PipelineSkeleton() {
   );
 }
 
-/** Empresa sem etapas: o admin cria as 9 etapas padrão (configuração, não dado fictício). */
-function NoStages({ isAdmin, companyId }: { isAdmin: boolean; companyId: string }) {
+/** Empresa sem etapas: gerente ou administrador cria as 9 etapas padrão (configuração, não dado fictício). */
+function NoStages({ canConfigure, companyId }: { canConfigure: boolean; companyId: string }) {
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
   const setup = async () => {
@@ -203,10 +206,10 @@ function NoStages({ isAdmin, companyId }: { isAdmin: boolean; companyId: string 
   };
   return (
     <EmptyState icon={Settings2} title="Funil ainda não configurado"
-      description={isAdmin
+      description={canConfigure
         ? "Crie as 9 etapas padrão (Lead recebido → Venda ganha/perdida) e as origens de lead. Você poderá ajustá-las no futuro."
-        : "Peça a um administrador comercial para configurar as etapas do funil desta empresa."}>
-      {isAdmin ? <Button onClick={setup} disabled={pending}>{pending ? "Configurando…" : "Configurar etapas padrão"}</Button> : null}
+        : "Peça a um gerente ou administrador para configurar as etapas do funil desta empresa."}>
+      {canConfigure ? <Button onClick={setup} disabled={pending}>{pending ? "Configurando…" : "Configurar etapas padrão"}</Button> : null}
     </EmptyState>
   );
 }

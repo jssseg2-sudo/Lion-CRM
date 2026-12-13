@@ -8,13 +8,16 @@ flowchart LR
   UI -->|PostgREST schema crm + RLS| CRM["schema crm"]
   UI -->|somente leitura| PUB["public.profiles / public.companies (Lion Systems)"]
   CRM -. funções SECURITY DEFINER leem .-> PUB
+  UI -->|token do usuário| FN["Edge Function crm-members"]
+  FN -->|service_role: criar conta e senha provisória| AUTH
+  FN -->|funções restritas| CRM
   CF["Cloudflare Workers (assets)"] --> UI
 ```
 
 - **Frontend**: SPA React servida como arquivos estáticos (Cloudflare Workers assets, ainda sem deploy).
 - **Identidade**: Supabase Auth do mesmo projeto do Lion Systems. Mesmo e-mail e senha; o CRM não cria segunda tabela de usuários.
 - **Dados comerciais**: só no schema `crm`, com RLS por empresa. O Lion Systems não é alterado.
-- **Sem backend próprio na Fase 02.** Integrações que exigem segredo (WhatsApp, Google Calendar) virão como Worker/Edge Function nas fases próprias (ver [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)).
+- **Servidor**: só a Edge Function `crm-members` (Fase 05.1), porque criar login exige chave administrativa. Outras integrações com segredo (WhatsApp, Google Calendar) virão nas fases próprias (ver [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)).
 
 ## Camadas e pastas
 
@@ -39,6 +42,7 @@ src/
 └── types/                tipos compartilhados
 supabase/
 ├── migrations/           SQL versionado do schema crm
+├── functions/            Edge Functions (crm-members)
 └── tests/                testes de isolamento/RLS (PGlite) + fixtures do Lion Systems
 tests/                    testes unitários do frontend
 ```
@@ -69,9 +73,9 @@ Regras de dependência:
 ## Autenticação e acesso
 
 1. Login por e-mail e senha no Supabase Auth (fluxo PKCE, sessão em `localStorage` com chave própria `lion-crm-auth`).
-2. Após o login, `RequireAuth` busca as associações em `crm.members`. Sem associação ativa → tela "Sem acesso comercial".
-3. O RLS do banco decide de fato o que cada usuário vê (`crm.active_company_ids()`): associação comercial ativa **e** vínculo ativo em `public.user_companies` **e** perfil não bloqueado/excluído.
-4. Cargos comerciais: `admin` e `seller`. Não há conversão automática a partir dos cargos do Lion Systems.
+2. Após o login, `RequireAuth` busca as associações por `crm.my_memberships()`. Sem associação ativa → tela "Sem acesso comercial".
+3. O RLS do banco decide de fato o que cada usuário vê: membro ativo, sem troca de senha pendente e conta não bloqueada/excluída (`crm.active_company_ids()`), e depois o cargo (vendedor só o próprio).
+4. Cargos comerciais: `admin`, `manager`, `supervisor` e `seller`. Não há conversão automática a partir dos cargos do Lion Systems.
 
 ## Versões
 

@@ -4,7 +4,40 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Fase 05.1 — Correções do QA (telas):**
+  - Telas de acesso ("Troque sua senha", recuperar senha) sem rolagem horizontal no celular com e-mail longo.
+  - Com a senha provisória na tela, Esc e o "X" não fecham a janela: só "Já anotei, fechar".
+  - Textos das regras do funil passam a citar gerente e administrador.
+  - Mensagem própria para e-mail não confirmado (`email_not_confirmed`).
+  - `react-router-dom` 7.15.0 → 7.18.7 (alerta alto do `npm audit`); `test:e2e` inclui as duas suítes da 05.1.
+  - Totais: 250 testes unitários+banco.
+
+- **Fase 05.1 — Correções do QA (backend):**
+  - Ao passar um negócio, todas as tarefas abertas vão para o novo responsável, também em duas etapas; negócio sem responsável deixa as tarefas sem responsável.
+  - Nova senha provisória recusa quem é super admin no Lion Systems.
+  - Membro só é incluído pelas funções (sem `INSERT` direto).
+  - A marca "precisa trocar a senha" deixou de ser legível pelos colegas (leitura direta e histórico).
+  - Conta com e-mail nunca confirmado não é vinculada (`email_not_confirmed`).
+  - Migration 013 (`20261212180000_crm_qa_fixes_phase051.sql`) e função `crm-members` republicada, só no dev.
+
 ### Adicionado
+
+- **Fase 05.1 — Membros independentes (telas):**
+  - `/membros`: "Novo membro" com senha provisória mostrada uma vez, "Gerar nova senha provisória", edição do nome, resumo com os 4 cargos; ações só para o que o cargo permite.
+  - Tela "Troque sua senha", que bloqueia o app até a troca.
+  - Vendedor sem filtro nem campo de responsável; supervisor para cima ganha "Passar para outro vendedor"; regras do funil para gerente e administrador.
+  - CPF/CNPJ de cliente de outro vendedor aparece como erro no próprio campo. Janelas longas rolam dentro da tela no celular.
+  - Tarefa criada no negócio passa a ficar com o responsável pelo negócio, não com quem criou.
+  - Totais: 238 testes unitários+banco.
+
+- **Fase 05.1 — Membros independentes (backend):**
+  - Cargos vendedor, supervisor, gerente e administrador com permissões no RLS; vendedor vê e altera só o próprio.
+  - Acesso sem depender de `user_companies`; nome do membro em `crm.members`.
+  - Edge Function `crm-members`: cria o login com senha provisória (ou vincula conta existente) e gera nova senha; troca obrigatória no primeiro acesso.
+  - Migrations 011 (`20261212120000_crm_independent_members_phase051.sql`) e 012 (`20261212120100_crm_rls_by_role_phase051.sql`), aplicadas só no dev; função publicada só no dev.
+  - Totais: 236 testes unitários+banco e 44 remotos.
 
 - **Fase 05 — Membros + Configurações do funil**, integrada ao banco:
   - Tela `/membros`: lista (tabela no computador, cartões no celular) com resumo, incluir membro (entre quem tem vínculo ativo com a empresa), editar cargo comercial e cargo, ativar/desativar com confirmação, selo "Sem vínculo no Lion Systems". Vendedor vê só leitura e sem e-mails.

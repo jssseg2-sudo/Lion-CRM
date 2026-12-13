@@ -1,4 +1,4 @@
-import { Eye, Plus, UserCog } from "lucide-react";
+import { Eye, KeyRound, Plus, UserCog } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
@@ -9,11 +9,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
 import { cn } from "@/lib/utils";
-import { AddMemberDialog } from "../components/add-member-dialog";
 import { EditMemberDialog } from "../components/edit-member-dialog";
 import { MemberStatusDialog } from "../components/member-status-dialog";
 import { MembersSummary } from "../components/members-summary";
-import { LAST_ADMIN_MESSAGE, memberDisplayName, roleLabel, summarizeMembers, wouldRemoveLastAdmin } from "../domain/members";
+import { NewMemberDialog } from "../components/new-member-dialog";
+import { ResetPasswordDialog } from "../components/reset-password-dialog";
+import {
+  LAST_ADMIN_MESSAGE, canConfigureFunnel, canManageMembers, memberDisplayName, roleLabel, summarizeMembers, wouldRemoveLastAdmin,
+} from "../domain/members";
 import { useMembers } from "../hooks/use-members";
 import type { CompanyMember } from "../types";
 
@@ -26,11 +29,12 @@ function sortMembers(list: CompanyMember[]) {
 export function MembersPage() {
   const { user } = useAuth();
   const { current } = useCompany();
-  const isAdmin = current.commercial_role === "admin";
+  const canManage = canManageMembers(current.commercial_role);
   const members = useMembers();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CompanyMember | null>(null);
   const [toggling, setToggling] = useState<CompanyMember | null>(null);
+  const [resetting, setResetting] = useState<CompanyMember | null>(null);
 
   const list = useMemo(() => sortMembers(members.data ?? []), [members.data]);
   const summary = useMemo(() => summarizeMembers(list), [list]);
@@ -38,7 +42,7 @@ export function MembersPage() {
   // O diálogo abre com a versão mais recente do membro (a lista atualiza depois de salvar).
   const fresh = (m: CompanyMember | null) => (m ? list.find((x) => x.user_id === m.user_id) ?? m : null);
 
-  const actions = { isAdmin, lastAdminId, onEdit: setEditing, onToggle: setToggling };
+  const rows = { list, meId: user?.id, canManage, lastAdminId, onEdit: setEditing, onToggle: setToggling, onReset: setResetting };
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,23 +52,24 @@ export function MembersPage() {
             <h2 className="font-heading text-xl font-semibold">Equipe comercial</h2>
             <p className="text-sm text-muted-foreground">Quem usa o CRM da {current.company_name} e com qual cargo.</p>
           </div>
-          {isAdmin ? <Button variant="accent" onClick={() => setAdding(true)}><Plus /> Incluir membro</Button> : null}
+          {canManage ? <Button variant="accent" className="max-sm:h-11" onClick={() => setAdding(true)}><Plus /> Novo membro</Button> : null}
         </div>
         {members.data ? <MembersSummary summary={summary} /> : null}
-        {isAdmin ? (
+        {!canManage ? (
+          <p role="note" className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/50 px-4 py-2.5 text-sm text-muted-foreground">
+            <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Você está vendo a equipe em modo leitura. Só gerentes e administradores incluem ou alteram membros.
+          </p>
+        ) : null}
+        {canConfigureFunnel(current.commercial_role) ? (
           <p className="text-sm text-muted-foreground">
             Ajustes do funil (dias para “parada” e propostas pendentes) ficam em{" "}
             <Link to="/funil/configuracoes" className="font-medium text-primary underline-offset-4 hover:underline dark:text-accent">Regras do funil</Link>.
           </p>
-        ) : (
-          <p role="note" className="flex items-start gap-2 rounded-xl border border-border/70 bg-muted/50 px-4 py-2.5 text-sm text-muted-foreground">
-            <Eye className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Você está vendo a equipe em modo leitura. Só administradores incluem ou alteram membros.
-          </p>
-        )}
-        {summary.noAccess > 0 && isAdmin ? (
+        ) : null}
+        {summary.noAccess > 0 && canManage ? (
           <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
-            {summary.noAccess} {summary.noAccess === 1 ? "membro ativo está" : "membros ativos estão"} sem vínculo no Lion Systems e não conseguem entrar no CRM. Desative ou peça para regularizar o acesso.
+            {summary.noAccess} {summary.noAccess === 1 ? "membro ativo está" : "membros ativos estão"} com a conta bloqueada no cadastro de usuários e sem entrar no CRM.
           </p>
         ) : null}
       </section>
@@ -80,48 +85,57 @@ export function MembersPage() {
           </ErrorState>
         ) : list.length === 0 ? (
           <EmptyState icon={UserCog} title="Nenhum membro ainda"
-            description={isAdmin ? "Inclua as pessoas que vão usar o CRM. Elas precisam ter acesso à empresa no Lion Systems." : "Peça a um administrador para incluir a equipe."}>
-            {isAdmin ? <Button onClick={() => setAdding(true)}><Plus /> Incluir o primeiro</Button> : null}
+            description={canManage ? "Cadastre as pessoas que vão usar o CRM." : "Peça a um gerente ou administrador para incluir a equipe."}>
+            {canManage ? <Button onClick={() => setAdding(true)}><Plus /> Cadastrar o primeiro</Button> : null}
           </EmptyState>
         ) : (
           <>
-            <MembersTable list={list} meId={user?.id} {...actions} />
-            <MembersCards list={list} meId={user?.id} {...actions} />
+            <MembersTable {...rows} />
+            <MembersCards {...rows} />
           </>
         )}
       </section>
 
-      <AddMemberDialog open={adding} onOpenChange={setAdding} />
+      {adding ? <NewMemberDialog onClose={() => setAdding(false)} /> : null}
       <EditMemberDialog member={fresh(editing)} lastAdmin={editing?.user_id === lastAdminId} onClose={() => setEditing(null)} />
       <MemberStatusDialog member={fresh(toggling)} onClose={() => setToggling(null)} />
+      {resetting ? <ResetPasswordDialog member={resetting} onClose={() => setResetting(null)} /> : null}
     </div>
   );
 }
 
-type RowProps = {
-  list: CompanyMember[];
-  meId: string | undefined;
-  isAdmin: boolean;
-  lastAdminId: string | null;
+type Handlers = {
   onEdit: (m: CompanyMember) => void;
   onToggle: (m: CompanyMember) => void;
+  onReset: (m: CompanyMember) => void;
 };
+
+type RowProps = Handlers & {
+  list: CompanyMember[];
+  meId: string | undefined;
+  canManage: boolean;
+  lastAdminId: string | null;
+};
+
+function RoleBadge({ m }: { m: CompanyMember }) {
+  return <Badge variant={m.commercial_role === "admin" ? "primary" : "neutral"}>{roleLabel(m.commercial_role)}</Badge>;
+}
 
 function StatusBadges({ m }: { m: CompanyMember }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <Badge variant={m.is_active ? "success" : "neutral"}>{m.is_active ? "Ativo" : "Inativo"}</Badge>
-      {m.is_active && !m.has_access ? (
-        <Badge variant="warning" title="A pessoa perdeu o vínculo com a empresa no Lion Systems e não consegue entrar no CRM.">
-          Sem vínculo no Lion Systems
-        </Badge>
-      ) : null}
+      {m.is_active && !m.has_access ? <Badge variant="warning">Conta bloqueada</Badge> : null}
+      {m.is_active && m.must_change_password ? <Badge variant="highlight">Aguarda 1º acesso</Badge> : null}
     </span>
   );
 }
 
-function Identity({ m, isMe, lastAdmin, isAdmin }: { m: CompanyMember; isMe: boolean; lastAdmin: boolean; isAdmin: boolean }) {
+function Identity({ m, meId, lastAdmin }: { m: CompanyMember; meId: string | undefined; lastAdmin: boolean }) {
   const name = memberDisplayName(m);
+  const isMe = m.user_id === meId;
+  // Conta que também é do Lion Systems: o CRM não gera senha para ela.
+  const lionPassword = m.can_manage && m.is_active && !isMe && !m.can_reset_password;
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={name} className={cn(!m.is_active && "opacity-60")} />
@@ -130,58 +144,69 @@ function Identity({ m, isMe, lastAdmin, isAdmin }: { m: CompanyMember; isMe: boo
           <span className="truncate font-medium">{name}</span>
           {isMe ? <Badge variant="highlight">Você</Badge> : null}
         </span>
-        {isAdmin && m.email ? <span className="truncate text-xs text-muted-foreground">{m.email}</span> : null}
-        {isAdmin && lastAdmin ? <span className="text-xs text-warning" id={`last-admin-${m.user_id}`}>{LAST_ADMIN_MESSAGE}</span> : null}
+        {m.email ? <span className="truncate text-xs text-muted-foreground">{m.email}</span> : null}
+        {lionPassword ? <span className="text-xs text-muted-foreground">Senha trocada pelo Lion Systems</span> : null}
+        {m.can_manage && lastAdmin ? <span className="text-xs text-warning" id={`last-admin-${m.user_id}`}>{LAST_ADMIN_MESSAGE}</span> : null}
       </span>
     </span>
   );
 }
 
-function Actions({ m, lastAdmin, onEdit, onToggle, className }: {
-  m: CompanyMember; lastAdmin: boolean; onEdit: (m: CompanyMember) => void; onToggle: (m: CompanyMember) => void; className?: string;
+function Actions({ m, lastAdmin, onEdit, onToggle, onReset, className }: Handlers & {
+  m: CompanyMember; lastAdmin: boolean; className?: string;
 }) {
+  if (!m.can_manage) return <span className="text-xs text-muted-foreground">Só o administrador altera</span>;
   const name = memberDisplayName(m);
   const blocked = lastAdmin && m.is_active;
+  const touch = "max-xl:h-11";
   return (
-    <span className={cn("flex gap-2", className)}>
-      <Button variant="secondary" size="sm" className="max-md:h-10 max-md:flex-1" onClick={() => onEdit(m)} aria-label={`Editar ${name}`}>Editar</Button>
+    <span className={cn("grid grid-cols-2 gap-2 xl:flex", className)}>
+      <Button variant="secondary" size="sm" className={touch} onClick={() => onEdit(m)} aria-label={`Editar ${name}`}>Editar</Button>
       {m.is_active ? (
-        <Button variant="ghost" size="sm" className="text-danger hover:bg-danger/10 max-md:h-10 max-md:flex-1" disabled={blocked}
+        <Button variant="ghost" size="sm" className={cn(touch, "text-danger hover:bg-danger/10")} disabled={blocked}
           aria-describedby={blocked ? `last-admin-${m.user_id}` : undefined}
           title={blocked ? LAST_ADMIN_MESSAGE : undefined}
           onClick={() => onToggle(m)} aria-label={`Desativar ${name}`}>
           Desativar
         </Button>
       ) : (
-        <Button variant="secondary" size="sm" className="max-md:h-10 max-md:flex-1" onClick={() => onToggle(m)} aria-label={`Reativar ${name}`}>Reativar</Button>
+        <Button variant="secondary" size="sm" className={touch} onClick={() => onToggle(m)} aria-label={`Reativar ${name}`}>Reativar</Button>
       )}
+      {m.can_reset_password ? (
+        <Button variant="secondary" size="sm" className={cn(touch, "col-span-2")} onClick={() => onReset(m)}
+          aria-label={`Gerar nova senha provisória para ${name}`} title="Gerar nova senha provisória">
+          <KeyRound />
+          <span className="xl:hidden">Gerar nova senha provisória</span>
+          <span className="hidden xl:inline">Nova senha</span>
+        </Button>
+      ) : null}
     </span>
   );
 }
 
-function MembersTable({ list, meId, isAdmin, lastAdminId, onEdit, onToggle }: RowProps) {
+function MembersTable({ list, meId, canManage, lastAdminId, ...handlers }: RowProps) {
   return (
-    <div className="hidden md:block">
+    <div className="hidden xl:block">
       <Table aria-label="Membros">
         <TableHeader>
           <TableRow>
             <TableHead>Membro</TableHead>
             <TableHead>Cargo comercial</TableHead>
-            <TableHead>Cargo</TableHead>
+            <TableHead>Cargo/função</TableHead>
             <TableHead>Situação</TableHead>
-            {isAdmin ? <TableHead className="text-right">Ações</TableHead> : null}
+            {canManage ? <TableHead className="text-right">Ações</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {list.map((m) => (
             <TableRow key={m.user_id} className={cn(!m.is_active && "text-muted-foreground")}>
-              <TableCell className="max-w-80"><Identity m={m} isMe={m.user_id === meId} lastAdmin={m.user_id === lastAdminId} isAdmin={isAdmin} /></TableCell>
-              <TableCell><Badge variant={m.commercial_role === "admin" ? "primary" : "neutral"}>{roleLabel(m.commercial_role)}</Badge></TableCell>
+              <TableCell className="max-w-72"><Identity m={m} meId={meId} lastAdmin={m.user_id === lastAdminId} /></TableCell>
+              <TableCell><RoleBadge m={m} /></TableCell>
               <TableCell className="text-muted-foreground">{m.job_title || "—"}</TableCell>
               <TableCell><StatusBadges m={m} /></TableCell>
-              {isAdmin ? (
+              {canManage ? (
                 <TableCell className="text-right">
-                  <Actions m={m} lastAdmin={m.user_id === lastAdminId} onEdit={onEdit} onToggle={onToggle} className="justify-end" />
+                  <Actions m={m} lastAdmin={m.user_id === lastAdminId} {...handlers} className="justify-end" />
                 </TableCell>
               ) : null}
             </TableRow>
@@ -192,19 +217,19 @@ function MembersTable({ list, meId, isAdmin, lastAdminId, onEdit, onToggle }: Ro
   );
 }
 
-function MembersCards({ list, meId, isAdmin, lastAdminId, onEdit, onToggle }: RowProps) {
+function MembersCards({ list, meId, canManage, lastAdminId, ...handlers }: RowProps) {
   return (
-    <ul className="flex flex-col gap-2 md:hidden" aria-label="Membros">
+    <ul className="grid gap-2 md:grid-cols-2 xl:hidden" aria-label="Membros">
       {list.map((m) => (
         <li key={m.user_id}
-          className={cn("flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-4 shadow-card", !m.is_active && "bg-surface/70")}>
-          <Identity m={m} isMe={m.user_id === meId} lastAdmin={m.user_id === lastAdminId} isAdmin={isAdmin} />
+          className={cn("flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-surface p-4 shadow-card", !m.is_active && "bg-surface/70")}>
+          <Identity m={m} meId={meId} lastAdmin={m.user_id === lastAdminId} />
           <span className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={m.commercial_role === "admin" ? "primary" : "neutral"}>{roleLabel(m.commercial_role)}</Badge>
+            <RoleBadge m={m} />
             <StatusBadges m={m} />
           </span>
           {m.job_title ? <span className="text-sm text-muted-foreground">{m.job_title}</span> : null}
-          {isAdmin ? <Actions m={m} lastAdmin={m.user_id === lastAdminId} onEdit={onEdit} onToggle={onToggle} /> : null}
+          {canManage ? <Actions m={m} lastAdmin={m.user_id === lastAdminId} {...handlers} className="mt-auto" /> : null}
         </li>
       ))}
     </ul>

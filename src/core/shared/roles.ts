@@ -4,13 +4,15 @@
  * Mapeamento explícito com o Lion-systems: NÃO existe conversão automática.
  * Um usuário pode ser "technician" ou até "admin" no Lion-systems e não ter
  * nenhum acesso ao CRM. O acesso comercial nasce de uma linha ativa em
- * crm.members, criada por um administrador comercial.
+ * crm.members, criada por um administrador ou gerente.
  */
-export const COMMERCIAL_ROLES = ["admin", "seller"] as const;
+export const COMMERCIAL_ROLES = ["admin", "manager", "supervisor", "seller"] as const;
 export type CommercialRole = (typeof COMMERCIAL_ROLES)[number];
 
 export const COMMERCIAL_ROLE_LABEL: Record<CommercialRole, string> = {
   admin: "Administrador",
+  manager: "Gerente",
+  supervisor: "Supervisor",
   seller: "Vendedor",
 };
 

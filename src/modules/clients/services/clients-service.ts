@@ -33,7 +33,7 @@ function fail(error: PgError): never {
     "23505": "Já existe um cliente ativo com este CPF/CNPJ.",
     "P0002": "Cliente não encontrado.",
   };
-  const message = error.code === "PT409" || error.hint === "invalid_document" || error.hint === "document_type_mismatch"
+  const message = error.code === "PT409" || error.hint === "duplicate_document" || error.hint === "invalid_document" || error.hint === "document_type_mismatch"
     ? error.message
     : friendly[error.code ?? ""] ?? error.message;
   throw new ClientError(message, error.code, error.hint ?? undefined);

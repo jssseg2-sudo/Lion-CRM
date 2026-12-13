@@ -92,7 +92,8 @@ describe("listar membros (crm.list_company_members)", () => {
   test("não devolve campos além do necessário (sem telefone, foto, bloqueio)", async () => {
     const r = await as("alice", () => db.query("select * from crm.list_company_members($1)", [A]));
     assert.deepEqual(r.fields.map((f) => f.name),
-      ["member_id", "user_id", "full_name", "email", "commercial_role", "job_title", "is_active", "has_access", "created_at", "updated_at"]);
+      ["member_id", "user_id", "full_name", "email", "commercial_role", "job_title", "is_active", "has_access", "created_at", "updated_at",
+        "must_change_password", "can_manage", "can_reset_password"]);
   });
 
   test("outra empresa, usuário sem associação e anon não veem nada", async () => {
@@ -103,13 +104,18 @@ describe("listar membros (crm.list_company_members)", () => {
     assert.match(err ?? "", /permission denied/);
   });
 
-  test("has_access reflete vínculo e perfil bloqueado, não só a marca do CRM", async () => {
+  test("has_access vem da conta liberada, não do vínculo no Lion Systems (D05 revista)", async () => {
     await as("alice", () => db.query("select crm.add_member($1, $2, 'seller')", [A, U.davi]));
     await db.exec(`update public.user_companies set is_active = false where user_id = '${U.davi}' and company_id = '${A}'`);
     const r = await as("alice", () => rows<{ is_active: boolean; has_access: boolean }>(
       "select is_active, has_access from crm.list_company_members($1) where full_name = 'Davi'", [A]));
-    assert.deepEqual(r[0], { is_active: true, has_access: false });
+    assert.deepEqual(r[0], { is_active: true, has_access: true });
+    await db.exec(`update public.profiles set is_blocked = true where id = '${U.davi}'`);
+    const blocked = await as("alice", () => rows<{ has_access: boolean }>(
+      "select has_access from crm.list_company_members($1) where full_name = 'Davi'", [A]));
+    assert.equal(blocked[0].has_access, false);
     // volta ao estado original e remove o Davi para não afetar os outros testes
+    await db.exec(`update public.profiles set is_blocked = false where id = '${U.davi}'`);
     await db.exec(`update public.user_companies set is_active = true where user_id = '${U.davi}' and company_id = '${A}'`);
     await as("alice", () => db.query("delete from crm.members where user_id = $1", [U.davi]));
   });
@@ -272,13 +278,15 @@ describe("editar cargo e ativar/desativar", () => {
     assert.match(err ?? "", /user_id de um membro/);
   });
 
-  test("desativar não depende do vínculo existir; reativar exige o vínculo", async () => {
+  test("desativar e reativar não dependem do vínculo no Lion Systems", async () => {
     await as("alice", () => db.query("select crm.add_member($1, $2, 'seller')", [A, U.eva]).catch(() => null));
     await db.exec(`delete from public.user_companies where user_id = '${U.eva}' and company_id = '${A}'`);
     const off = await as("alice", () => db.query("select crm.set_member_active($1, $2, false)", [A, U.eva]));
     assert.equal(off.rows.length, 1);
-    const err = await as("alice", () => errorOf(db.query("select crm.set_member_active($1, $2, true)", [A, U.eva])));
-    assert.match(err ?? "", /vinculado à empresa/);
+    const on = await as("alice", () => db.query("select crm.set_member_active($1, $2, true)", [A, U.eva]));
+    assert.equal(on.rows.length, 1);
+    assert.equal(await as("eva", () => count("select 1 from crm.pipeline_stages")), 9);
+    await as("alice", () => db.query("select crm.set_member_active($1, $2, false)", [A, U.eva]));
     await db.exec(`insert into public.user_companies (user_id, company_id, role, is_active) values ('${U.eva}', '${A}', 'viewer', true)`);
   });
 });

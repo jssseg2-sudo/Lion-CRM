@@ -6,6 +6,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   JOB_TITLE_MAX, memberDisplayName, normalizeJobTitle, roleLabel, summarizeMembers, validateJobTitle, wouldRemoveLastAdmin,
+  ROLE_OPTIONS, assignableRoles, canConfigureFunnel, canManageMembers, seesAllRecords, validateNewMember, validateNewPassword,
 } from "../../src/modules/members/domain/members.ts";
 import {
   DEFAULT_PIPELINE_RULES, STALLED_DAYS, computeStats, filterOpportunities, focusOf, focusOptions, isProposalPending, isStalled,
@@ -17,7 +18,8 @@ import type { CompanySettings, Opportunity, PipelineStage } from "../../src/modu
 function member(over: Partial<CompanyMember> = {}): CompanyMember {
   return {
     member_id: "m", user_id: "u", full_name: "Fulano", email: "f@example.com", commercial_role: "seller", job_title: null,
-    is_active: true, has_access: true, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", ...over,
+    is_active: true, has_access: true, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
+    must_change_password: false, can_manage: true, can_reset_password: false, ...over,
   };
 }
 
@@ -65,7 +67,36 @@ describe("membros: último administrador (prévia da tela)", () => {
   });
   test("resumo conta ativos, inativos, cargos e sem acesso", () => {
     const s = summarizeMembers([admin1, seller, { ...admin2, is_active: false }, member({ user_id: "s2", has_access: false })]);
-    assert.deepEqual(s, { total: 4, active: 3, inactive: 1, admins: 1, sellers: 2, noAccess: 1 });
+    assert.deepEqual(s, { total: 4, active: 3, inactive: 1, admins: 1, managers: 0, supervisors: 0, sellers: 2, noAccess: 1 });
+  });
+});
+
+describe("membros: quatro cargos (Fase 05.1)", () => {
+  test("quem gerencia quem", () => {
+    assert.deepEqual(assignableRoles("admin"), ["seller", "supervisor", "manager", "admin"]);
+    assert.deepEqual(assignableRoles("manager"), ["seller", "supervisor"]);
+    assert.deepEqual(assignableRoles("supervisor"), []);
+    assert.deepEqual(assignableRoles("seller"), []);
+    assert.equal(canManageMembers("supervisor"), false);
+  });
+  test("o que cada cargo alcança", () => {
+    assert.deepEqual(ROLE_OPTIONS.map((o) => o.label), ["Vendedor", "Supervisor", "Gerente", "Administrador"]);
+    assert.equal(seesAllRecords("seller"), false);
+    assert.equal(seesAllRecords("supervisor"), true);
+    assert.equal(canConfigureFunnel("supervisor"), false);
+    assert.equal(canConfigureFunnel("manager"), true);
+  });
+  test("resumo separa gerentes e supervisores", () => {
+    const s = summarizeMembers([member({ commercial_role: "manager" }), member({ commercial_role: "supervisor" })]);
+    assert.deepEqual([s.managers, s.supervisors, s.sellers], [1, 1, 0]);
+  });
+  test("validação do novo membro e da senha nova", () => {
+    assert.equal(validateNewMember({ email: "ana@example.com", fullName: "Ana Lima" }), null);
+    assert.match(validateNewMember({ email: "ana@example.com", fullName: "A" }) ?? "", /nome/);
+    assert.match(validateNewMember({ email: "ana", fullName: "Ana" }) ?? "", /e-mail/);
+    assert.match(validateNewPassword("curta", "curta") ?? "", /pelo menos 8/);
+    assert.match(validateNewPassword("senha-longa", "outra-longa") ?? "", /não são iguais/);
+    assert.equal(validateNewPassword("senha-longa", "senha-longa"), null);
   });
 });
 

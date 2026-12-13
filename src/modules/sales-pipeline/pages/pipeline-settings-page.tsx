@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField, Input } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
+import { canConfigureFunnel } from "@/modules/members";
 import { cn } from "@/lib/utils";
 import { STAGE_TONE } from "../domain/labels";
 import { DEFAULT_PIPELINE_RULES, STALLED_DAYS_MAX, STALLED_DAYS_MIN, rulesFromSettings, validateStalledDays } from "../domain/pipeline";
@@ -13,10 +14,10 @@ import { useCompanySettings, useResetSettings, useSaveSettings, useStages } from
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 
-/** Regras do funil por empresa (só administrador): dias para "parada" e etapas de "propostas pendentes". */
+/** Regras do funil por empresa (gerente e administrador): dias para "parada" e etapas de "propostas pendentes". */
 export function PipelineSettingsPage() {
   const { current } = useCompany();
-  const isAdmin = current.commercial_role === "admin";
+  const canConfigure = canConfigureFunnel(current.commercial_role);
   const settings = useCompanySettings();
   const stages = useStages();
   const save = useSaveSettings();
@@ -57,12 +58,12 @@ export function PipelineSettingsPage() {
     <Link to="/funil" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "self-start")}><ArrowLeft /> Voltar ao funil</Link>
   );
 
-  if (!isAdmin) {
+  if (!canConfigure) {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={Lock} title="Só administradores mudam as regras do funil"
-          description="Peça a um administrador comercial para ajustar os dias para “parada” e as etapas de propostas pendentes." />
+        <EmptyState icon={Lock} title="Só gerentes e administradores mudam as regras do funil"
+          description="Peça a um gerente ou administrador para ajustar os dias para “parada” e as etapas de propostas pendentes." />
       </div>
     );
   }

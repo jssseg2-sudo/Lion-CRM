@@ -33,7 +33,7 @@ export function ForgotPasswordPage() {
         <div className="flex flex-col gap-4">
           <p className="flex items-start gap-3 rounded-lg bg-highlight p-4 text-sm text-highlight-foreground">
             <MailCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
-            Se houver uma conta para {email}, você receberá um link para criar uma nova senha.
+            <span className="min-w-0 [overflow-wrap:anywhere]">Se houver uma conta para {email}, você receberá um link para criar uma nova senha.</span>
           </p>
           <Link to="/entrar" className="text-center text-sm text-primary hover:underline dark:text-accent">Voltar para o login</Link>
         </div>

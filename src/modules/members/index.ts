@@ -3,5 +3,7 @@
  * o resto do módulo é interno.
  */
 export { MembersPage } from "./pages/members-page";
-export { roleLabel } from "./domain/members";
+export { FirstAccessPage } from "./pages/first-access-page";
+export { assignableRoles, canConfigureFunnel, canManageMembers, roleLabel, seesAllRecords, validateNewPassword } from "./domain/members";
+export { changeProvisionalPassword, completePasswordChange } from "./services/members-service";
 export type { CommercialRole, CompanyMember } from "./types";

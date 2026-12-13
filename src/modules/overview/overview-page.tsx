@@ -19,7 +19,7 @@ export function OverviewPage() {
   const profile = useProfile();
   const { current } = useCompany();
   const now = new Date();
-  const firstName = (profile.data?.full_name || user?.email || "").split(/[\s@]/)[0];
+  const firstName = (current.full_name || profile.data?.full_name || user?.email || "").split(/[\s@]/)[0];
   const upcoming = NAV_MODULES.filter((m) => m.status === "planned");
 
   return (

@@ -10,5 +10,5 @@ export const membersModule: CrmModule = {
   status: "available",
   phase: "Fase 05",
   doc: "docs/modules/MEMBERS.md",
-  summary: "Quem usa o CRM: administradores e vendedores, cargo, ativação e a regra do último administrador.",
+  summary: "Quem usa o CRM: administradores, gerentes, supervisores e vendedores, cargo, ativação e a regra do último administrador.",
 };

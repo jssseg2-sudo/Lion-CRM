@@ -56,11 +56,11 @@ before(async () => {
   await asUser(db, {}, async () => {
     await db.query("select crm.bootstrap_admin($1, $2)", [A, U.alice]);
     await db.query("select crm.bootstrap_admin($1, $2)", [B, U.carla]);
-  }, "service_role");
-  await as("alice", async () => {
     await db.query(
       "insert into crm.members (company_id, user_id, commercial_role, is_active) values ($1, $2, 'seller', true), ($1, $3, 'seller', false)",
       [A, U.bruno, U.eva]);
+  }, "service_role");
+  await as("alice", async () => {
     await db.query("select crm.setup_company_defaults($1)", [A]);
   });
   await as("carla", () => db.query("select crm.setup_company_defaults($1)", [B]));
@@ -139,7 +139,7 @@ describe("mover oportunidade", () => {
   });
 
   test("recusa se outra pessoa já moveu (não sobrescreve em silêncio)", async () => {
-    const opp = await createOpp("alice", "Concorrência");
+    const opp = await createOpp("bruno", "Concorrência"); // negócio do Bruno: admin e dono mexem
     await move("alice", opp.id, stage.first_contact, stage.lead_received);
     const err = await errorOf(move("bruno", opp.id, stage.negotiation, stage.lead_received));
     assert.match(err ?? "", /movida por outra pessoa/);

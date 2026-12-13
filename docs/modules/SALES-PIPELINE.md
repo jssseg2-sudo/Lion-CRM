@@ -16,14 +16,15 @@ Tela principal do Lion CRM: Kanban das oportunidades comerciais, do lead recebid
 - Kanban com as etapas ativas da empresa (9 padrão), rolagem horizontal, coluna com quantidade e soma dos valores.
 - **Arrastar e soltar** com mouse, toque (pressão longa de ~0,2 s) e teclado (Espaço pega, setas trocam de etapa, Espaço solta, Esc cancela). Alternativa sem arrastar: menu "⋯ → Mover para" no card.
 - Card: cliente, telefone (toque liga), cidade/UF, tipo de projeto, valor estimado, responsável, origem, data de entrada, última movimentação, próxima atividade, selo **Atividade atrasada** (borda vermelha) e **Parada** (borda amarela), motivo nas vendas perdidas.
-- Painel de detalhes (abre ao clicar ou Enter): resumo, troca de responsável, edição (título, tipo, valor, origem, previsão), **Atividades** (criar próxima, registrar contato realizado, concluir), **Observações**, **Histórico** (quem, quando, de qual etapa para qual), mover etapa, ligar, arquivar.
+- **Respeito ao cargo** (Fase 05.1): o vendedor vê e cria só o que é dele (sem filtro nem campo de responsável). Supervisor para cima vê a equipe e tem **Passar para outro vendedor** no painel do negócio (ou deixar sem responsável); as tarefas abertas vão junto, pelo banco. Tarefa nova no negócio fica com o responsável por ele.
+- Painel de detalhes (abre ao clicar ou Enter): resumo, responsável, edição (título, tipo, valor, origem, previsão), **Atividades** (criar próxima, registrar contato realizado, concluir), **Observações**, **Histórico** (quem, quando, de qual etapa para qual), mover etapa, ligar, arquivar.
 - **Nova oportunidade**: cliente já cadastrado (sugestões por nome ou telefone para não duplicar) ou cadastro rápido (nome, tipo PF/PJ, telefone, WhatsApp, cidade, UF, e-mail). Dados da oportunidade: tipo de projeto, título, valor, origem, responsável, etapa inicial, previsão de fechamento.
 - Pesquisa sem acentos por cliente, título, cidade, tipo de projeto e telefone.
 - Foco rápido: Todas, Paradas, Atrasadas, Propostas pendentes, Perdidas. Filtros: responsável (todos, meus, sem responsável, membro), origem, período de entrada.
 - Indicadores (sobre o que está filtrado): em aberto (quantidade e valor), ganhas (quantidade e valor), perdidas, conversão (ganhas ÷ decididas; "—" quando não há decisões), paradas, atrasadas. Paradas, atrasadas e perdidas são clicáveis e aplicam o foco.
 - Atualização automática a cada 30 s e ao voltar para a aba. Movimento otimista: a tela muda na hora e volta atrás, com aviso, se o banco recusar.
-- Empresa sem etapas: o admin comercial cria as etapas padrão pelo botão "Configurar etapas padrão".
-- **Regras do funil por empresa** (Fase 05, só admin, em `/funil/configuracoes`; botão "Regras do funil" no topo do funil): dias para "parada" (1 a 365) e etapas abertas que contam como "propostas pendentes". Botões "Salvar regras" e "Voltar ao padrão". O funil lê as regras (`fetchPipelineRules`) e as repassa a cards, painel, indicadores e filtros: o texto "Paradas" e o indicador "N+ dias sem mover" acompanham o valor salvo. Se as regras não puderem ser lidas, o funil segue com o padrão e avisa na tela. Vendedor que abrir a página vê aviso de que só admin altera.
+- Empresa sem etapas: o gerente ou administrador cria as etapas padrão pelo botão "Configurar etapas padrão".
+- **Regras do funil por empresa** (Fase 05; gerente e administrador desde a 05.1, em `/funil/configuracoes`; botão "Regras do funil" no topo do funil): dias para "parada" (1 a 365) e etapas abertas que contam como "propostas pendentes". Botões "Salvar regras" e "Voltar ao padrão". O funil lê as regras (`fetchPipelineRules`) e as repassa a cards, painel, indicadores e filtros: o texto "Paradas" e o indicador "N+ dias sem mover" acompanham o valor salvo. Se as regras não puderem ser lidas, o funil segue com o padrão e avisa na tela. Vendedor ou supervisor que abrir a página vê aviso de que não pode alterar.
 
 ## Regras de negócio
 
@@ -68,14 +69,14 @@ src/modules/sales-pipeline/
 │   └── opportunity-sheet.tsx      painel de detalhes (resumo, atividades, observações, histórico)
 └── pages/
     ├── pipeline-page.tsx          o funil
-    └── pipeline-settings-page.tsx regras do funil (só admin)
+    └── pipeline-settings-page.tsx regras do funil (gerente e administrador)
 ```
 
 Componentes do design system usados: `Card`, `Badge`, `Button`, `Dialog`, `Sheet`, `Tabs`, `Menu`, `Input/Select/Textarea/FormField`, `Avatar`, `EmptyState/ErrorState/Skeleton`.
 
 ## Rotas
 
-`/funil`, `/funil/configuracoes` (só admin)
+`/funil`, `/funil/configuracoes` (gerente e administrador)
 
 ## Integrações
 
@@ -106,6 +107,7 @@ Etapas configuráveis pela interface, restaurar arquivadas, tempo real, ordenaç
 
 | Data | Alteração |
 |---|---|
+| 2026-12-12 | Fase 05.1 (Frontend): telas respeitam o cargo e ganham "Passar para outro vendedor". |
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-11 | Fase 05 (Frontend): página `/funil/configuracoes` (dias para parada e propostas pendentes, salvar e voltar ao padrão) e o funil passou a usar `fetchPipelineRules` em cards, painel, indicadores e filtros (`focusOptions(rules)`). Conferido no dev em claro, escuro e celular. |
 | 2026-12-11 | Fase 03 entregue: Kanban, movimentação com histórico e concorrência, detalhes, atividades, observações, filtros, indicadores, migration 006, testes de banco/domínio/E2E. |

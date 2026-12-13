@@ -1,25 +1,17 @@
+import { useCallback, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
-import { LAST_ADMIN_MESSAGE } from "../domain/members";
 import * as svc from "../services/members-service";
-import type { AddMemberInput, UpdateMemberInput } from "../types";
+import type { UpdateMemberInput } from "../types";
+import { memberErrorMessage } from "./member-messages";
+
+export { memberErrorMessage };
 
 export const memberKeys = {
   all: (companyId: string) => ["crm", "members", companyId] as const,
   list: (companyId: string) => ["crm", "members", companyId, "list"] as const,
-  addable: (companyId: string) => ["crm", "members", companyId, "addable"] as const,
 };
-
-/** Mensagem em português para o erro do banco (regras de negócio têm texto próprio). */
-export function memberErrorMessage(error: Error) {
-  if (error instanceof svc.MembersError) {
-    if (error.isLastAdmin) return LAST_ADMIN_MESSAGE;
-    if (error.isAlreadyMember) return "Esse usuário já é membro. Procure por ele na lista e reative, se estiver inativo.";
-    if (error.isNotLinked) return "Esse usuário não tem mais vínculo ativo com a empresa no Lion Systems, então não pode ser incluído.";
-  }
-  return error.message;
-}
 
 export function useMembers() {
   const { current } = useCompany();
@@ -30,35 +22,55 @@ export function useMembers() {
   });
 }
 
-/** Só carrega quando a janela de inclusão está aberta (e só admin chama). */
-export function useAddableUsers(enabled: boolean) {
-  const { current } = useCompany();
-  return useQuery({
-    queryKey: memberKeys.addable(current.company_id),
-    queryFn: () => svc.fetchAddableUsers(current.company_id),
-    enabled,
-    staleTime: 0,
-  });
-}
-
-/** Depois de qualquer mudança: lista, candidatos, responsáveis do funil e o acesso do próprio usuário. */
+/** Depois de qualquer mudança: lista, responsáveis (funil e clientes) e o acesso do próprio usuário. */
 function useRefreshAfterChange() {
   const { current } = useCompany();
   const qc = useQueryClient();
-  return () => {
+  return useCallback(() => {
     qc.invalidateQueries({ queryKey: memberKeys.all(current.company_id) });
     qc.invalidateQueries({ queryKey: ["crm", "pipeline", current.company_id, "directory"] });
+    qc.invalidateQueries({ queryKey: ["crm", "clients", current.company_id, "directory"] });
     qc.invalidateQueries({ queryKey: ["crm", "memberships"] });
-  };
+  }, [current.company_id, qc]);
 }
 
-export function useAddMember() {
+/**
+ * Criar membro e gerar senha devolvem uma senha provisória. De propósito NÃO
+ * usam useMutation: o React Query guardaria a resposta no cache. O resultado
+ * só volta para quem chamou, que o mantém no estado da janela até ela fechar.
+ */
+function useSecretAction<I, R>(action: (input: I) => Promise<R>) {
   const refresh = useRefreshAfterChange();
-  return useMutation({
-    mutationFn: (input: Omit<AddMemberInput, "companyId"> & { companyId: string }) => svc.addMember(input),
-    onSuccess: () => notify.success("Membro incluído"),
-    onSettled: refresh,
-  });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
+
+  const run = async (input: I): Promise<R | null> => {
+    if (running.current) return null; // clique duplo
+    running.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      return await action(input);
+    } catch (e) {
+      setError(memberErrorMessage(e));
+      return null;
+    } finally {
+      running.current = false;
+      setPending(false);
+      refresh();
+    }
+  };
+
+  return { run, pending, error, setError };
+}
+
+export function useCreateMember() {
+  return useSecretAction(svc.createMember);
+}
+
+export function useResetPassword() {
+  return useSecretAction(svc.resetMemberPassword);
 }
 
 export function useUpdateMember() {
