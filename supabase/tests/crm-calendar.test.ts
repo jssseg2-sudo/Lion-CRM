@@ -138,3 +138,57 @@ describe("ações do calendário", () => {
     assert.match(error ?? "", /passar uma tarefa/);
   });
 });
+
+describe("atividade só com cliente e atrasadas antigas", () => {
+  test("o vendedor cria só com o próprio cliente e ela fica com ele; no do colega é recusado", async () => {
+    const insert = `insert into crm.activities (company_id, client_id, activity_type, title, due_at)
+                    values ($1, $2, 'call', 'so-cliente', '2026-01-05T10:00:00-03:00') returning id, owner_id`;
+    const mine = await as("bruno", () => one<{ id: string; owner_id: string }>(insert, [A, deals.bruno.client_id]));
+    assert.equal(mine.owner_id, U.bruno);
+    tasks["so-cliente"] = mine.id;
+    const error = await as("bruno", () => errorOf(db.query(insert, [A, deals.beto.client_id])));
+    assert.match(error ?? "", /Cliente não encontrado/);
+  });
+
+  test("atrasadas em aberto antes do dia, respeitando quem vê", async () => {
+    const overdue = (user: User, before: string) => as(user, async () => (await rows<{ title: string }>(
+      `select title from crm.activities where company_id = $1 and completed_at is null and due_at < $2 order by due_at, id`,
+      [A, periodBounds(before, before).start])).map((r) => r.title));
+    assert.deepEqual(await overdue("bruno", "2026-01-06"), ["so-cliente"]);
+    assert.deepEqual(await overdue("bruno", "2026-01-05"), []);
+    assert.deepEqual(await overdue("beto", "2026-01-06"), []);
+    assert.deepEqual(await overdue("marta", "2026-01-06"), ["so-cliente"]);
+  });
+});
+
+describe("N1: reabrir tarefa concluída depois que o negócio passou", () => {
+  const reopen = "update crm.activities set completed_at = null where id = $1";
+  const complete = "update crm.activities set completed_at = now() where id = $1";
+  const state = () => one("select completed_at, opportunity_id, owner_id from crm.activities where id = $1", [tasks["bruno-22h"]]);
+  const denied = (user: User, sql: string) => as(user, () => errorOf(db.query(sql, [tasks["bruno-22h"]])));
+  const give = (to: User) => as("alice", () => affected("update crm.opportunities set owner_id = $2 where id = $1", [deals.bruno.id, U[to]]));
+
+  test("o antigo vendedor não reabre nem tira a tarefa do negócio para reabrir depois", async () => {
+    assert.equal(await as("bruno", () => affected(complete, [tasks["bruno-22h"]])), 1);
+    assert.equal(await give("beto"), 1);
+    const before = await state();
+    assert.match((await denied("bruno", reopen)) ?? "", /passou para outra pessoa/);
+    assert.match((await denied("bruno", "update crm.activities set opportunity_id = null where id = $1")) ?? "", /passou para outra pessoa/);
+    assert.deepEqual(await state(), before);
+    assert.equal(await as("beto", () => affected(reopen, [tasks["bruno-22h"]])), 0, "o novo dono não altera tarefa do colega");
+  });
+
+  test("supervisor, gerente e admin reabrem", async () => {
+    for (const user of ["sara", "marta", "alice"] as const) {
+      assert.equal(await as(user, () => affected(reopen, [tasks["bruno-22h"]])), 1, user);
+      assert.equal(await as(user, () => affected(complete, [tasks["bruno-22h"]])), 1, user);
+    }
+  });
+
+  test("com o negócio de volta, o vendedor reabre; tarefa só de cliente também", async () => {
+    assert.equal(await give("bruno"), 1);
+    assert.equal(await as("bruno", () => affected(reopen, [tasks["bruno-22h"]])), 1);
+    assert.equal(await as("bruno", () => affected(complete, [tasks["so-cliente"]])), 1);
+    assert.equal(await as("bruno", () => affected(reopen, [tasks["so-cliente"]])), 1);
+  });
+});
