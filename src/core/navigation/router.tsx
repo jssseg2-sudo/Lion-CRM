@@ -8,7 +8,7 @@ import { PublicOnly, RequireAuth } from "@/core/auth/require-auth";
 import { OverviewPage } from "@/modules/overview/overview-page";
 import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
 import { ClientsPage } from "@/modules/clients/pages/clients-page";
-import { MembersPage } from "@/modules/members";
+import { FirstAccessPage, MembersPage } from "@/modules/members";
 import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
 import { PipelineSettingsPage } from "@/modules/sales-pipeline/pages/pipeline-settings-page";
 import { NAV_MODULES } from "./modules";
@@ -42,7 +42,7 @@ export const routes: RouteObject[] = [
   },
   { path: "/redefinir-senha", element: <UpdatePasswordPage /> },
   {
-    element: <RequireAuth />,
+    element: <RequireAuth firstAccess={<FirstAccessPage />} />,
     children: [
       {
         element: <AppLayout />,

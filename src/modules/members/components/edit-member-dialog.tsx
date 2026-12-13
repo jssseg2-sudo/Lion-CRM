@@ -3,22 +3,27 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { FormField, Input, Select } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
-import { JOB_TITLE_MAX, LAST_ADMIN_MESSAGE, ROLE_OPTIONS, memberDisplayName, validateJobTitle } from "../domain/members";
+import {
+  FULL_NAME_MAX, JOB_TITLE_MAX, LAST_ADMIN_MESSAGE, assignableRoles, memberDisplayName, roleLabel, validateJobTitle,
+} from "../domain/members";
 import { memberErrorMessage, useUpdateMember } from "../hooks/use-members";
 import type { CommercialRole, CompanyMember } from "../types";
+import { ROLE_HINT } from "./role-hints";
 
-/** Edita cargo comercial e cargo. Rebaixar o último administrador fica bloqueado com explicação. */
+/** Edita nome, cargo comercial e cargo/função. Rebaixar o último administrador fica bloqueado com explicação. */
 export function EditMemberDialog({ member, lastAdmin, onClose }: {
   member: CompanyMember | null; lastAdmin: boolean; onClose: () => void;
 }) {
   const { current } = useCompany();
   const update = useUpdateMember();
+  const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<CommercialRole>("seller");
   const [jobTitle, setJobTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (member) {
+      setFullName(member.full_name ?? "");
       setRole(member.commercial_role);
       setJobTitle(member.job_title ?? "");
       setError(null);
@@ -29,14 +34,16 @@ export function EditMemberDialog({ member, lastAdmin, onClose }: {
 
   if (!member) return null;
   const titleError = validateJobTitle(jobTitle);
-  const unchanged = role === member.commercial_role && jobTitle.trim() === (member.job_title ?? "");
+  const name = fullName.trim();
+  const nameError = name.length < 2 || name.length > FULL_NAME_MAX ? `O nome precisa ter de 2 a ${FULL_NAME_MAX} caracteres.` : null;
+  const unchanged = name === (member.full_name ?? "") && role === member.commercial_role && jobTitle.trim() === (member.job_title ?? "");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (titleError) return;
+    if (nameError || titleError) return;
     setError(null);
     update.mutate(
-      { companyId: current.company_id, userId: member.user_id, role, jobTitle },
+      { companyId: current.company_id, userId: member.user_id, role, jobTitle, fullName: name },
       { onSuccess: onClose, onError: (err) => setError(memberErrorMessage(err)) },
     );
   };
@@ -50,9 +57,13 @@ export function EditMemberDialog({ member, lastAdmin, onClose }: {
             <DialogDescription>{memberDisplayName(member)}</DialogDescription>
           </div>
 
-          <FormField label="Cargo comercial" htmlFor="edit-role" hint={lastAdmin ? LAST_ADMIN_MESSAGE : undefined}>
+          <FormField label="Nome" htmlFor="edit-name" error={nameError}>
+            <Input id="edit-name" autoComplete="off" maxLength={FULL_NAME_MAX} value={fullName} aria-invalid={Boolean(nameError)}
+              onChange={(e) => setFullName(e.currentTarget.value)} />
+          </FormField>
+          <FormField label="Cargo comercial" htmlFor="edit-role" hint={lastAdmin ? LAST_ADMIN_MESSAGE : ROLE_HINT[role]}>
             <Select id="edit-role" value={role} disabled={lastAdmin} onChange={(e) => setRole(e.currentTarget.value as CommercialRole)}>
-              {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              {assignableRoles(current.commercial_role).map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
             </Select>
           </FormField>
           <FormField label="Cargo (opcional)" htmlFor="edit-title" error={titleError} hint="Ex.: Consultor de vendas, Gerente comercial.">
@@ -63,7 +74,7 @@ export function EditMemberDialog({ member, lastAdmin, onClose }: {
 
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" disabled={update.isPending || unchanged || Boolean(titleError)}>{update.isPending ? "Salvando…" : "Salvar"}</Button>
+            <Button type="submit" disabled={update.isPending || unchanged || Boolean(nameError || titleError)}>{update.isPending ? "Salvando…" : "Salvar"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

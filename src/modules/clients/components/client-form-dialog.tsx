@@ -11,6 +11,7 @@ import {
   type ClientField, type ClientFormValues,
 } from "../domain/client";
 import { useDuplicateCheck, useLeadSources, useSaveClient } from "../hooks/use-clients";
+import { ClientError } from "../services/clients-service";
 import type { Client, ClientDuplicate } from "../types";
 
 /**
@@ -71,7 +72,13 @@ export function ClientFormDialog({ open, onOpenChange, client, onSaved }: {
     await save.mutateAsync(result.payload).then((saved) => {
       onOpenChange(false);
       onSaved?.(saved);
-    }).catch(() => undefined);
+    }).catch((err) => {
+      // Documento de um cliente que este usuário não enxerga: o banco avisa sem mostrar o cadastro.
+      if (err instanceof ClientError && err.isDuplicateDocument) {
+        setErrors({ document: err.message });
+        document.getElementById("cf-document")?.focus();
+      }
+    });
   };
 
   const field = (k: ClientField) => ({ id: `cf-${k}`, "aria-invalid": Boolean(errors[k]) || undefined });

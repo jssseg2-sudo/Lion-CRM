@@ -26,7 +26,8 @@ export function Header() {
   const { theme, setTheme } = useTheme();
   const openMobileNav = useUiStore((s) => s.setMobileNavOpen);
 
-  const name = profile.data?.full_name || user?.email || "Usuário";
+  // O nome do CRM vem primeiro: quem foi criado aqui não depende do cadastro compartilhado.
+  const name = company.full_name || profile.data?.full_name || user?.email || "Usuário";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-md sm:px-6">

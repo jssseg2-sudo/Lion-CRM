@@ -1,4 +1,5 @@
 import { ShieldOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, FullPageLoader } from "@/components/feedback/states";
@@ -8,9 +9,10 @@ import { useMemberships } from "./membership";
 
 /**
  * Protege a área interna: exige sessão e associação comercial ativa.
+ * Com senha provisória, só `firstAccess` ("Troque sua senha") é mostrado.
  * A verificação definitiva é o RLS no banco; isto só organiza a navegação.
  */
-export function RequireAuth() {
+export function RequireAuth({ firstAccess }: { firstAccess: ReactNode }) {
   const { session, isLoading, signOut } = useAuth();
   const location = useLocation();
   const memberships = useMemberships();
@@ -19,7 +21,8 @@ export function RequireAuth() {
   if (!session) return <Navigate to="/entrar" replace state={{ from: location.pathname }} />;
   if (memberships.isPending) return <FullPageLoader label="Carregando seu acesso comercial" />;
 
-  if (memberships.isError) {
+  // Uma atualização que falha não derruba a tela já aberta.
+  if (memberships.isError && !memberships.data) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg items-center p-6">
         <ErrorState
@@ -35,7 +38,7 @@ export function RequireAuth() {
     );
   }
 
-  if (!memberships.data.length) {
+  if (!memberships.data?.length) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg items-center p-6">
         <EmptyState
@@ -48,6 +51,8 @@ export function RequireAuth() {
       </div>
     );
   }
+
+  if (memberships.data.some((m) => m.must_change_password)) return <>{firstAccess}</>;
 
   return (
     <CompanyProvider memberships={memberships.data}>

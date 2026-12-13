@@ -1,4 +1,6 @@
-import { Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone, UserRound } from "lucide-react";
+import {
+  Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone, UserRound, UsersRound,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Spinner } from "@/components/feedback/states";
@@ -9,8 +11,10 @@ import { FormField, Input, Label, Select, Textarea } from "@/components/ui/field
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useAuth } from "@/core/auth/auth-provider";
+import { useCompany } from "@/core/auth/company-context";
 import { formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
+import { roleLabel, seesAllRecords } from "@/modules/members";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, STAGE_TONE, changedFieldsLabel, memberName } from "../domain/labels";
 import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telHref, type PipelineRules } from "../domain/pipeline";
 import {
@@ -122,7 +126,8 @@ function DetailState({ q, children }: { q: ReturnType<typeof useOpportunityDetai
 
 function SummaryTab({ opp, ctx }: { opp: Opportunity; ctx: Ctx }) {
   const [editing, setEditing] = useState(false);
-  const update = useUpdateOpportunity(opp.id);
+  const canTransfer = seesAllRecords(useCompany().current.commercial_role);
+  const [transferring, setTransferring] = useState(false);
   const owner = opp.owner_id ? ctx.membersById.get(opp.owner_id) : undefined;
   const source = ctx.sources.find((s) => s.id === opp.lead_source_id);
 
@@ -145,17 +150,17 @@ function SummaryTab({ opp, ctx }: { opp: Opportunity; ctx: Ctx }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sheet-owner">Responsável comercial</Label>
-        <Select id="sheet-owner" value={opp.owner_id ?? ""} disabled={update.isPending}
-          onChange={(e) => update.mutate({ owner_id: e.currentTarget.value || null })}>
-          <option value="">Sem responsável</option>
-          {ctx.members.filter((m) => m.is_active || m.user_id === opp.owner_id).map((m) => (
-            <option key={m.user_id} value={m.user_id}>{memberName(m)}{m.is_active ? "" : " (inativo)"}</option>
-          ))}
-        </Select>
-        {owner && !owner.is_active ? <p className="text-xs text-warning">O responsável atual está inativo. Escolha outro membro.</p> : null}
+      <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Responsável comercial</p>
+          <p className="truncate text-sm font-medium">{owner ? memberName(owner) : "Sem responsável"}</p>
+          {owner && !owner.is_active ? <p className="text-xs text-warning">O responsável atual está inativo.</p> : null}
+        </div>
+        {canTransfer ? (
+          <Button variant="secondary" className="max-sm:h-11" onClick={() => setTransferring(true)}><UsersRound /> Passar para outro vendedor</Button>
+        ) : null}
       </div>
+      {transferring ? <TransferDialog opp={opp} ctx={ctx} onClose={() => setTransferring(false)} /> : null}
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {rows.map(([k, v]) => (
           <div key={k} className="min-w-0">
@@ -166,6 +171,44 @@ function SummaryTab({ opp, ctx }: { opp: Opportunity; ctx: Ctx }) {
       </dl>
       <Button variant="secondary" className="self-start" onClick={() => setEditing(true)}><Pencil /> Editar informações</Button>
     </div>
+  );
+}
+
+const NO_OWNER = "none";
+
+/** Passa o negócio para outra pessoa; o banco leva junto as tarefas em aberto. */
+function TransferDialog({ opp, ctx, onClose }: { opp: Opportunity; ctx: Ctx; onClose: () => void }) {
+  const update = useUpdateOpportunity(opp.id);
+  const [ownerId, setOwnerId] = useState("");
+  const options = ctx.members.filter((m) => m.is_active && m.user_id !== opp.owner_id);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ownerId) update.mutate({ owner_id: ownerId === NO_OWNER ? null : ownerId }, { onSuccess: onClose });
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <DialogTitle>Passar para outro vendedor</DialogTitle>
+            <DialogDescription><strong>{opp.client.name}</strong>: as tarefas em aberto deste negócio vão junto.</DialogDescription>
+          </div>
+          <FormField label="Novo responsável" htmlFor="transfer-owner" hint={options.length === 0 ? "Não há outro membro ativo." : undefined}>
+            <Select id="transfer-owner" value={ownerId} onChange={(e) => setOwnerId(e.currentTarget.value)}>
+              <option value="">Escolha a pessoa</option>
+              {opp.owner_id ? <option value={NO_OWNER}>Deixar sem responsável</option> : null}
+              {options.map((m) => <option key={m.user_id} value={m.user_id}>{memberName(m)} ({roleLabel(m.commercial_role)})</option>)}
+            </Select>
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={!ownerId || update.isPending}>{update.isPending ? "Passando…" : "Passar negócio"}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -235,7 +278,8 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
     e.preventDefault();
     const finalTitle = title.trim() || (mode === "contact" ? `${ACTIVITY_TYPE_LABEL[type]} realizada` : ACTIVITY_TYPE_LABEL[type]);
     if (!due) return setError("Informe a data e a hora.");
-    const ownerId = ctx.membersById.get(user?.id ?? "")?.is_active ? user!.id : opp.owner_id;
+    // A tarefa fica com o responsável pelo negócio: o vendedor só enxerga o que é dele.
+    const ownerId = ctx.membersById.get(opp.owner_id ?? "")?.is_active ? opp.owner_id : user?.id ?? null;
     add.mutate(
       { type, title: finalTitle, description: description || null, dueAt: fromFortalezaInput(due), ownerId, completed: mode === "contact" },
       { onSuccess: () => { setTitle(""); setDescription(""); setError(null); } },
