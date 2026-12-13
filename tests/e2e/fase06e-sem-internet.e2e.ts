@@ -150,6 +150,8 @@ for (const mode of ["sinal ruim", "modo avião"] as Mode[]) {
       name: string; who?: () => { email: string; password: string }; path: () => string;
       prepare: (page: Page) => Promise<() => Promise<void>>;
       written: () => Promise<boolean>;
+      /** O que a tela não pode mostrar depois da falha. */
+      screen?: (page: Page) => Promise<void>;
     }) {
       const page = await open((o.who ?? (() => manager))(), o.path());
       try {
@@ -157,7 +159,9 @@ for (const mode of ["sinal ruim", "modo avião"] as Mode[]) {
         await cut(page, mode);
         await send();
         let failure: unknown;
-        await expectOffline(page, `${mode} ${o.name}`).catch((e) => { failure = e; });
+        await expectOffline(page, `${mode} ${o.name}`)
+          .then(() => o.screen?.(page))
+          .catch((e) => { failure = e; });
         await restore(page, mode);
         await page.waitForTimeout(8000);
         const late = await o.written();
@@ -254,6 +258,10 @@ for (const mode of ["sinal ruim", "modo avião"] as Mode[]) {
         const card = page.getByTestId("calendar-activity").filter({ hasText: `ligar ${mode} ${RUN}` });
         await card.first().waitFor();
         return () => card.first().getByRole("button", { name: /Concluir/ }).first().click();
+      },
+      screen: async (page) => {
+        const done = page.getByText(/^(Atividade concluída|Concluída)$/).filter({ visible: true });
+        assert.equal(await done.count(), 0, "a tela mostra como concluída uma tarefa que não foi salva");
       },
       written: async () => ((await crm(admin).from("activities").select("completed_at").eq("id", tasks[mode]).single()).data as Row).completed_at !== null,
     }));
