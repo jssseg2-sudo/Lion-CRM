@@ -41,8 +41,45 @@ const users: Record<string, U> = {
 const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false, flowType: "pkce" } });
 const db = (u: U) => u.c!.schema("crm");
 const RUN = `rt-${Date.now()}`; // marca os registros criados nesta execução
-const created = { clients: [] as string[], opps: [] as string[] };
 const reactivate: string[] = [];
+
+// CPF e CNPJ novos a cada execução: sobra de uma rodada interrompida não atrapalha a próxima.
+const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10));
+const checkDigit = (d: number[], weights: number[]) => {
+  const r = d.reduce((sum, v, i) => sum + v * weights[i], 0) % 11;
+  return r < 2 ? 0 : 11 - r;
+};
+function newCpf() {
+  const d = digits(9);
+  d.push(checkDigit(d, [10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  d.push(checkDigit(d, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return d.join("");
+}
+function newCnpj() {
+  const d = [...digits(8), 0, 0, 0, 1];
+  d.push(checkDigit(d, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  d.push(checkDigit(d, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return d.join("");
+}
+const CPF = newCpf();
+const CPF_ADMIN = newCpf();
+const CNPJ = newCnpj();
+
+/**
+ * Apaga o que esta execução criou na empresa, dos filhos para os pais (as chaves
+ * estrangeiras são RESTRICT). Devolve os problemas, para a sobra não passar calada.
+ */
+async function cleanup(u: U, company: string): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [table, column] of [["notes", "body"], ["activities", "title"], ["opportunities", "title"], ["clients", "name"]] as const) {
+    const del = await db(u).from(table).delete().eq("company_id", company).like(column, `%${RUN}%`);
+    if (del.error) problems.push(`${table}: ${del.error.message}`);
+    const left = await db(u).from(table).select("id").eq("company_id", company).like(column, `%${RUN}%`);
+    if (left.error) problems.push(`${table}: ${left.error.message}`);
+    else if (left.data.length) problems.push(`${table}: sobraram ${left.data.length}`);
+  }
+  return problems;
+}
 
 before(async () => {
   for (const u of Object.values(users)) {
@@ -63,12 +100,10 @@ before(async () => {
 
 after(async () => {
   // limpeza feita pelo admin da própria empresa (exclusão física é só de admin)
-  const a = db(users.adminA), b = db(users.adminB);
-  if (created.opps.length) await a.from("opportunities").delete().in("id", created.opps);
-  await a.from("clients").delete().like("name", `%${RUN}%`);
-  await b.from("clients").delete().like("name", `%${RUN}%`);
-  for (const id of reactivate) await a.rpc("set_member_active", { p_company_id: A, p_user_id: id, p_is_active: true });
+  const problems = [...(await cleanup(users.adminA, A)), ...(await cleanup(users.adminB, B))];
+  for (const id of reactivate) await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: id, p_is_active: true });
   for (const u of Object.values(users)) await u.c?.auth.signOut();
+  assert.deepEqual(problems, [], "a limpeza deixou dados de teste no dev");
 });
 
 // ---------------- Autenticação ----------------
@@ -141,10 +176,10 @@ test("bootstrap_admin não é executável por authenticated", async () => {
 let cA = "", cB = "";
 test("clientes: vendedorA cria cliente na A (created_by pelo gatilho)", async () => {
   const { data, error } = await db(users.sellerA).from("clients")
-    .insert({ company_id: A, name: `Cliente A ${RUN}`, client_type: "pf", document: "52998224725", created_by: users.adminB.id })
+    .insert({ company_id: A, name: `Cliente A ${RUN}`, client_type: "pf", document: CPF, created_by: users.adminB.id })
     .select().single();
   assert.equal(error, null, error?.message);
-  cA = data!.id; created.clients.push(cA);
+  cA = data!.id;
   assert.equal(data!.created_by, users.sellerA.id, "created_by enviado pelo cliente deve ser ignorado");
 });
 test("clientes: vendedorA não cria cliente na B", async () => {
@@ -153,11 +188,11 @@ test("clientes: vendedorA não cria cliente na B", async () => {
 });
 test("clientes: mesmo CPF em outra empresa é permitido", async () => {
   const { data, error } = await db(users.adminB).from("clients")
-    .insert({ company_id: B, name: `Cliente B ${RUN}`, client_type: "pf", document: "52998224725" }).select().single();
+    .insert({ company_id: B, name: `Cliente B ${RUN}`, client_type: "pf", document: CPF }).select().single();
   assert.equal(error, null, error?.message); cB = data!.id;
 });
 test("clientes: CPF duplicado na mesma empresa é bloqueado", async () => {
-  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup ${RUN}`, document: "52998224725" });
+  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup ${RUN}`, document: CPF });
   assert.equal(error?.code, "23505");
 });
 test("clientes: documento com máscara/formato inválido é bloqueado", async () => {
@@ -165,7 +200,7 @@ test("clientes: documento com máscara/formato inválido é bloqueado", async ()
   assert.equal(error?.code, "23514");
 });
 test("clientes: CNPJ de 14 dígitos é aceito", async () => {
-  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `PJ ${RUN}`, client_type: "pj", document: "11222333000181" });
+  const { error } = await db(users.sellerA).from("clients").insert({ company_id: A, name: `PJ ${RUN}`, client_type: "pj", document: CNPJ });
   assert.equal(error, null, error?.message);
 });
 test("clientes: adminB não lê, não altera e não exclui clientes da A", async () => {
@@ -200,7 +235,7 @@ test("oportunidades: vendedorA cria oportunidade associada ao cliente", async ()
   const { data, error } = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, owner_id: users.sellerA.id, title: `Usina 10 kWp ${RUN}`, estimated_value: 45000 })
     .select().single();
-  assert.equal(error, null, error?.message); oA = data!.id; created.opps.push(oA);
+  assert.equal(error, null, error?.message); oA = data!.id;
 });
 test("oportunidades: cliente de outra empresa é recusado (FK composta)", async () => {
   const st = await db(users.adminA).from("pipeline_stages").select("id").eq("position", 1).single();
@@ -412,10 +447,10 @@ test("fase05 diretório: vendedor recebe e-mail nulo, admin recebe, outra empres
 // Nada aqui cria conta: as chamadas à função são todas recusadas antes de gravar.
 test("fase051: vendedor não vê cliente de outra pessoa e o CPF repetido não expõe o cadastro", async () => {
   const mine = await db(users.adminA).from("clients")
-    .insert({ company_id: A, name: `Do admin ${RUN}`, client_type: "pf", document: "11144477735" }).select("id").single();
+    .insert({ company_id: A, name: `Do admin ${RUN}`, client_type: "pf", document: CPF_ADMIN }).select("id").single();
   assert.equal(mine.error, null, mine.error?.message);
   assert.equal((await db(users.sellerA).from("clients").select("id").eq("id", mine.data!.id)).data!.length, 0);
-  const dup = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup2 ${RUN}`, client_type: "pf", document: "11144477735" });
+  const dup = await db(users.sellerA).from("clients").insert({ company_id: A, name: `Dup2 ${RUN}`, client_type: "pf", document: CPF_ADMIN });
   assert.equal(dup.error?.code, "23505");
   assert.equal(dup.error?.hint, "duplicate_document");
   assert.equal(dup.error?.message, "Já existe um cliente com esse documento, fale com seu supervisor");
@@ -426,7 +461,6 @@ test("fase051: vendedor não passa negócio; admin passa e o vendedor deixa de v
   const opp = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Transferência ${RUN}` }).select("id,owner_id").single();
   assert.equal(opp.error, null, opp.error?.message);
-  created.opps.push(opp.data!.id);
   assert.equal(opp.data!.owner_id, users.sellerA.id, "negócio do vendedor nasce dele");
   const denied = await db(users.sellerA).from("opportunities").update({ owner_id: users.adminA.id }).eq("id", opp.data!.id);
   assert.equal(denied.error?.hint, "transfer_not_allowed");
@@ -470,7 +504,6 @@ test("fase051 QA: tarefas acompanham o negócio, sem INSERT direto e marca de se
   const opp = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Duas etapas ${RUN}` }).select("id").single();
   assert.equal(opp.error, null, opp.error?.message);
-  created.opps.push(opp.data!.id);
   const task = await db(users.sellerA).from("activities")
     .insert({ company_id: A, client_id: cA, opportunity_id: opp.data!.id, activity_type: "call", title: `Ligar ${RUN}`, due_at: new Date().toISOString() })
     .select("id").single();
