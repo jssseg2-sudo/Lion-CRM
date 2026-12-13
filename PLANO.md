@@ -218,7 +218,8 @@ Arquiteto define entrega e critérios (aqui)
   | Conferência | QA | Reteste de R1 e R2 sem internet no celular de 360 px; observar o e2e de Membros |
 
   - **R1 ✅ Backend** (commit fbcf4e5): "Sem conexão. Confira a internet e tente de novo." no Funil, em Clientes e em Membros. Helper comum em `src/core/shared/network-error.ts`. Conferido pelo Arquiteto: npm test 326/326, lint e build ok. **Regra nova:** todo serviço novo usa `isNetworkError`/`OFFLINE_MESSAGE` no tratamento de erro.
-  - **R2:** delegado ao Frontend.
+  - **R2 ✅ Frontend** (commit 37cdfcc): o aviso de data some ao trocar de modo no painel do Funil. O defeito só existia ali; Calendário e novo negócio ganharam teste. Novo e2e `tests/e2e/fase06e-aviso-data.e2e.ts` (3/3 no dev). Conferido pelo Arquiteto: npm test 326/326, lint e build ok, captura 360 px revisada.
+  - **Conferência:** delegada ao QA.
 - **Achados baixos da 06 (resolvidos na 06e):**
   - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
   - **R2:** no painel do Funil, o erro de data continua na tela ao trocar de modo (cosmético). Dono: Frontend.
