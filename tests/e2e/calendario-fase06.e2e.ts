@@ -26,6 +26,7 @@ let admin: Session;
 let manager: Account, supervisor: Account, v1: Account, v2: Account, bulk: Account, empty: Account;
 type Deal = { id: string; client_id: string };
 let deal1: Deal, deal2: Deal;
+const ENGLISH = /TypeError|Failed to fetch|NetworkError|Load failed/i;
 const LONG = `${"SemEspaco".repeat(18)}${RUN}`.slice(-200);
 
 async function deal(s: Session, label: string): Promise<Deal> {
@@ -45,7 +46,6 @@ async function task(s: Session, row: Row) {
 }
 const onDeal = (d: Deal) => ({ opportunity_id: d.id, client_id: d.client_id });
 const read = async (id: string) => (await crm(admin).from("activities").select("*").eq("id", id).single()).data as Row;
-const drop = (id: string) => crm(admin).from("activities").delete().eq("id", id);
 const give = async (d: Deal, owner: string) =>
   assert.equal((await crm(admin).from("opportunities").update({ owner_id: owner }).eq("id", d.id)).error, null);
 
@@ -292,7 +292,8 @@ describe("estados: vazio, carregando, erro", () => {
     await page.goto(`${BASE}/calendario?visao=agenda`);
     await page.getByText("Não foi possível carregar o calendário").waitFor({ timeout: 40_000 });
     const text = await page.locator("main").innerText();
-    console.log("texto do erro de carga:", JSON.stringify(text.slice(text.indexOf("Não foi possível"))));
+    assert.match(text, /Sem conexão\. Confira a internet e tente de novo\./);
+    assert.doesNotMatch(text, ENGLISH);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/erro-carga-360.png` });
     await page.unroute("**/rest/v1/activities*");
     await page.getByRole("button", { name: "Tentar de novo" }).click();
@@ -303,7 +304,8 @@ describe("estados: vazio, carregando, erro", () => {
     await page.getByText("Não foi possível salvar").waitFor();
     await page.waitForTimeout(500);
     const toast = await page.locator("body").innerText();
-    console.log("texto do erro ao salvar:", JSON.stringify(toast.slice(toast.indexOf("Não foi possível salvar"), toast.indexOf("Não foi possível salvar") + 120)));
+    assert.match(toast, /Sem conexão\. Confira a internet/);
+    assert.doesNotMatch(toast, ENGLISH);
     assert.equal(await cards(page, `hoje ${RUN}`).getAttribute("data-state"), "open");
     await close(page);
   });
@@ -355,7 +357,9 @@ describe("fuso, atrasadas, arrastar, texto malicioso e URL torta", () => {
     assert.equal(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss), undefined);
     const broken: string[] = [];
     for (const q of ["?visao=xyz&dia=abc", "?visao=mes&dia=2026-02-30", "?visao=mes&dia=0000-01-01", "?visao=mes&dia=9999-12-31",
-      "?visao=semana&dia=9999-12-31", "?visao=dia&dia=9999-12-31"]) {
+      "?visao=semana&dia=9999-12-31", "?visao=dia&dia=9999-12-31", "?visao=mes&dia=1999-12-31", "?visao=semana&dia=2101-01-01",
+      "?visao=agenda&dia=9999-12-31", "?visao=agenda&dia=0000-01-01", "?visao=dia&dia=-000001-01-01", "?visao=dia&dia=275760-09-14",
+      ...["mes", "semana", "dia", "agenda"].flatMap((v) => [`?visao=${v}&dia=2000-01-01`, `?visao=${v}&dia=2100-12-31`])]) {
       const tab = await page.context().newPage();
       let timer: NodeJS.Timeout | undefined;
       const result = await Promise.race([
@@ -375,6 +379,23 @@ describe("fuso, atrasadas, arrastar, texto malicioso e URL torta", () => {
     assert.deepEqual(broken, [], "URLs que derrubam a tela");
     await close(page);
   });
+
+  test("setas nas bordas de 2000 e 2100 não saem da faixa nem quebram", async () => {
+    const { page, errors } = await open(v1, 1440);
+    for (const view of ["mes", "semana", "dia"]) {
+      for (const [day, arrow] of [["2000-01-01", "Anterior"], ["2100-12-31", "Próximo"]] as const) {
+        await go(page, `?visao=${view}&dia=${day}`);
+        for (let i = 0; i < 3; i++) await page.getByRole("button", { name: arrow, exact: true }).click();
+        await page.waitForTimeout(1500);
+        const body = await page.locator("body").innerText();
+        const shown = new URL(page.url()).searchParams.get("dia") ?? "";
+        assert.ok(shown >= "2000-01-01" && shown <= "2100-12-31", `${view} ${arrow}: ${shown}`);
+        assert.doesNotMatch(body, /Esta tela não abriu|Não foi possível|Data inválida|NaN|Invalid/, `${view} ${arrow}`);
+      }
+    }
+    assert.deepEqual(errors, []);
+    await close(page);
+  });
 });
 
 describe("mais de 200 atrasadas", () => {
@@ -391,45 +412,266 @@ describe("mais de 200 atrasadas", () => {
     const { page, errors } = await open(bulk, 360, { touch: true });
     await go(page, "?visao=agenda");
     const heading = page.locator("#atrasadas");
-    console.log("com exatamente 200:", await heading.innerText());
-    await insert(200, 5);
+    const notice = page.getByText("Mostrando as mais antigas");
+    const shown = page.locator('section[aria-labelledby="atrasadas"] [data-testid="calendar-activity"]');
+    assert.equal(await heading.innerText(), "Atrasadas (200)");
+    assert.equal(await notice.count(), 0, "aviso com exatamente 200");
+    await insert(200, 1);
     await go(page, "?visao=agenda");
     assert.equal(await heading.innerText(), "Atrasadas (200+)");
-    await page.getByText("Mostrando as mais antigas").waitFor();
-    assert.equal(await page.locator('section[aria-labelledby="atrasadas"] [data-testid="calendar-activity"]').count(), 200);
+    await insert(201, 4);
+    await go(page, "?visao=agenda");
+    assert.equal(await heading.innerText(), "Atrasadas (200+)");
+    await notice.waitFor();
+    assert.equal(await shown.count(), 200);
     await cards(page, `lote 000 ${RUN}`).waitFor();
     assert.equal(await cards(page, `lote 204 ${RUN}`).count(), 0);
     assert.deepEqual(await overflow(page), []);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/atrasadas-200-360.png` });
+
+    // Depois de concluir uma (lista ajustada na memória, antes da nova busca) o "+" continua.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/rest/v1/activities*", async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.continue();
+    });
+    await cards(page, `lote 000 ${RUN}`).getByRole("button", { name: "Concluir" }).click();
+    await page.waitForTimeout(1500);
+    assert.match(await heading.innerText(), /^Atrasadas \(\d+\+\)$/, "o + sumiu ao concluir");
+    await notice.waitFor();
+    release();
+    await cards(page, `lote 200 ${RUN}`).waitFor();
+    assert.equal(await heading.innerText(), "Atrasadas (200+)");
     assert.deepEqual(errors, []);
     await close(page);
   });
 });
 
-describe("data impossível gravada por um vendedor pela API", () => {
-  for (const due of ["-infinity", "4000-01-01 00:00:00+00 BC", "infinity"]) {
-    test(`due_at = ${due}: Calendário e Funil do admin continuam de pé`, async () => {
-      const d = await deal(v2, `bomba ${due.slice(0, 4)}`);
-      const id = await task(v2, { ...onDeal(d), title: `bomba ${RUN}`, due_at: due });
+const BAD_TIMES = ["-infinity", "4000-01-01T00:00:00+00:00 BC", "20000-01-01T00:00:00+00:00", "infinity"];
+const BAD_DAYS = ["-infinity", "4000-01-01 BC", "20000-01-01", "infinity"];
+const TIME_KEYS = ["due_at", "completed_at", "next_activity_at", "created_at", "updated_at", "last_movement_at", "won_at", "lost_at", "occurred_at", "changed_at"];
+/** Troca as datas de tudo o que o servidor responde (o banco já não deixa gravar). */
+async function poison(page: Page, time: string, day: string) {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== "object") return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) =>
+      [k, x && TIME_KEYS.includes(k) ? time : x && k === "expected_close_date" ? day : walk(x)]));
+  };
+  await page.route("**/rest/v1/**", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json().catch(() => undefined);
+    await route.fulfill(json === undefined ? { response } : { response, json: walk(json) });
+  });
+}
+const CRASH = /Esta tela não abriu|Unexpected Application Error|Invalid Date|Invalid time|NaN/;
+
+describe("A1: data inválida vinda do servidor não derruba tela nenhuma", () => {
+  BAD_TIMES.forEach((time, i) => {
+    test(`datas = ${time}: Calendário, Funil (quadro e painel) e ficha do cliente`, async () => {
+      const d = await deal(v2, `bomba ${i}`);
+      await task(v2, { ...onDeal(d), title: `bomba ${i} ${RUN}`, due_at: at(TODAY, "11:00") });
+      await task(v2, { ...onDeal(d), title: `bomba feita ${i} ${RUN}`, due_at: at(TODAY, "12:00"), completed_at: new Date().toISOString() });
+      assert.equal((await crm(v2).from("notes").insert({ company_id: A, opportunity_id: d.id, client_id: d.client_id, body: `nota ${RUN}` })).error, null);
+      const { page, errors } = await open(admin, i % 2 ? 1440 : 360, { touch: i % 2 === 0 });
+      await poison(page, time, BAD_DAYS[i]);
       const fails: string[] = [];
-      try {
-        const { page, errors } = await open(admin, 360, { touch: true });
-        for (const [path, ready] of [["/calendario?visao=agenda", "Próximos dias"], ["/funil", ""]] as const) {
-          const before = errors.length;
-          await page.goto(`${BASE}${path}`);
-          await page.waitForTimeout(6000);
-          const body = await page.locator("body").innerText();
-          if (body.includes("Unexpected Application Error") || errors.slice(before).some((e) => /Invalid time value/.test(e))) {
-            fails.push(`${path}: ${body.slice(0, 80).replace(/\n/g, " ")}`);
-            if (SHOTS) await page.screenshot({ path: `${SHOTS}/quebra-${path.split("?")[0].slice(1)}-${due.slice(0, 4)}.png` });
-          } else if (ready && !body.includes(ready)) fails.push(`${path}: sem o título esperado`);
+      const check = async (where: string) => {
+        const body = await page.locator("body").innerText();
+        const bad = body.match(CRASH);
+        if (bad) {
+          fails.push(`${where}: ${bad[0]}`);
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/quebra-${i}-${fails.length}.png` });
         }
-        await close(page);
-      } finally {
-        await drop(id);
-        await crm(admin).from("opportunities").delete().eq("id", d.id);
+        return body;
+      };
+      for (const view of ["agenda", "mes", "semana", "dia"]) {
+        await go(page, `?visao=${view}&dia=${TODAY}`);
+        const body = await check(`calendário ${view}`);
+        if (view === "agenda") {
+          assert.match(body, /Data inválida \(\d+/);
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/invalida-agenda-${i}.png` });
+          await cards(page, `bomba ${i} ${RUN}`).first().getByText(`bomba ${i} ${RUN}`, { exact: true }).click();
+          await page.getByRole("dialog").waitFor();
+          await check("calendário detalhes");
+          await page.keyboard.press("Escape");
+        }
       }
+      await page.goto(`${BASE}/funil`);
+      await page.getByTestId("opportunity-card").first().waitFor();
+      await page.waitForTimeout(1500);
+      await check("funil quadro");
+      await page.goto(`${BASE}/funil?oportunidade=${d.id}`);
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("tab", { name: "Resumo" }).waitFor();
+      for (const tab of ["Resumo", "Atividades", "Observações", "Histórico"]) {
+        await sheet.getByRole("tab", { name: tab }).click();
+        await page.waitForTimeout(1200);
+        await check(`funil painel ${tab}`);
+        if (SHOTS && tab === "Atividades") await page.screenshot({ path: `${SHOTS}/invalida-painel-${i}.png` });
+      }
+      await page.goto(`${BASE}/clientes/${d.client_id}`);
+      await page.getByText(`[E2E] QA06T bomba ${i} ${RUN}`).first().waitFor();
+      await page.waitForTimeout(1500);
+      await check("ficha do cliente");
+      for (const path of ["/", "/clientes"]) {
+        await page.goto(`${BASE}${path}`);
+        await page.waitForTimeout(2500);
+        await check(path);
+      }
+      fails.push(...errors.filter((e) => /pageerror|Invalid time|RangeError/.test(e)));
+      await close(page);
       assert.deepEqual(fails, []);
     });
-  }
+  });
+
+  test("erro inesperado numa tela mostra aviso em português, com o menu de pé", async () => {
+    const { page } = await open(v1, 1440);
+    await page.route("**/rest/v1/activities*", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as Row[];
+      await route.fulfill({ response, json: json.map((a) => ({ ...a, activity_type: "tipo-que-nao-existe" })) });
+    });
+    await page.goto(`${BASE}/calendario?visao=agenda`);
+    await page.getByText("Esta tela não abriu").waitFor();
+    const body = await page.locator("body").innerText();
+    assert.doesNotMatch(body, /Unexpected Application Error|TypeError|Cannot read|at \w+ \(/);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/tela-nao-abriu.png` });
+    await page.unroute("**/rest/v1/activities*");
+    await page.getByRole("link", { name: "Funil" }).first().click();
+    await page.getByTestId("opportunity-card").first().waitFor();
+    await close(page);
+  });
+});
+
+describe("datas digitadas fora da faixa", () => {
+  test("Calendário e Funil avisam em português e não gravam", async () => {
+    const d = await deal(v1, "digitada");
+    const id = await task(v1, { ...onDeal(d), title: `digitada ${RUN}`, due_at: at(TODAY, "13:00") });
+    const RANGE = "A data precisa estar entre 01/01/2000 e 31/12/2100.";
+    const { page, errors } = await open(v1, 1440);
+    let sent = 0;
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/rest/v1/activities")) sent++; });
+    await go(page, `?visao=dia&dia=${TODAY}`);
+    for (const value of ["1999-12-31T23:59", "2101-01-01T00:00"]) {
+      await page.getByRole("button", { name: "Nova atividade", exact: true }).first().click();
+      const dlg = page.getByRole("dialog");
+      await dlg.getByLabel("Buscar oportunidade").fill(`QA06T digitada ${RUN}`);
+      await dlg.getByRole("list", { name: "Resultados" }).getByRole("button").first().click();
+      await dlg.getByLabel("Data e hora").fill(value);
+      await dlg.getByRole("button", { name: "Criar atividade" }).click();
+      await dlg.getByText(RANGE).waitFor();
+      await page.keyboard.press("Escape");
+      await dlg.waitFor({ state: "detached" });
+      await cards(page, `digitada ${RUN}`).getByText(`digitada ${RUN}`, { exact: true }).click();
+      await dlg.getByRole("button", { name: "Mudar data" }).click();
+      await page.getByLabel("Nova data e hora (Fortaleza)").fill(value);
+      await page.getByRole("button", { name: "Salvar data" }).click();
+      await page.getByText(RANGE).waitFor();
+      await go(page, `?visao=dia&dia=${TODAY}`);
+    }
+    assert.equal(new Date((await read(id)).due_at as string).toISOString(), new Date(at(TODAY, "13:00")).toISOString());
+
+    await page.goto(`${BASE}/funil?oportunidade=${d.id}`);
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Editar informações" }).click();
+    await sheet.getByLabel("Previsão de fechamento").fill("2101-01-01");
+    await sheet.getByRole("button", { name: "Salvar", exact: true }).click();
+    await sheet.getByText(RANGE).waitFor();
+    await sheet.getByRole("button", { name: "Cancelar" }).click();
+    await sheet.getByRole("tab", { name: "Atividades" }).click();
+    for (const [mode, label, button] of [["atividade", "Quando", "Criar atividade"], ["contato", "Quando foi", "Registrar contato"]] as const) {
+      if (mode === "contato") {
+        await sheet.getByRole("radio", { name: /contato/i }).click();
+        // Trocar o modo preenche o campo com "agora"; espera isso antes de digitar, como uma pessoa faria.
+        await page.waitForTimeout(800);
+      }
+      await sheet.getByLabel(label, { exact: true }).fill("1999-05-05T10:00");
+      await sheet.getByRole("button", { name: button, exact: true }).click();
+      await sheet.getByText(RANGE).waitFor();
+      await page.waitForTimeout(1500);
+      assert.equal(sent, 0, `${mode}: enviou ao servidor com data fora da faixa`);
+    }
+    const count = await crm(admin).from("activities").select("id").eq("opportunity_id", d.id);
+    assert.equal(count.data!.length, 1, "gravou data fora da faixa");
+
+    await page.goto(`${BASE}/funil`);
+    await page.getByRole("button", { name: "Nova oportunidade" }).first().click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Previsão de fechamento").fill("1999-01-01");
+    await form.getByRole("button", { name: "Criar oportunidade" }).click();
+    await form.getByText(RANGE).waitFor();
+    assert.deepEqual(errors, []);
+    await close(page);
+  });
+});
+
+describe("D38 na tela", () => {
+  test("quem perdeu o negócio não edita a concluída; supervisor edita; tela velha avisa em português", async () => {
+    const d = await deal(v1, "d38");
+    const day = addDays(TODAY, 6);
+    const id = await task(v1, { ...onDeal(d), title: `trancada ${RUN}`, due_at: at(day, "09:00"), completed_at: new Date().toISOString() });
+
+    const stale = await open(v1, 1440);
+    await go(stale.page, `?visao=dia&dia=${day}`);
+    await cards(stale.page, `trancada ${RUN}`).getByText(`trancada ${RUN}`).click();
+    const dlg = stale.page.getByRole("dialog");
+    await dlg.getByRole("button", { name: "Editar" }).click();
+    await dlg.getByLabel("Título").fill(`reescrita ${RUN}`);
+    await give(d, v2.id);
+    await dlg.getByRole("button", { name: "Salvar", exact: true }).click();
+    await stale.page.getByText(/Este negócio passou para outra pessoa.*alterar a tarefa concluída/).waitFor();
+    if (SHOTS) await stale.page.screenshot({ path: `${SHOTS}/d38-tela-velha.png` });
+    assert.equal((await read(id)).title, `trancada ${RUN}`);
+    await close(stale.page);
+
+    for (const width of [360, 1440]) {
+      const { page, errors } = await open(v1, width, { touch: width === 360 });
+      await go(page, `?visao=dia&dia=${day}`);
+      await cards(page, `trancada ${RUN}`).getByText(`trancada ${RUN}`).click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByText("Oportunidade não disponível para você").waitFor();
+      for (const name of ["Editar", "Reabrir", "Mudar data"]) assert.equal(await sheet.getByRole("button", { name }).count(), 0, name);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/d38-sem-editar-${width}.png` });
+      assert.deepEqual(errors, []);
+      await close(page);
+    }
+
+    const { page, errors } = await open(supervisor, 1440);
+    await go(page, `?visao=dia&dia=${day}`);
+    await cards(page, `trancada ${RUN}`).getByText(`trancada ${RUN}`).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: "Reabrir" }).waitFor();
+    await sheet.getByRole("button", { name: "Editar" }).click();
+    await sheet.getByLabel("Título").fill(`ajustada ${RUN}`);
+    await sheet.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.getByText(`ajustada ${RUN}`).first().waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal((await read(id)).title, `ajustada ${RUN}`);
+    assert.deepEqual(errors, []);
+    await close(page);
+  });
+});
+
+describe("B1: falha de rede nas outras telas", () => {
+  test("registra o texto que aparece em Funil, Clientes, ficha e Membros", async () => {
+    const { page } = await open(admin, 1440);
+    const english: string[] = [];
+    for (const [path, pattern] of [["/funil", "**/rest/v1/**opportunities*"], ["/clientes", "**/rest/v1/**"],
+      [`/clientes/${deal1.client_id}`, "**/rest/v1/**"], ["/membros", "**/rest/v1/**"]] as const) {
+      await page.goto(`${BASE}/`);
+      await page.waitForTimeout(2000);
+      await page.route(pattern, (route) => route.abort());
+      await page.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, path);
+      await page.getByText(/Não foi possível carregar|Algo deu errado|Sem conexão/).first().waitFor({ timeout: 40_000 }).catch(() => {});
+      const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+      const from = Math.max(0, text.indexOf("Não foi possível"));
+      console.log("falha de rede", path, "->", JSON.stringify(text.slice(from, from + 120)));
+      if (ENGLISH.test(text)) english.push(path.split("/")[1]);
+      await page.unroute(pattern);
+    }
+    console.log("telas com texto em inglês:", english.join(", ") || "nenhuma");
+    await close(page);
+  });
 });

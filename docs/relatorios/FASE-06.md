@@ -1,6 +1,68 @@
 # Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
 
-**Veredito: REPROVADO** (13/12/2026). Há 1 falha **alta** de segurança: um vendedor consegue derrubar o Calendário e o Funil de toda a gestão. As regras por cargo, o N1/D37 e o fuso passaram.
+**Veredito atual: APROVADO** no reteste da etapa 06d (13/12/2026). A1, B1, B2 e B3 estão fechados. A primeira rodada, registrada abaixo, tinha reprovado a fase.
+
+## Reteste 06d (13/12/2026)
+
+- **Revisado:** branch `feat/fase-06-calendario`, até o commit `c677da6` (correções em `781a8cb`, `c9dccb2`, `7b6505d`, `0421dac` e `63e337e`).
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Produção não acessada. Sem merge, push ou mudança em código de produto.
+
+### Achados anteriores
+
+| # | Situação | Como foi conferido |
+| --- | --- | --- |
+| A1 (Alto) | **Fechado** | Pela API, o banco recusa datas fora de 2000 a 2100, ao criar e ao alterar, por vendedor e administrador (atividades, oportunidades, notas e clientes). Na tela, com datas impossíveis simuladas na resposta do servidor, o Calendário mostra "Data inválida", e Funil, detalhe do cliente, início e lista de clientes não quebram. Um erro inesperado mostra "Esta tela não abriu", com o menu funcionando |
+| B1 (Baixo) | **Fechado no Calendário** | Falha de rede mostra "Sem conexão. Confira a internet", sem texto em inglês |
+| B2 (Baixo) | **Fechado** | 200 atrasadas sem aviso; 201 e 205 mostram "200+", também depois de concluir uma |
+| B3 (Baixo) | **Fechado** | Endereços com datas extremas ou lixo e os botões anterior/próximo nas bordas não travam nem quebram |
+
+### O que mais foi conferido
+
+| Item | Resultado |
+| --- | --- |
+| D37 e D38 pela API e pela tela | O antigo dono não edita, reagenda, reabre, apaga nem grava por cima a tarefa concluída de um negócio que passou. Supervisor, gerente e administrador podem. Na tela (360 e 1440 px) os botões somem, e uma tela desatualizada recebe o erro em português |
+| Cargos e fuso de Fortaleza | Sem regressão |
+| Funil e Clientes com as colunas limitadas | Funcionam; data digitada fora da faixa é recusada com mensagem em português |
+| Migrations 015 e 016 sobre dados já fora da faixa (banco local) | Aplicam sem erro, não sobra registro fora da faixa e nenhuma atividade se perde |
+| `won_at`, `lost_at`, `last_movement_at` sem limite no banco | Sem risco: o gatilho ignora valor vindo de fora |
+| Segurança | Sem chave secreta no front; bundle sem a referência da produção; `npm audit --omit=dev` sem vulnerabilidades |
+
+### Números do reteste
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 321/321 |
+| `npm run test:db` | 211/211 |
+| `npm run test:remote` (duas vezes seguidas) | 48/48 e 48/48 |
+| `npm run test:e2e` | 108 passam, 0 falham, 1 pendente marcado (todo, anterior a esta fase) |
+| `tests/e2e/fase06-api.e2e.ts` | 25/25 |
+| `tests/e2e/calendario-fase06.e2e.ts` | 28/28 |
+| `npm run lint` e `npm run build` | ok |
+
+A primeira rodada completa do `test:e2e` teve 3 falhas instáveis, nas telas de Membros (navegação no meio do teste e tempo esgotado). Os dois arquivos passaram sozinhos (37/37) e a rodada completa seguinte passou. Vale ficar de olho.
+
+Os casos de teste que gravavam data impossível foram ajustados: agora o esperado é o banco recusar. Os dados de teste do dev foram arquivados ou apagados e as contas temporárias desativadas.
+
+### Achados novos (não reprovam)
+
+| # | Gravidade | O que acontece | De quem |
+| --- | --- | --- | --- |
+| R1 | Baixo, anterior à fase | Sem rede, aparece `TypeError: Failed to fetch` no Funil **e também** na lista de Clientes, no detalhe do cliente e em Membros | Backend |
+| R2 | Cosmético | No painel do Funil, o erro de data fora da faixa continua visível ao trocar entre "Criar próxima atividade" e "Registrar contato realizado" | Frontend |
+
+- **R1:** não é só o `pipeline-service`. O `fail()` de `clients-service.ts` e o de `members-service.ts` também repassam o texto bruto. Para reproduzir: corte a rede e carregue `/funil`, `/clientes`, `/clientes/:id` ou `/membros`.
+- **R2:** para reproduzir, no painel de um negócio, aba de atividades, digite uma data de 1999, salve e troque de modo.
+
+### Não testado no reteste
+
+- Produção (proibida).
+- Safari, Firefox e aparelho de toque real.
+
+---
+
+# Primeira rodada (etapa 06c): REPROVADO
+
+Há 1 falha **alta** de segurança: um vendedor consegue derrubar o Calendário e o Funil de toda a gestão. As regras por cargo, o N1/D37 e o fuso passaram.
 
 - **Revisado:** branch `feat/fase-06-calendario`, até o commit `4f14149`.
 - **Ambiente:** só o Supabase de desenvolvimento (`vddcajnbqomtjsjnibze`) e bancos locais descartáveis. Produção não acessada. Sem merge, push ou mudança em código de produto.

@@ -295,22 +295,142 @@ describe("dados do cliente e entrada direta pela API", () => {
     assert.equal(JSON.stringify(list).includes("85999990000"), false);
   });
 
-  test("datas impossíveis enviadas pela API não derrubam a Agenda de quem vê o time", async () => {
-    const accepted: string[] = [];
-    const broke: string[] = [];
-    for (const due of ["-infinity", "4000-01-01 00:00:00+00 BC", "infinity", "20000-01-01T00:00:00Z"]) {
-      const r = await crm(v1).from("activities")
-        .insert({ company_id: A, client_id: deal3.client_id, activity_type: "call", title: `data ${RUN}`, due_at: due }).select("id, due_at").single();
-      if (r.error) continue;
-      accepted.push(`${due} -> ${r.data.due_at}`);
-      try {
-        for (const a of await overdue(admin, "2021-08-01")) fortalezaDay(a.due_at);
-      } catch (e) {
-        broke.push(`${due}: ${(e as Error).message}`);
+});
+
+// ---------------------------------------------------------------------------
+// Reteste 06d
+// ---------------------------------------------------------------------------
+const BAD = ["-infinity", "infinity", "4000-01-01 00:00:00+00 BC", "20000-01-01T00:00:00Z", "1999-12-31T23:59:59-03:00", "2101-01-01T00:00:00-03:00"];
+const BAD_DAY = ["-infinity", "infinity", "4000-01-01 BC", "20000-01-01", "1999-12-31", "2101-01-01"];
+type Result = { error: { code?: string; message: string } | null };
+/** Lista o que NÃO foi recusado pela restrição de faixa (aceito ou recusado por outro motivo). */
+async function notRefused(label: string, values: string[], run: (v: string) => PromiseLike<Result>) {
+  const out: string[] = [];
+  for (const value of values) {
+    const r = await run(value);
+    if (!r.error) out.push(`${label} aceitou ${value}`);
+    else if (!(r.error.code === "23514" && r.error.message.includes("_date_range"))) out.push(`${label} ${value}: ${r.error.code} ${r.error.message}`);
+  }
+  return out;
+}
+
+describe("A1: datas fora de 2000 a 2100 são recusadas pelo banco", () => {
+  test("atividade: due_at e completed_at, ao criar e ao alterar, pelo vendedor e pelo admin", async () => {
+    const id = await make(v1, deal3, "faixa", at("10:00:00", "2021-11-01"));
+    const base = { company_id: A, client_id: deal3.client_id, activity_type: "call", title: `faixa ${RUN}`, due_at: at("10:00:00") };
+    const out: string[] = [];
+    for (const [who, s] of [["vendedor", v1], ["admin", admin]] as const) {
+      for (const col of ["due_at", "completed_at"] as const) {
+        out.push(...await notRefused(`${who} insert ${col}`, BAD, (v) => crm(s).from("activities").insert({ ...base, [col]: v }).select("id")));
+        out.push(...await notRefused(`${who} update ${col}`, BAD, (v) => crm(s).from("activities").update({ [col]: v }).eq("id", id).select("id")));
       }
-      await crm(admin).from("activities").delete().eq("id", r.data.id);
     }
-    console.log("datas aceitas pelo banco:", accepted);
-    assert.deepEqual(broke, []);
+    assert.deepEqual(out, []);
+    for (const due of ["2000-01-01T00:00:00-03:00", "2100-12-31T23:59:59-03:00"]) {
+      const r = await crm(v1).from("activities").update({ due_at: due }).eq("id", id).select("id");
+      assert.equal(r.error, null, `${due}: ${r.error?.message}`);
+      await assert.doesNotReject(rescheduleCalendarActivity(A, id, due, cal(v1)));
+    }
+    await assert.rejects(rescheduleCalendarActivity(A, id, "2101-01-01T00:00:00-03:00", cal(v1)), /entre 01\/01\/2000/);
+    await assert.rejects(make(v1, deal3, "faixa-servico", "1999-12-31T23:59:59-03:00"), /entre 01\/01\/2000/);
+  });
+
+  test("funil e clientes: colunas limitadas pela migration 015", async () => {
+    const opp = (col: string) => (v: string) => crm(v1).from("opportunities").update({ [col]: v }).eq("id", deal3.id).select("id");
+    const cli = (col: string) => (v: string) => crm(v1).from("clients").update({ [col]: v }).eq("id", deal3.client_id).select("id");
+    const out = [
+      ...await notRefused("opportunities.next_activity_at", BAD, opp("next_activity_at")),
+      ...await notRefused("opportunities.created_at", BAD, opp("created_at")),
+      ...await notRefused("opportunities.expected_close_date", BAD_DAY, opp("expected_close_date")),
+      ...await notRefused("notes.created_at", BAD, (v) =>
+        crm(v1).from("notes").insert({ company_id: A, opportunity_id: deal3.id, client_id: deal3.client_id, body: `nota ${RUN}`, created_at: v }).select("id")),
+      ...await notRefused("clients.created_at", BAD, cli("created_at")),
+      ...await notRefused("clients.archived_at", BAD, cli("archived_at")),
+      ...await notRefused("clients.created_at (insert)", BAD, (v) =>
+        crm(v1).from("clients").insert({ company_id: A, name: `[E2E] QA06 faixa ${RUN}`, client_type: "pf", created_at: v }).select("id")),
+    ];
+    assert.deepEqual(out, []);
+    for (const day of ["2000-01-01", "2100-12-31"]) {
+      const r = await opp("expected_close_date")(day);
+      assert.equal(r.error, null, r.error?.message);
+    }
+  });
+
+  test("won_at, lost_at e last_movement_at: o gatilho ignora o que vem de fora", async () => {
+    const cols = "last_movement_at, won_at, lost_at";
+    const snapshot = async () => (await crm(admin).from("opportunities").select(cols).eq("id", deal3.id).single()).data;
+    const before = await snapshot();
+    for (const v of BAD) {
+      for (const col of ["last_movement_at", "won_at", "lost_at"]) {
+        await crm(v1).from("opportunities").update({ [col]: v }).eq("id", deal3.id).select("id");
+      }
+    }
+    assert.deepEqual(await snapshot(), before);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("D38: concluída de negócio que passou", () => {
+  let deal4: Deal, done: string, solo: string;
+  const day = "2021-12-10";
+  before(async () => {
+    deal4 = await deal(v1, "d4");
+    done = await make(v1, deal4, "d38", at("09:00:00", day), { description: "original" });
+    solo = await createCalendarActivity(
+      { companyId: A, clientId: deal4.client_id, type: "call", title: `d38-solo ${RUN}`, dueAt: at("10:00:00", day) }, cal(v1));
+    await completeCalendarActivity(A, done, cal(v1));
+    await completeCalendarActivity(A, solo, cal(v1));
+    await editCalendarActivity(A, done, { description: "ainda sou dono" }, cal(v1));
+    await give(deal4, v2.id);
+  });
+
+  test("antigo dono não altera nada, por nenhum caminho", async () => {
+    const before = await read(done);
+    const locked = (e: unknown) => e instanceof CalendarError && /passou para outra pessoa.*alterar/.test(e.message);
+    await assert.rejects(editCalendarActivity(A, done, { title: `reescrito ${RUN}` }, cal(v1)), locked);
+    await assert.rejects(editCalendarActivity(A, done, { description: "apagado" }, cal(v1)), locked);
+    await assert.rejects(editCalendarActivity(A, done, { type: "meeting" }, cal(v1)), locked);
+    await assert.rejects(rescheduleCalendarActivity(A, done, at("18:00:00", day), cal(v1)), locked);
+    for (const patch of [
+      { title: `reescrito ${RUN}` }, { description: null }, { due_at: at("18:00:00", day) }, { activity_type: "meeting" },
+      { completed_at: at("08:00:00", "2021-01-01") }, { client_id: null }, { client_id: deal3.client_id }, { owner_id: v2.id }, { created_at: at("08:00:00") },
+    ]) {
+      const r = await crm(v1).from("activities").update(patch).eq("id", done).select("id");
+      assert.ok(r.error, `passou: ${JSON.stringify(patch)}`);
+    }
+    const up = await crm(v1).from("activities").upsert({ ...before, title: `upsert ${RUN}` }).select("id");
+    assert.ok(up.error, "upsert alterou");
+    const del = await crm(v1).from("activities").delete().eq("id", done).select("id");
+    assert.ok(del.error || del.data!.length === 0, "apagou");
+    await completeCalendarActivity(A, done, cal(v1)).catch(() => {});
+    assert.deepEqual(await read(done), before);
+    await assert.rejects(editCalendarActivity(A, done, { title: `novo dono ${RUN}` }, cal(v2)), notFound);
+  });
+
+  test("a concluída só com cliente continua editável", async () => {
+    await editCalendarActivity(A, solo, { description: "segue minha" }, cal(v1));
+    assert.equal((await read(solo)).description, "segue minha");
+  });
+
+  test("supervisor, gerente e admin não são bloqueados", async () => {
+    for (const [who, s] of [["supervisor", supervisor], ["gerente", manager], ["admin", admin]] as const) {
+      await editCalendarActivity(A, done, { title: `d38 ${who} ${RUN}`, description: who, type: "meeting" }, cal(s));
+      await rescheduleCalendarActivity(A, done, at("11:00:00", day), cal(s));
+      await reopenCalendarActivity(A, done, cal(s));
+      await completeCalendarActivity(A, done, cal(s));
+      const off = await crm(s).from("activities").update({ opportunity_id: null }).eq("id", done).select("id");
+      assert.equal(off.error, null, `${who} não tirou do negócio: ${off.error?.message}`);
+      const back = await crm(s).from("activities").update({ opportunity_id: deal4.id }).eq("id", done).select("id");
+      assert.equal(back.error, null, `${who} não devolveu ao negócio: ${back.error?.message}`);
+    }
+  });
+
+  test("negócio arquivado do próprio vendedor não trava; negócio devolvido destrava", async () => {
+    await give(deal4, v1.id);
+    await editCalendarActivity(A, done, { description: "voltou" }, cal(v1));
+    const arch = await crm(admin).from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", deal4.id);
+    assert.equal(arch.error, null);
+    await editCalendarActivity(A, done, { description: "arquivado" }, cal(v1));
+    assert.equal((await read(done)).description, "arquivado");
   });
 });
