@@ -3,6 +3,7 @@
  * sempre filtrando pela empresa ativa; o RLS do banco é a garantia final.
  */
 import { crmDb } from "@/core/database/supabase";
+import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { DATE_RANGE_MESSAGE, isDateInRange } from "@/lib/datetime";
 import type {
   Activity, ActivityType, AuditEntry, ClientMatch, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage,
@@ -26,6 +27,7 @@ export class PipelineError extends Error {
 export type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
 
 export function fail(error: PgError): never {
+  if (isNetworkError(error.message)) throw new PipelineError(OFFLINE_MESSAGE, "network");
   const friendly: Record<string, string> = {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um registro com esses dados.",

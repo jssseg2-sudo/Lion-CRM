@@ -3,6 +3,7 @@
  * filtrando pela empresa ativa; a RLS do banco é a garantia final.
  */
 import { crmDb } from "@/core/database/supabase";
+import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { onlyDigits } from "@/lib/brazil";
 import { sanitizeSearch, type ClientPayload } from "../domain/client";
 import type {
@@ -27,7 +28,8 @@ export class ClientError extends Error {
 
 type PgError = { message: string; code?: string; hint?: string | null };
 
-function fail(error: PgError): never {
+export function fail(error: PgError): never {
+  if (isNetworkError(error.message)) throw new ClientError(OFFLINE_MESSAGE, "network");
   const friendly: Record<string, string> = {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um cliente ativo com este CPF/CNPJ.",

@@ -4,6 +4,7 @@
  * vendedor só as próprias; supervisor, gerente e admin, o time todo.
  */
 import { crmDb } from "../../../core/database/supabase.ts";
+import { isNetworkError, OFFLINE_MESSAGE } from "../../../core/shared/network-error.ts";
 import { DATE_RANGE_MESSAGE } from "../../../lib/datetime.ts";
 import { CalendarInputError, overdueLimit, parseDueAt, periodBounds, toActivityPatch } from "../domain/calendar.ts";
 import type { ActivityEdit, CalendarActivity, CalendarQuery, NewCalendarActivity, OverdueQuery } from "../types.ts";
@@ -17,11 +18,9 @@ export class CalendarError extends Error {
 }
 
 const NOT_FOUND = "Atividade não encontrada ou sem permissão.";
-export const OFFLINE_MESSAGE = "Sem conexão. Confira a internet e tente de novo.";
+export { OFFLINE_MESSAGE };
 const UNEXPECTED = "Não foi possível concluir a ação. Tente de novo.";
 
-/** Falha de rede no Chrome, Firefox, Safari e Node (não chegou resposta do servidor). */
-const NETWORK_ERROR = /failed to fetch|fetch failed|networkerror|load failed|aborterror|timeouterror/i;
 /** Recusas que o banco já explica em português (gatilho da tarefa concluída). */
 const EXPLAINED = ["reopen_not_allowed", "done_task_locked"];
 
@@ -29,7 +28,7 @@ type DbError = { message: string; code?: string; hint?: string };
 
 /** Nunca repassa texto técnico em inglês: só o que o próprio CRM escreveu em português. */
 function friendlyMessage({ message, code = "", hint = "" }: DbError) {
-  if (NETWORK_ERROR.test(message)) return OFFLINE_MESSAGE;
+  if (isNetworkError(message)) return OFFLINE_MESSAGE;
   if (EXPLAINED.includes(hint)) return message;
   if (message.includes("_date_range")) return DATE_RANGE_MESSAGE;
   if (code === "42501") return "Você não tem permissão para esta ação.";
@@ -40,7 +39,7 @@ function friendlyMessage({ message, code = "", hint = "" }: DbError) {
 }
 
 function fail(error: DbError): never {
-  const code = NETWORK_ERROR.test(error.message) ? "network" : error.code;
+  const code = isNetworkError(error.message) ? "network" : error.code;
   throw new CalendarError(friendlyMessage(error), code);
 }
 
