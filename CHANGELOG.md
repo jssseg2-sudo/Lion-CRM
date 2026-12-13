@@ -6,6 +6,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 06e — ajuste de tela (R2 do QA):** no painel do Funil, o aviso de data inválida some ao trocar entre "Criar próxima atividade" e "Registrar contato realizado".
 - **Fase 06e — R1:** sem internet, Funil, Clientes e Membros mostram "Sem conexão. Confira a internet e tente de novo." em vez do texto técnico em inglês.
 - **Fase 06d — correções do QA (telas):**
   - Data impossível mostra "Data inválida" em vez de derrubar o Calendário ou o Funil.

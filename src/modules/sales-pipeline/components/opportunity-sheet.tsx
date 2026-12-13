@@ -276,7 +276,8 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { setDue(toFortalezaInput(mode === "contact" ? new Date() : new Date(Date.now() + 86_400_000))); }, [mode]);
+  // Cada modo tem a sua data sugerida; o aviso do modo anterior não vale mais.
+  useEffect(() => { setDue(toFortalezaInput(mode === "contact" ? new Date() : new Date(Date.now() + 86_400_000))); setError(null); }, [mode]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
