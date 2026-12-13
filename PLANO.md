@@ -205,15 +205,15 @@ Arquiteto define entrega e critérios (aqui)
 
 ## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
 
-**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06a.1 com o Backend.**
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06b com o Frontend.**
 
 - **06a ✅** (commits 6dac13a, f91f863 e 110cc84; sem migration; decisão D36: API direta, sem RPC e sem biblioteca). Conferido pelo Arquiteto: npm test 275/275, test:remote 46/46, lint ok, build ok.
-- **06a.1, com o Backend:**
-  - criar atividade ligada só a cliente (`createCalendarActivity`);
-  - consulta das atrasadas antigas para a Agenda;
-  - N1: só o responsável atual ou um gestor reabre uma atividade concluída.
-  
-  Depois vem a 06b com o Frontend.
+- **06a.1 ✅** (commits 9dbdb6f, ee55f3c e 50dd061; migration 014 `20261213090000_crm_activity_reopen_guard.sql` aplicada só no dev).
+  - `createCalendarActivity`: cria atividade ligada a uma oportunidade ou só a um cliente.
+  - `fetchOverdueActivities`: traz as atrasadas antigas para a Agenda, no máximo 200.
+  - N1 corrigido (decisão D37): numa tarefa concluída, só o dono atual do negócio ou um supervisor para cima pode reabrir a tarefa ou tirá-la do negócio.
+  - Conferido pelo Arquiteto: npm test 287/287, test:db 205/205, test:remote 47/47, lint ok, build ok.
+- **06b, com o Frontend:** telas Mês, Semana, Dia e Agenda; capturas em `docs/relatorios/capturas/fase-06/`.
 **Decisão do José:** no celular, a visão **Agenda** abre primeiro; no computador, **Mês**.
 
 **Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
@@ -278,3 +278,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | Fase 05.1 **no site de teste** (crm-teste.lionengenharia.com.br). O José pediu a publicação ao Arquiteto, que gerou o `build:teste` da `main` (1903ed4): aponta só para o dev, sem o banco de produção. O `public_html` da Hostinger já tinha arquivos idênticos (mesmo hash), então não houve envio. Conferido: `/`, `/entrar` e `/redefinir-senha` dão 200, `/.htaccess` dá 403, e o pacote tem a função `crm-members`. Próximo: revisão do José. |
 | 2026-12-13 | Plano da Fase 06 (Calendário, seção 6b) escrito e **aprovado pelo José** no mesmo dia; no celular abre a Agenda. Calendário feito pelo time, sem biblioteca nova. Branch `feat/fase-06-calendario`; 06a delegada ao Backend. |
 | 2026-12-13 | Fase 06a entregue pelo Backend (6dac13a, f91f863, 110cc84), sem migration. Conferido: npm test 275/275, test:remote 46/46, lint e build ok. O commit do PLANO de15f85 ficou na branch e entra com a fase. Pedida a 06a.1: atividade só com cliente, atrasadas antigas para a Agenda e correção do N1. |
+| 2026-12-13 | 06a.1 entregue pelo Backend (9dbdb6f, ee55f3c, 50dd061; migration 014 só no dev). N1 fechado, decisão D37: vendedor que concluiu tarefa em negócio de outro não a reabre sozinho. Fica no FUTURE: tarefa reaberta por gestor num negócio que já passou continua com o antigo responsável. Conferido: 287/287, test:db 205/205, remoto 47/47, lint e build ok. 06b delegada ao Frontend. |
