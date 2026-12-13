@@ -4,6 +4,14 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Fase 06a — Dados do Calendário (sem tela):**
+  - Consulta de atividades por período (dias de Fortaleza), com nomes de cliente, oportunidade e responsável e filtro por vendedor.
+  - Ações concluir, reabrir, mudar data e editar, respeitando o RLS por papel.
+  - Sem migration. Tipos de atividade movidos para `core/shared/activities.ts`.
+  - Totais: 275 testes unitários+banco (200 de banco) e 46 remotos no dev.
+
 ### Corrigido
 
 - **Fase 05.1 — Correções do QA (telas):**

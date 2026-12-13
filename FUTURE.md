@@ -23,6 +23,8 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 | Revalidar documentos antigos | clients | Achar CPF/CNPJ inválidos gravados antes da Fase 04 | Migration 008 | Consulta com `crm.is_valid_cpf_cnpj()` (a regra só vale ao criar/alterar o documento); rodar antes de aplicar a 008 em produção | P2 | planejado |
 | Convite de novos usuários | members | Incluir alguém que ainda não tem conta | Fluxo de cadastro do Lion Systems | Edge Function `crm-members` (Fase 05.1) cria o login com senha provisória | P3 | entregue na Fase 05.1 (no dev) |
 | Calendário mês/semana/dia | calendar | Atividades comerciais | Atividades | `crm.activities` (já existe) | P2 | planejado |
+| Atividade ligada só a um cliente (sem oportunidade) | calendar | Cumprir "cliente ou oportunidade" ao criar pelo calendário | Fase 06b | `addActivity` aceitar `opportunityId` vazio (o banco já permite) | P2 | em análise |
+| Atrasadas antigas na Agenda | calendar | Não esconder pendência anterior ao período pedido | Fase 06b | Consulta de abertas com `due_at` passado | P2 | em análise |
 | Dashboard comercial com filtros | reports | Indicadores reais | Funil, clientes, atividades | Views/RPCs agregadas no schema crm | P2 | planejado |
 | Exportação CSV e relatórios semanais/mensais | reports | Controle comercial | Dashboard | Geração no cliente a partir de consultas reais | P2 | planejado |
 | N1: impedir que o antigo responsável reabra pela API a própria tarefa concluída depois da passagem do negócio | activities | Fechar a última brecha pequena do QA da Fase 05.1 (já existia antes) | RLS de atividades | Regra de UPDATE que exige ser o responsável atual do negócio | P2 | planejado |
