@@ -2,6 +2,7 @@ import { ArrowLeft, Lock, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField, Input } from "@/components/ui/field";
@@ -54,6 +55,10 @@ export function PipelineSettingsPage() {
     save.mutate({ stalledDays: days, proposalStageKeys: keys }, { onError: (err) => setFormError(err.message) });
   };
 
+  const missing = (settings.error && settings.data === undefined) || (stages.error && stages.data === undefined);
+  const staleError = missing ? null : settings.error ?? stages.error;
+  const retry = () => { settings.refetch(); stages.refetch(); };
+
   const back = (
     <Link to="/funil" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "self-start")}><ArrowLeft /> Voltar ao funil</Link>
   );
@@ -69,7 +74,9 @@ export function PipelineSettingsPage() {
   }
 
   return (
+    <StaleData error={staleError} onRetry={retry}>
     <div className="flex flex-col gap-6">
+      <StaleNotice />
       <section className="animate-rise flex flex-col gap-3">
         {back}
         <div>
@@ -84,9 +91,9 @@ export function PipelineSettingsPage() {
             <Skeleton className="h-40 rounded-xl" />
             <Skeleton className="h-56 rounded-xl" />
           </div>
-        ) : settings.error || stages.error ? (
+        ) : missing ? (
           <ErrorState title="Não foi possível carregar as regras" description={(settings.error ?? stages.error)?.message}>
-            <Button variant="secondary" onClick={() => { settings.refetch(); stages.refetch(); }}>Tentar de novo</Button>
+            <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
           </ErrorState>
         ) : (
           <form onSubmit={submit} noValidate className="flex max-w-2xl flex-col gap-4">
@@ -157,5 +164,6 @@ export function PipelineSettingsPage() {
         )}
       </section>
     </div>
+    </StaleData>
   );
 }

@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { StaleNotice } from "@/components/feedback/stale-data";
 import { cn } from "@/lib/utils";
 
 export const Dialog = DialogPrimitive.Root;
@@ -18,6 +19,7 @@ export function DialogContent({ className, children, hideClose = false, ...props
         )}
         {...props}
       >
+        <StaleNotice onlyMessage className="sticky top-0 z-10 mr-8 shrink-0" />
         {children}
         {hideClose ? null : (
           <DialogPrimitive.Close aria-label="Fechar" className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">

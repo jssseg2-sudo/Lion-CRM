@@ -123,8 +123,9 @@ function useActivityMutation<T extends { id: string }>(
       context?.undo();
       notify.error("Não foi possível salvar", errorText(error));
     },
-    // Prefixo ["crm"]: o funil e as fichas mostram as mesmas atividades.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["crm"] }),
+    // Prefixo ["crm"]: o funil e as fichas mostram as mesmas atividades. Sem devolver a promessa:
+    // esperar a recarga (que sem internet tenta de novo) deixava o botão em "Salvando…" depois do aviso.
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["crm"] }); },
   });
 }
 

@@ -52,7 +52,7 @@ export function usePipelineRules(): { rules: PipelineRules; loading: boolean; fa
     staleTime: 60_000,
     retry: 1,
   });
-  return { rules: q.data ?? DEFAULT_PIPELINE_RULES, loading: q.isPending, failed: q.isError };
+  return { rules: q.data ?? DEFAULT_PIPELINE_RULES, loading: q.isPending, failed: q.isError && !q.data };
 }
 
 function useInvalidateSettings() {

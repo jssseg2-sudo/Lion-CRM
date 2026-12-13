@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function ClientDetailPage() {
       </div>
     );
   }
-  if (validId && q.error) {
+  if (validId && q.error && q.data === undefined) {
     return (
       <ErrorState title="Não foi possível carregar o cliente" description={q.error.message}>
         <Button variant="secondary" onClick={() => q.refetch()}>Tentar de novo</Button>
@@ -63,7 +64,11 @@ export function ClientDetailPage() {
   }
 
   const { client, opportunities, notes, history } = q.data;
-  return <ClientDetail client={client} opportunities={opportunities} notes={notes} history={history} names={names} />;
+  return (
+    <StaleData error={q.error} onRetry={() => q.refetch()}>
+      <ClientDetail client={client} opportunities={opportunities} notes={notes} history={history} names={names} />
+    </StaleData>
+  );
 }
 
 function ClientDetail({ client, opportunities, notes, history, names }: {
@@ -90,6 +95,7 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
 
   return (
     <div className="flex flex-col gap-6">
+      <StaleNotice />
       <Link to={`/clientes${back}`} className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
         <ArrowLeft className="size-4" aria-hidden /> Clientes
       </Link>

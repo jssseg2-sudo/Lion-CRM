@@ -1,6 +1,7 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { StaleNotice } from "@/components/feedback/stale-data";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,6 +23,7 @@ export function SheetContent({ className, children, ...props }: DialogPrimitive.
         )}
         {...props}
       >
+        <StaleNotice onlyMessage className="mt-3 mr-14 ml-3 shrink-0" />
         {children}
         <DialogPrimitive.Close aria-label="Fechar" className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <XIcon className="size-5" />

@@ -1,6 +1,7 @@
 import { Building2, ChevronLeft, ChevronRight, Phone, Plus, Search, UserRound, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,13 +72,15 @@ export function ClientsPage() {
   // Página além do fim (ex.: cliente arquivado na última página): volta para a última.
   useEffect(() => {
     if (list.data && total > 0 && filters.page >= pages) update({ page: pages - 1 });
-    else if (list.error && filters.page > 0) update({ page: 0 });
+    else if (list.error && !list.data && filters.page > 0) update({ page: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.data, list.error, total, pages, filters.page]);
   const hasFilters = filters.search !== "" || filters.type !== "all" || filters.sourceId !== "all" || filters.status !== "active";
 
   return (
+    <StaleData error={list.data ? list.error : null} onRetry={() => list.refetch()}>
     <div className="flex flex-col gap-6">
+      <StaleNotice />
       <section className="animate-rise flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-heading text-xl font-semibold">Cadastro de clientes</h2>
@@ -134,7 +137,7 @@ export function ClientsPage() {
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando clientes">
             {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
           </div>
-        ) : list.error ? (
+        ) : list.error && !list.data ? (
           <ErrorState title="Não foi possível carregar os clientes" description={list.error.message}>
             <Button variant="secondary" onClick={() => list.refetch()}>Tentar de novo</Button>
           </ErrorState>
@@ -168,6 +171,7 @@ export function ClientsPage() {
 
       <ClientFormDialog open={creating} onOpenChange={setCreating} onSaved={(c) => navigate(`/clientes/${c.id}`)} />
     </div>
+    </StaleData>
   );
 }
 

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ErrorState, Skeleton } from "@/components/feedback/states";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
@@ -98,12 +99,17 @@ export function CalendarPage() {
   };
 
   const loading = period.isPending || (view === "agenda" && overdue.isPending);
-  const error = period.error ?? (view === "agenda" ? overdue.error : null);
+  const queries = view === "agenda" ? [period, overdue] : [period];
+  const error = queries.find((q) => q.error && q.data === undefined)?.error ?? null;
+  const staleError = error ? null : queries.find((q) => q.error)?.error;
+  const retry = () => queries.forEach((q) => q.refetch());
   const members = (team.data ?? []).filter((m) => m.is_active);
   const periodEmpty = !loading && !error && items.length === 0;
 
   return (
+    <StaleData error={staleError} onRetry={retry}>
     <div className="flex flex-col gap-4">
+      <StaleNotice />
       <section className="animate-rise flex flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -146,7 +152,7 @@ export function CalendarPage() {
           <CalendarSkeleton grid={view === "mes" || view === "semana"} />
         ) : error ? (
           <ErrorState title="Não foi possível carregar o calendário" description={errorText(error)}>
-            <Button variant="secondary" onClick={() => { period.refetch(); if (view === "agenda") overdue.refetch(); }}>Tentar de novo</Button>
+            <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
           </ErrorState>
         ) : (
           <>
@@ -173,6 +179,7 @@ export function CalendarPage() {
       ) : null}
       {creatingDue ? <ActivityForm due={creatingDue} seesTeam={seesTeam} onClose={() => setCreatingDue(null)} /> : null}
     </div>
+    </StaleData>
   );
 }
 
