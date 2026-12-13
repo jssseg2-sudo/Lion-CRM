@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). Etapa atual: QA.** A Fase 06 vem depois.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Etapa atual: correções (Backend, depois Frontend, depois reteste do QA).** A Fase 06 vem depois.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -27,7 +27,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
-| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12). Backend ✅, Frontend ✅; QA testando no branch `feat/fase-05-1-membros-independentes` |
+| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12). QA reprovou com achados pequenos; correções no branch `feat/fase-05-1-membros-independentes` |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -156,6 +156,24 @@ Arquiteto define entrega e critérios (aqui)
 - Não testado pelo Frontend no navegador: cargo gerente, e desativar/reativar. O aviso "e-mail já tinha conta" só foi testado com resposta simulada.
 - Ficaram no dev, desativados ou arquivados, dados de teste `e2e-f051-*` e registros `[E2E]`.
 
+### Correções pedidas pelo QA (12/12/2026, relatório `docs/relatorios/FASE-05-1.md`)
+
+**Backend (primeiro):**
+- **M1:** quando o responsável de um negócio muda, **todas** as tarefas abertas do negócio vão para o novo responsável. Se o negócio ficar sem responsável, as tarefas abertas também ficam sem responsável, e só supervisor ou acima as vê. Vale também ao sair de "sem responsável" para um vendedor.
+- **B3:** "Gerar nova senha provisória" recusa quem é super admin no Lion Systems (lista `super_admin_emails` ou marca de super admin).
+- **B4:** gerente não inclui membro por gravação direta em `crm.members`. Incluir só pelas funções.
+- **B5** (recomendado): "precisa trocar a senha" não é legível pelos colegas por leitura direta.
+- **B6** (recomendado): não vincular conta cujo e-mail nunca foi confirmado; devolver erro claro.
+
+**Frontend (depois do Backend):**
+- **B1:** primeiro acesso sem rolagem horizontal em 360 px, com e-mail longo.
+- **B2:** Esc não fecha a janela da senha provisória.
+- **B7:** texto das regras do funil passa a citar gerente e administrador.
+- `package.json`: `test:e2e` passa a rodar as duas suítes novas do QA.
+- `react-router` atualizado para 7.18.7 ou mais (alerta alto do `npm audit`), sem mudar mais nada.
+
+**Bloqueio antes da produção (Lion Systems, não é desta fase):** pelo `init.sql`, `public.profiles` é legível sem login e cada usuário pode marcar `is_super_admin` e `is_blocked` no próprio perfil. Como o CRM cria logins na mesma base, isso precisa ser conferido e corrigido na produção do Lion Systems antes de o CRM ir para produção. Decisão do José (seção 7).
+
 ### Critérios de pronto (QA confere)
 
 - [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
@@ -188,6 +206,7 @@ Arquiteto define entrega e critérios (aqui)
 3. Revisar as Fases 03 a 05 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
+6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 
 ## Histórico
 
@@ -200,3 +219,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
 | 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. Frontend delegado. D33 confirmada pelo José. |
 | 2026-12-12 | Fase 05.1: Frontend entregou (a267a27, 91b78f1). Arquiteto conferiu: npm test 238/238, build ok, senha provisória sem storage nem log no código, capturas revisadas. QA delegado. |
+| 2026-12-12 | Fase 05.1: QA reprovou (f7fb89d, faa00dc): 0 crítico, 0 alto; M1, B1, B3 e B4 obrigatórios, B2 e B5–B7 recomendados. Alerta sobre o Lion Systems na produção (decisão 6). Correções delegadas ao Backend. |
