@@ -451,3 +451,121 @@ describe("auditoria, anônimo e Lion Systems", () => {
     }
   });
 });
+
+describe("reteste: correções do QA (migration 013)", () => {
+  const roles = () => [["admin", admin], ["gerente", manager], ["supervisor", supervisor], ["vendedor", sellerA]] as const;
+  const since = new Date().toISOString();
+
+  before(async () => {
+    // Testes anteriores geram senha nova para os vendedores: volta a ter sessões liberadas.
+    sellerA = await account(admin, "seller-a", "QA Vendedor A F051", "seller");
+    sellerB = await account(admin, "seller-b", "QA Vendedor B F051", "seller");
+  });
+
+  test("B4: nenhum cargo grava membro direto em crm.members", async () => {
+    for (const [who, s] of roles()) {
+      const r = await crm(s).from("members").insert({ company_id: A, user_id: env.CRM_TEST_COMPANY_B ?? ZERO, commercial_role: "seller" }).select("id");
+      assert.equal(r.error?.code, "42501", `${who}: ${r.error?.code ?? "gravou"}`);
+    }
+  });
+
+  test("B5: a marca de senha provisória não é lida, filtrada nem ordenada pela API", async () => {
+    for (const [who, s] of roles()) {
+      const m = () => crm(s).from("members");
+      const tries = {
+        coluna: await m().select("must_change_password"),
+        tudo: await m().select("*"),
+        filtro: await m().select("id").eq("must_change_password", true),
+        ordem: await m().select("id").order("must_change_password"),
+        retorno: await m().update({ job_title: "[E2E] x" }).eq("user_id", ZERO).select("must_change_password"),
+      };
+      for (const [name, r] of Object.entries(tries)) assert.equal(r.error?.code, "42501", `${who} ${name}: ${r.error?.code ?? "aceito"}`);
+      assert.equal((await m().select("id, user_id, commercial_role, is_active").limit(1)).error, null, `${who} perdeu a leitura normal`);
+    }
+  });
+
+  test("B5: o histórico novo não guarda a marca", async (t) => {
+    const reset = await callMembers(admin.c, { action: "reset_password", memberId: sellerA.memberId });
+    assert.equal(reset.status, 200);
+    temps.push(reset.data!.temporaryPassword as string);
+    sellerA = await account(admin, "seller-a", "QA Vendedor A F051", "seller");
+    for (const [who, s] of roles().slice(0, 3)) {
+      const fresh = await crm(s).from("audit_log").select("changes").eq("entity_type", "member").gte("occurred_at", since);
+      assert.equal(fresh.error, null, fresh.error?.message);
+      assert.ok(!JSON.stringify(rows(fresh)).includes("must_change_password"), `${who} viu a marca no histórico novo`);
+    }
+    const old = await crm(admin).from("audit_log").select("id", { count: "exact", head: true }).eq("entity_type", "member").not("changes->must_change_password", "is", null);
+    t.diagnostic(`registros antigos (anteriores à correção) com a marca no histórico do dev: ${old.count ?? "?"}`);
+  });
+
+  test("funções que agora rodam como dono: outra empresa, anônimo e membro de outra empresa são recusados", async () => {
+    const b = await signIn(env.CRM_TEST_ADMIN_B_EMAIL!, env.CRM_TEST_ADMIN_B_PASSWORD!);
+    const before_ = await memberOf(sellerB.id);
+    for (const s of [b, { c: mk() } as Session]) {
+      refused(await crm(s).rpc("update_member", { p_company_id: A, p_user_id: sellerB.id, p_commercial_role: "admin", p_job_title: "hack", p_full_name: "Hack" }), "editou de fora");
+      refused(await crm(s).rpc("set_member_active", { p_company_id: A, p_user_id: sellerB.id, p_is_active: false }), "desativou de fora");
+    }
+    // empresa própria + pessoa da outra: não acha o membro
+    for (const [fn, args] of [
+      ["update_member", { p_commercial_role: "seller", p_job_title: "hack" }],
+      ["set_member_active", { p_is_active: false }],
+    ] as const) {
+      const r = await crm(b).rpc(fn, { p_company_id: B, p_user_id: sellerB.id, ...args });
+      assert.equal(r.error?.code, "P0002", `${fn}: ${r.error?.code ?? "aceito"}`);
+    }
+    assert.deepEqual(await memberOf(sellerB.id), before_);
+  });
+
+  test("B3: conta marcada como super administrador não recebe senha nova", async (t) => {
+    const s = await account(admin, "seller-b", "QA Vendedor B F051", "seller");
+    sellerB = s;
+    const mark = await s.c.from("profiles").update({ is_super_admin: true }).eq("id", s.id).select("id");
+    if (mark.error || rows(mark).length === 0) return t.diagnostic("este dev não deixa marcar o perfil; coberto só no banco local");
+    try {
+      assert.equal((await memberOf(s.id)).can_reset_password, false);
+      const r = await callMembers(admin.c, { action: "reset_password", memberId: s.memberId });
+      assert.deepEqual([r.status, r.code], [409, "reset_not_allowed"]);
+      await signIn(s.email, s.password);
+    } finally {
+      const un = await s.c.from("profiles").update({ is_super_admin: false }).eq("id", s.id).select("id");
+      assert.ok(!un.error && rows(un).length === 1, "não consegui desfazer a marca na conta de teste");
+    }
+    assert.equal((await memberOf(s.id)).can_reset_password, true);
+  });
+
+  test("M1 aceito: tarefa do supervisor em negócio sem responsável fica com ele até haver responsável", async (t) => {
+    const opp = await deal(sellerA, "aceito");
+    const mine = await task(sellerA, opp, "[E2E] do vendedor");
+    const done = await task(sellerA, opp, "[E2E] feita", { completed_at: new Date().toISOString() });
+    const owner = async (id: string) => (rows(await crm(admin).from("activities").select("owner_id").eq("id", id))[0]?.owner_id ?? null) as string | null;
+    const sees = async (s: Session, id: string) => rows(await crm(s).from("activities").select("id").eq("id", id)).length;
+    const give = async (to: string | null) => assert.equal((await crm(supervisor).from("opportunities").update({ owner_id: to }).eq("id", opp.id)).error, null);
+
+    await give(null);
+    assert.equal(await owner(mine.id), null, "tarefa aberta ficou com o antigo responsável");
+    assert.equal(await sees(sellerA, mine.id), 0);
+    assert.equal(await sees(supervisor, mine.id), 1);
+
+    // A tela manda o próprio supervisor como responsável; direto na API, sem owner_id, fica vazio.
+    const sup = await task(supervisor, opp, "[E2E] do supervisor", { owner_id: supervisor.id });
+    assert.equal(sup.owner_id, supervisor.id);
+    const loose = await task(supervisor, opp, "[E2E] sem dono pela API");
+    assert.equal(loose.owner_id, null);
+    for (const id of [sup.id, loose.id]) {
+      assert.equal(await sees(sellerA, id), 0);
+      assert.equal(await sees(sellerB, id), 0);
+    }
+
+    await give(sellerB.id);
+    for (const id of [mine.id, sup.id, loose.id]) assert.equal(await owner(id), sellerB.id);
+    assert.equal(await sees(sellerB, sup.id), 1);
+    assert.equal(await sees(sellerA, sup.id), 0);
+    assert.equal(await owner(done.id), sellerA.id, "concluída mudou de dono");
+
+    // o antigo responsável não recupera nada do negócio pela tarefa concluída
+    assert.equal(rows(await crm(sellerA).from("opportunities").select("id").eq("id", opp.id)).length, 0);
+    // (o cadastro do cliente continua visível a quem o cadastrou: é a regra da Fase 05.1)
+    const reopen = await crm(sellerA).from("activities").update({ completed_at: null }).eq("id", done.id).select("id");
+    t.diagnostic(`antigo responsável reabre a própria tarefa concluída depois da passagem: ${reopen.error ? `recusado (${reopen.error.code})` : rows(reopen).length ? "aceito" : "sem efeito"}`);
+  });
+});

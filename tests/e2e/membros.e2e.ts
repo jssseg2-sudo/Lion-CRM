@@ -258,7 +258,7 @@ describe("1. visão do vendedor (somente leitura)", () => {
 
   test("/funil/configuracoes: vendedor vê aviso de acesso restrito e nenhum formulário", async () => {
     await page.goto(`${BASE}/funil/configuracoes`);
-    await page.getByText("Só administradores mudam as regras do funil").waitFor();
+    await page.getByText("Só gerentes e administradores mudam as regras do funil").waitFor();
     assert.equal(await page.getByRole("button", { name: "Salvar regras" }).count(), 0);
     assert.equal(await page.getByLabel("Dias sem mudar de etapa").count(), 0);
     await shot("vendedor-config-bloqueada", page);

@@ -66,8 +66,15 @@ before(async () => {
   browser = await chromium.launch();
   context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "pt-BR", timezoneId: "America/Fortaleza", deviceScaleFactor: 2 });
   page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  // Aquecimento: na primeira abertura o `npm run dev` ainda está compilando as
+  // telas (cerca de 10 s a mais), o que estourava o limite de 15 s em cascata.
+  page.setDefaultTimeout(90_000);
   await login(page, env.E2E_EMAIL!, env.E2E_PASSWORD!);
+  await page.goto(`${BASE}/clientes`);
+  await page.getByRole("heading", { name: "Cadastro de clientes" }).waitFor();
+  await page.goto(`${BASE}/`);
+  await page.getByRole("link", { name: "Clientes" }).first().waitFor();
+  page.setDefaultTimeout(15_000);
 });
 
 after(async () => {

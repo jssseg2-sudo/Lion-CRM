@@ -50,6 +50,19 @@ async function open(opts: { width?: number; height?: number; theme?: "light" | "
   return page;
 }
 
+/** Com a senha na tela, Esc, clique fora e botão X não podem descartá-la. */
+async function assertOnlyConfirmCloses(page: Page, title: string) {
+  const d = dialog(page, title);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByTestId("temporary-password").count(), 1, `${title}: Esc ou clique fora descartou a senha`);
+  const buttons = (await d.getByRole("button").allInnerTexts()).map((t) => t.trim());
+  assert.ok(buttons.includes("Já anotei, fechar"), `${title}: botões ${buttons.join(" | ")}`);
+  assert.equal(await d.getByRole("button", { name: "Fechar", exact: true }).count(), 0, `${title}: ainda há o botão X`);
+}
+
 async function login(page: Page, email: string, password: string) {
   await page.goto(`${BASE}/entrar`);
   await page.getByLabel("E-mail").fill(email);
@@ -158,6 +171,7 @@ test("admin cria um vendedor e a senha provisória aparece só uma vez", async (
   assert.ok(temp.length >= 12, "senha provisória curta");
   secrets.push(temp);
   assert.ok(!(await storageOf(page)).includes(temp), "senha provisória no storage/URL");
+  await assertOnlyConfirmCloses(page, "Membro criado");
   await page.setViewportSize({ width: 360, height: 740 });
   await fits(page, "360-claro-senha-provisoria");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -255,6 +269,8 @@ test("supervisor passa o negócio (tarefas vão junto), tarefa nova fica com o r
   await sup.locator("#transfer-owner").selectOption("none");
   await sup.getByRole("button", { name: "Passar negócio" }).click();
   await sup.locator("#transfer-owner").waitFor({ state: "detached" });
+  assert.equal(await ownerOfTask(TASK_OPEN), null, "sem responsável: a tarefa aberta continuou com o vendedor");
+  assert.equal(await ownerOfTask(TASK_SUP), null, "sem responsável: a tarefa aberta continuou com o vendedor");
   await funnel(seller);
   assert.equal(await card(seller, CLIENT_NEW).count(), 0, "negócio sem responsável continua visível ao vendedor");
   await funnel(sup);
@@ -305,18 +321,23 @@ test("gerente: não mexe em admin/gerente pela tela; edita, desativa e reativa v
   await page.context().close();
 });
 
-test("Esc não descarta a senha provisória antes de a pessoa confirmar", { todo: "ACHADO baixo: Esc fecha a janela e a senha some" }, async () => {
+test("Esc não descarta a senha provisória antes de a pessoa confirmar", async () => {
   const page = await open();
   await login(page, admin.email, admin.password);
   await members(page);
   await page.getByRole("button", { name: `Gerar nova senha provisória para ${NAME}` }).click();
   await page.getByRole("button", { name: "Gerar senha", exact: true }).click();
   await page.getByTestId("temporary-password").waitFor();
+  secrets.push((await page.getByTestId("temporary-password").innerText()).trim());
+  await assertOnlyConfirmCloses(page, "Nova senha gerada");
+  await page.getByRole("button", { name: "Já anotei, fechar" }).click();
+  await page.getByTestId("temporary-password").waitFor({ state: "detached" });
+  // Antes de gerar, a confirmação continua podendo ser cancelada com Esc.
+  await page.getByRole("button", { name: `Gerar nova senha provisória para ${NAME}` }).click();
+  await page.getByRole("button", { name: "Gerar senha", exact: true }).waitFor();
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(500);
-  const stillOpen = await page.getByTestId("temporary-password").count();
+  await page.getByRole("button", { name: "Gerar senha", exact: true }).waitFor({ state: "detached" });
   await page.context().close();
-  assert.equal(stillOpen, 1, "Esc fechou a janela com a senha provisória");
 });
 
 test("nova senha provisória: só em conta do CRM; conta do Lion não tem o botão", async () => {
@@ -385,8 +406,33 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("primeiro acesso a 360 px com e-mail longo não tem rolagem horizontal", { todo: "ACHADO baixo: e-mail longo alarga a tela de troca de senha" }, () => {
+test("primeiro acesso a 360 px com e-mail longo não tem rolagem horizontal", () => {
   assert.deepEqual(overflows.filter((o) => o.includes("primeiro-acesso")), []);
+});
+
+test("entrar, recuperar e redefinir senha a 360 px, com e-mail longo, sem rolagem horizontal", async () => {
+  // Endereço que não existe: o Supabase não envia nada.
+  const long = `e2e-f051-qa-endereco-muito-comprido-sem-conta-${RUN}@example.com`;
+  for (const theme of ["light", "dark"] as const) {
+    const page = await open({ width: 360, height: 740, theme });
+    const tag = `360-${theme === "light" ? "claro" : "escuro"}-publica`;
+    await page.goto(`${BASE}/entrar`);
+    await page.getByLabel("E-mail").fill(long);
+    await fits(page, `${tag}-entrar`);
+    await page.goto(`${BASE}/recuperar-senha`);
+    await page.getByLabel("E-mail").fill(long);
+    await fits(page, `${tag}-recuperar`);
+    if (theme === "light") {
+      await page.getByRole("button", { name: "Enviar link" }).click();
+      await page.getByText("Verifique seu e-mail").or(page.getByRole("alert")).first().waitFor();
+      await fits(page, `${tag}-recuperar-enviado`);
+    }
+    await page.goto(`${BASE}/redefinir-senha`);
+    await page.waitForLoadState("networkidle");
+    await fits(page, `${tag}-redefinir`);
+    await page.context().close();
+  }
+  assert.deepEqual(overflows.filter((o) => o.includes("publica")), []);
 });
 
 test("resultado geral: demais telas sem estouro a 360 px, sem segredo no console/URL e sem erro de página", () => {
