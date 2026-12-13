@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Módulo | `members` |
-| Entrega | Fase 05 |
+| Entrega | Fase 05 e 05.1 |
 | Rota | `/membros` |
-| Status | **Disponível** (Fase 05, 11/12/2026). Telas integradas às funções do banco (migration 009, aplicada no `lion-crm-dev`). Produção depende de autorização. |
+| Status | **Disponível** (Fase 05). **Fase 05.1 em andamento**: banco, Edge Function e serviços prontos no `lion-crm-dev`; faltam as telas, o E2E e o QA. Produção depende de autorização. |
 
 ## Objetivo
 
@@ -24,18 +24,29 @@ Gerenciar quem usa o CRM e com qual cargo comercial, sem duplicar a identidade d
 - Atalho para **Regras do funil** (só admin), que fica em `/funil/configuracoes` (ver [SALES-PIPELINE.md](SALES-PIPELINE.md)).
 - Responsáveis das oportunidades continuam vindo de `company_directory` (decisão do Arquiteto, Fase 05); depois de qualquer mudança aqui a lista de responsáveis do funil é recarregada.
 
+## Fase 05.1: membros independentes (backend)
+
+- Quatro cargos: vendedor, supervisor, gerente e administrador. Permissões no banco (ver [DATABASE.md](../DATABASE.md)).
+- Criar membro por e-mail: `createMember` devolve `created` (com senha provisória, mostrar uma vez e não guardar) ou `linked` (a conta já existia).
+- Nova senha provisória: `resetMemberPassword`, só quando `can_reset_password` for verdadeiro.
+- Primeiro acesso: com `must_change_password`, mostrar "Troque sua senha" e usar `changeProvisionalPassword(nova)`. Até lá os dados vêm vazios.
+- Apoio para as telas em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`.
+- **Falta nas telas**: elas ainda testam `commercial_role === "admin"` (funil, regras do funil, membros) e o resumo só conta administradores e vendedores.
+
+A descrição de telas acima é a da Fase 05.
+
 ## Regras de negócio
 
-- Identidade (nome, e-mail, telefone, foto) vem de `auth.users`/`public.profiles` — não é copiada
-- Só pode ser membro quem tem vínculo com a empresa em `public.user_companies`
+- E-mail vem de `auth.users` e foto de `public.profiles`; o **nome** do membro fica em `crm.members`
+- Não precisa de vínculo em `public.user_companies`: conta nova ou existente entra como membro
 - Cargo do Lion Systems **não** concede cargo comercial (mapeamento explícito, ver `src/core/shared/roles.ts`)
-- Membro inativo, vínculo inativo ou perfil bloqueado = sem acesso (RLS)
+- Membro inativo, troca de senha pendente ou perfil bloqueado/excluído = sem acesso (RLS)
 - Primeiro admin criado por `crm.bootstrap_admin` (service_role)
 - Sem matriz de permissões nesta fase
 
 ## Estrutura de dados
 
-`crm.members`: empresa, usuário, `commercial_role`, cargo (`job_title`), ativo, criado por, datas. Detalhes em [DATABASE.md](../DATABASE.md).
+`crm.members`: empresa, usuário, nome, `commercial_role`, cargo (`job_title`), ativo, `must_change_password`, criado por, datas. `crm.member_accounts`: contas criadas pelo CRM. Detalhes em [DATABASE.md](../DATABASE.md).
 
 ## Organização do código
 
@@ -45,7 +56,7 @@ src/modules/members/
 ├── index.ts                          API pública (MembersPage, roleLabel, tipos)
 ├── types.ts                          tipos das funções do banco
 ├── domain/members.ts                 regras puras (cargo, último admin, resumo)
-├── services/members-service.ts       funções do banco (list_company_members, add_member...)
+├── services/members-service.ts       funções do banco e da Edge Function crm-members
 ├── hooks/use-members.ts              React Query + mensagens de erro em português
 ├── components/
 │   ├── members-summary.tsx           contagens da equipe
@@ -63,28 +74,28 @@ Componentes do design system usados: `Card`, `Badge`, `Avatar`, `Button`, `Dialo
 
 ## Integrações
 
-Lê `public.profiles` e `public.user_companies` (somente leitura).
+Lê `public.profiles` e `public.user_companies` (somente leitura). Edge Function `crm-members` (`supabase/functions/`).
 
 ## Dependências
 
-Usuário precisa existir no Lion Systems (mesmo Supabase Auth).
+Supabase Auth compartilhado com o Lion Systems. O usuário **não** precisa existir no Lion Systems.
 
 ## Funcionalidades futuras
 
-- Convite de novos usuários por servidor
-- Matriz de permissões
+- Matriz de permissões (além dos 4 cargos)
 - Metas por vendedor (registradas no [FUTURE.md](../../FUTURE.md))
 
 ## Testes
 
 - Banco: `supabase/tests/` (isolamento, vendedor sem gestão, último admin) e `test:remote` no dev.
-- Domínio: `tests/` (cargo, último admin, resumo).
+- Fase 05.1: `supabase/tests/crm-roles.test.ts` (negativos por cargo) e `crm-members-function.test.ts` (função com Auth falso).
+- Domínio: `tests/` e `supabase/tests/members-domain.test.ts` (cargos, último admin, resumo).
 - Navegação: `tests/navigation.test.ts` (módulo disponível, rota `/membros`).
 - Tela conferida em navegador contra o dev em 11/12/2026 (ver histórico).
 
 ## Pendências
 
-- E2E de membros com login real (admin e vendedor): a cargo do QA.
+- Fase 05.1: telas (Frontend) e E2E dos 4 cargos (QA). Os E2E atuais supõem que "inativo" é o vínculo inativo no Lion Systems, o que não vale mais.
 - Regra do último administrador conferida no banco; na tela a prévia depende de haver um só administrador efetivo.
 
 ## Histórico de alterações
@@ -93,3 +104,4 @@ Usuário precisa existir no Lion Systems (mesmo Supabase Auth).
 |---|---|
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-11 | Fase 05 (Frontend): tela `/membros` com lista (tabela/cartões), resumo, incluir, editar, ativar/desativar com confirmação, regra do último administrador e selo de falta de vínculo; vendedor em modo leitura. Conferida no navegador contra o dev em claro, escuro e celular (375 px) como administrador. |
+| 2026-12-12 | Fase 05.1 (Backend): membros independentes, 4 cargos no RLS, senha provisória e Edge Function `crm-members`. Migrations 011 e 012 no dev. |

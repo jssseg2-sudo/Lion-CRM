@@ -6,6 +6,13 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 05.1 — Membros independentes (backend; telas ainda não):**
+  - Cargos vendedor, supervisor, gerente e administrador com permissões no RLS; vendedor vê e altera só o próprio.
+  - Acesso sem depender de `user_companies`; nome do membro em `crm.members`.
+  - Edge Function `crm-members`: cria o login com senha provisória (ou vincula conta existente) e gera nova senha; troca obrigatória no primeiro acesso.
+  - Migrations 011 (`20261212120000_crm_independent_members_phase051.sql`) e 012 (`20261212120100_crm_rls_by_role_phase051.sql`), aplicadas só no dev; função publicada só no dev.
+  - Totais: 236 testes unitários+banco e 44 remotos.
+
 - **Fase 05 — Membros + Configurações do funil**, integrada ao banco:
   - Tela `/membros`: lista (tabela no computador, cartões no celular) com resumo, incluir membro (entre quem tem vínculo ativo com a empresa), editar cargo comercial e cargo, ativar/desativar com confirmação, selo "Sem vínculo no Lion Systems". Vendedor vê só leitura e sem e-mails.
   - Regra do último administrador: não é possível desativar, rebaixar ou excluir o único admin efetivo (banco e tela).

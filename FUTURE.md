@@ -21,11 +21,11 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 | Documentos do cliente (arquivos) | clients | Guardar RG, conta de luz, contrato social | Supabase Storage com RLS por empresa | Bucket privado `crm-client-files` | P3 | planejado |
 | Seletores segmentados com navegação por setas | design system | Acessibilidade dos grupos "Ativos/Arquivados", "PF/PJ" e foco rápido do funil | — | `RadioGroup`/`ToggleGroup` do Base UI no design system | P3 | planejado |
 | Revalidar documentos antigos | clients | Achar CPF/CNPJ inválidos gravados antes da Fase 04 | Migration 008 | Consulta com `crm.is_valid_cpf_cnpj()` (a regra só vale ao criar/alterar o documento); rodar antes de aplicar a 008 em produção | P2 | planejado |
-| Convite de novos usuários | members | Incluir alguém que ainda não tem conta | Fluxo de cadastro do Lion Systems | Precisa de função de servidor (não usar service_role no front) | P3 | em análise |
+| Convite de novos usuários | members | Incluir alguém que ainda não tem conta | Fluxo de cadastro do Lion Systems | Edge Function `crm-members` (Fase 05.1) cria o login com senha provisória | P3 | backend pronto no dev, falta a tela |
 | Calendário mês/semana/dia | calendar | Atividades comerciais | Atividades | `crm.activities` (já existe) | P2 | planejado |
 | Dashboard comercial com filtros | reports | Indicadores reais | Funil, clientes, atividades | Views/RPCs agregadas no schema crm | P2 | planejado |
 | Exportação CSV e relatórios semanais/mensais | reports | Controle comercial | Dashboard | Geração no cliente a partir de consultas reais | P2 | planejado |
-| Matriz de permissões | members | Regras finas de acesso | Fase 08 | Evolução de `crm.members` | P3 | planejado |
+| Matriz de permissões | members | Regras finas de acesso | Fase 08 | Evolução de `crm.members` (os 4 cargos fixos entraram na Fase 05.1) | P3 | planejado |
 
 ## Módulos futuros (somente planejamento)
 
