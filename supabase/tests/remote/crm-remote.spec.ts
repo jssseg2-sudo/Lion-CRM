@@ -20,7 +20,9 @@ import {
   CalendarError, completeCalendarActivity, createCalendarActivity, editCalendarActivity, fetchCalendarActivities,
   fetchOverdueActivities, rescheduleCalendarActivity, reopenCalendarActivity,
 } from "../../../src/modules/calendar/services/calendar-service.ts";
-import { fortalezaDay, isActivityOverdue } from "../../../src/modules/calendar/domain/calendar.ts";
+import { fortalezaDay, isActivityOverdue, periodBounds } from "../../../src/modules/calendar/domain/calendar.ts";
+import { reportPeriod } from "../../../src/modules/reports/domain/report.ts";
+import { fetchReport, ReportError } from "../../../src/modules/reports/services/report-service.ts";
 
 const env = process.env;
 const URL = env.VITE_SUPABASE_URL ?? "";
@@ -685,4 +687,127 @@ test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negó
   await rescheduleCalendarActivity(A, done, "2019-06-02T10:00:00-03:00", cal(users.adminA));
   await give(users.sellerA);
   await rescheduleCalendarActivity(A, done, "2019-06-03T10:00:00-03:00", cal(users.sellerA));
+});
+
+/**
+ * Conferência da Fase 07a: os mesmos números somados aqui, a partir das linhas
+ * que o RLS entrega a quem está logado, sem usar as funções de relatório.
+ */
+async function handCount(u: U, company: string, from: string, to: string) {
+  const { start, end } = periodBounds(from, to);
+  const inPeriod = (at: string | null) => at !== null && Date.parse(at) >= Date.parse(start) && Date.parse(at) < Date.parse(end);
+  const all = async <T,>(table: string, columns: string) => {
+    const r = await db(u).from(table).select(columns).eq("company_id", company).order("id").range(0, 999);
+    assert.equal(r.error, null, r.error?.message);
+    assert.ok(r.data!.length < 1000, `${table}: passou de 1000 linhas, a conferência precisa paginar`);
+    return r.data as unknown as T[];
+  };
+  type Deal = {
+    id: string; client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
+    won_at: string | null; lost_at: string | null; last_movement_at: string; archived_at: string | null;
+  };
+  const deals = await all<Deal>("opportunities",
+    "id, client_id, stage_id, estimated_value, created_at, won_at, lost_at, last_movement_at, archived_at");
+  const stages = new Map((await all<{ id: string; stage_type: string; stage_key: string | null }>(
+    "pipeline_stages", "id, stage_type, stage_key")).map((x) => [x.id, x]));
+  const tasks = await all<{ opportunity_id: string | null; client_id: string | null; due_at: string; completed_at: string | null }>(
+    "activities", "opportunity_id, client_id, due_at, completed_at");
+  const gone = new Set((await all<{ id: string; archived_at: string | null }>("clients", "id, archived_at"))
+    .filter((x) => x.archived_at).map((x) => x.id));
+  const hidden = new Set(deals.filter((d) => d.archived_at || gone.has(d.client_id)).map((d) => d.id));
+  const settings = await db(u).from("company_settings").select("stalled_days, proposal_stage_keys").eq("company_id", company).maybeSingle();
+  assert.equal(settings.error, null, settings.error?.message);
+  const days = settings.data?.stalled_days ?? 7;
+  const keys: string[] = settings.data?.proposal_stage_keys ?? ["proposal_drafting", "proposal_sent"];
+
+  const live = deals.filter((d) => !d.archived_at);
+  const type = (d: Deal) => stages.get(d.stage_id)!.stage_type;
+  const open = live.filter((d) => type(d) === "open");
+  const won = live.filter((d) => type(d) === "won" && inPeriod(d.won_at));
+  const lost = live.filter((d) => type(d) === "lost" && inPeriod(d.lost_at));
+  const sum = (list: Deal[]) => Math.round(list.reduce((t, d) => t + Number(d.estimated_value ?? 0), 0) * 100) / 100;
+  const visible = tasks.filter((t) => !hidden.has(t.opportunity_id!) && !gone.has(t.client_id!));
+  return {
+    now: {
+      open_count: open.length,
+      open_value: sum(open),
+      proposal_count: open.filter((d) => keys.includes(stages.get(d.stage_id)!.stage_key ?? "")).length,
+      stalled_count: open.filter((d) => Date.now() - Date.parse(d.last_movement_at) >= days * 86_400_000).length,
+      stalled_days: days,
+      overdue_count: visible.filter((t) => isActivityOverdue(t)).length,
+    },
+    in_period: {
+      new_count: live.filter((d) => inPeriod(d.created_at)).length,
+      won_count: won.length,
+      won_value: sum(won),
+      lost_count: lost.length,
+      conversion_rate: won.length + lost.length ? Number((won.length / (won.length + lost.length)).toFixed(4)) : null,
+      done_count: visible.filter((t) => inPeriod(t.completed_at)).length,
+    },
+  };
+}
+
+test("fase07a: relatório bate com a conferência e o vendedor só soma o que é dele", async () => {
+  const api = (u: U) => db(u) as NonNullable<Parameters<typeof fetchReport>[1]>;
+  const today = fortalezaDay(new Date().toISOString());
+  const month = reportPeriod("month", today);
+  const report = (u: U, ownerId?: string) => fetchReport({ companyId: A, ...month, ownerId }, api(u));
+  const before = await report(users.sellerA);
+  const beforeAdmin = await report(users.adminA);
+
+  // O vendedor ganha um negócio, perde outro e deixa uma tarefa atrasada; o admin ganha um que não é dele.
+  const stages = await db(users.sellerA).from("pipeline_stages").select("id, stage_type, position").eq("company_id", A).order("position");
+  assert.equal(stages.error, null, stages.error?.message);
+  const stageOf = (type: string) => stages.data!.find((x) => x.stage_type === type)!.id as string;
+  const newDeal = async (u: U, title: string, value: number, to: "won" | "lost") => {
+    const made = await db(u).rpc("create_opportunity", {
+      p_company_id: A, p_client_id: null, p_client: { name: `${title} ${RUN}`, client_type: "pf" },
+      p_opportunity: { title: `${title} ${RUN}`, estimated_value: String(value) },
+    });
+    assert.equal(made.error, null, made.error?.message);
+    const row = made.data as { id: string; client_id: string };
+    const moved = await db(u).rpc("move_opportunity", {
+      p_opportunity_id: row.id, p_to_stage_id: stageOf(to), p_expected_stage_id: stageOf("open"),
+      p_lost_reason: to === "lost" ? `Motivo ${RUN}` : null, p_note: null,
+    });
+    assert.equal(moved.error, null, moved.error?.message);
+    return row;
+  };
+  const sold = await newDeal(users.sellerA, "Ganho", 1234.56, "won");
+  await newDeal(users.sellerA, "Perdido", 500, "lost");
+  await newDeal(users.adminA, "Do admin", 9000, "won");
+  const late = await db(users.sellerA).from("activities").insert({
+    company_id: A, opportunity_id: sold.id, client_id: sold.client_id, activity_type: "call",
+    title: `Atrasada ${RUN}`, due_at: "2019-07-01T10:00:00-03:00",
+  }).select("id");
+  assert.equal(late.error, null, late.error?.message);
+
+  for (const u of [users.sellerA, users.adminA]) {
+    const { now, in_period } = await report(u);
+    assert.deepEqual({ now, in_period }, await handCount(u, A, month.from, month.to), u.email);
+  }
+
+  const mine = await report(users.sellerA);
+  const delta = (key: "new_count" | "won_count" | "won_value" | "lost_count", a = mine, b = before) =>
+    Math.round((a.in_period[key] - b.in_period[key]) * 100) / 100;
+  assert.deepEqual([delta("new_count"), delta("won_count"), delta("won_value"), delta("lost_count")], [2, 1, 1234.56, 1]);
+  assert.equal(mine.now.overdue_count - before.now.overdue_count, 1);
+  assert.deepEqual(mine.sellers.map((x) => x.user_id), [users.sellerA.id]);
+  assert.deepEqual(mine.loss_reasons.filter((x) => x.reason.includes(RUN)).map((x) => [x.lost_count, x.lost_value]), [[1, 500]]);
+
+  const team = await report(users.adminA);
+  assert.deepEqual([delta("won_count", team, beforeAdmin), delta("won_value", team, beforeAdmin)], [2, 10234.56]);
+  assert.equal(team.sellers.find((x) => x.user_id === users.sellerA.id)!.won_value, mine.in_period.won_value);
+  assert.equal(Math.round(team.sellers.reduce((t, x) => t + x.won_value, 0) * 100) / 100, team.in_period.won_value);
+  assert.deepEqual((await report(users.adminA, users.sellerA.id)).in_period, mine.in_period);
+
+  const other = await report(users.sellerA, users.adminA.id);
+  assert.deepEqual([other.in_period.won_value, other.now.open_count, other.sellers, other.loss_reasons], [0, 0, [], []]);
+  for (const u of [users.adminB, users.noMember, users.inactive]) {
+    await assert.rejects(report(u), (e) => e instanceof ReportError && /não tem permissão/.test(e.message), u.email);
+  }
+  const anon = await mk().schema("crm").rpc("report_overview", { p_company_id: A, p_from: month.from, p_to: month.to });
+  assert.ok(anon.error, "anon não pode consultar");
+  await assert.rejects(fetchReport({ companyId: A, from: month.to, to: month.from }, api(users.adminA)),
+    (e) => e instanceof ReportError && /anterior ao início/.test(e.message));
 });

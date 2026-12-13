@@ -24,6 +24,12 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 07a — dados dos Relatórios (sem tela):**
+  - Funções `crm.report_*` (migration 017, aplicada só no dev): resumo de agora e do período, desempenho por vendedor e motivos de perda, numa chamada (`report_overview`).
+  - Vendedor só soma o que é dele; regras iguais às do Funil e do Calendário (D42).
+  - Serviço `fetchReport` e períodos prontos (`reportPeriod`) para as telas da 07b.
+  - Totais: 344 testes unitários+banco e 49 remotos.
+
 - **Fase 06b — Telas do Calendário:**
   - `/calendario` no menu, com Mês, Semana, Dia e Agenda; no celular abre a Agenda, no computador o Mês.
   - Cor e ícone por tipo, atrasadas em vermelho com aviso, concluídas esmaecidas.
