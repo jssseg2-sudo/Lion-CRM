@@ -4,9 +4,10 @@
  */
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { periodBounds } from "../../src/modules/calendar/domain/calendar.ts";
-import { applyCrmMigrations, asUser, createBaseDb, errorOf } from "./helpers/db.ts";
+import { applyCrmMigrations, asUser, createBaseDb, crmMigrationFiles, errorOf } from "./helpers/db.ts";
 
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
 const B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -190,5 +191,107 @@ describe("N1: reabrir tarefa concluída depois que o negócio passou", () => {
     assert.equal(await as("bruno", () => affected(reopen, [tasks["bruno-22h"]])), 1);
     assert.equal(await as("bruno", () => affected(complete, [tasks["so-cliente"]])), 1);
     assert.equal(await as("bruno", () => affected(reopen, [tasks["so-cliente"]])), 1);
+  });
+});
+
+describe("A1: datas fora da faixa (migration 015)", () => {
+  const impossible = ["-infinity", "infinity", "4000-01-01 00:00:00+00 BC", "20000-01-01 00:00:00+00",
+    "1999-12-31 23:59:59-03", "2101-01-01 00:00:00-03"];
+  const rejected = async (sql: string, params: unknown[], constraint: string) =>
+    assert.match((await errorOf(db.query(sql, params))) ?? "", new RegExp(constraint), `${constraint} ${params[0]}`);
+
+  test("cada coluna recusa; os extremos e o vazio passam", async () => {
+    const task = tasks["beto-manha"];
+    const deal = deals.beto;
+    for (const value of impossible) {
+      await rejected("update crm.activities set due_at = $1 where id = $2", [value, task], "activities_due_at_date_range");
+      await rejected("update crm.activities set completed_at = $1 where id = $2", [value, task], "activities_completed_at_date_range");
+      await rejected("update crm.opportunities set next_activity_at = $1 where id = $2", [value, deal.id], "opportunities_next_activity_at_date_range");
+      await rejected("update crm.opportunities set created_at = $1 where id = $2", [value, deal.id], "opportunities_created_at_date_range");
+      await rejected("update crm.clients set created_at = $1 where id = $2", [value, deal.client_id], "clients_created_at_date_range");
+      await rejected("update crm.clients set archived_at = $1 where id = $2", [value, deal.client_id], "clients_archived_at_date_range");
+      await rejected("insert into crm.notes (created_at, company_id, client_id, body) values ($1, $2, $3, 'x')",
+        [value, A, deal.client_id], "notes_created_at_date_range");
+    }
+    for (const value of ["-infinity", "infinity", "20000-01-01", "1999-12-31", "2101-01-01"]) {
+      await rejected("update crm.opportunities set expected_close_date = $1 where id = $2", [value, deal.id],
+        "opportunities_expected_close_date_date_range");
+    }
+    for (const value of ["2000-01-01 00:00:00-03", "2100-12-31 23:59:59-03"]) {
+      assert.equal(await affected("update crm.activities set completed_at = $1 where id = $2", [value, task]), 1);
+    }
+    assert.equal(await affected("update crm.activities set completed_at = null where id = $1", [task]), 1);
+  });
+
+  test("o vendedor não grava data impossível pela API; won_at, lost_at e movimento o gatilho ignora", async () => {
+    assert.match((await as("beto", () => errorOf(db.query(
+      "insert into crm.activities (company_id, client_id, activity_type, title, due_at) values ($1, $2, 'call', 'ruim', '-infinity')",
+      [A, deals.beto.client_id])))) ?? "", /activities_due_at_date_range/);
+    assert.equal(await as("beto", () => affected(
+      "update crm.opportunities set won_at = '-infinity', lost_at = 'infinity', last_movement_at = '-infinity' where id = $1",
+      [deals.beto.id])), 1);
+    assert.deepEqual(await one("select won_at, lost_at, isfinite(last_movement_at) ok from crm.opportunities where id = $1",
+      [deals.beto.id]), { won_at: null, lost_at: null, ok: true });
+  });
+
+  test("a migration conserta o que já estava fora antes de criar a restrição", async () => {
+    const old = await createBaseDb();
+    const files = crmMigrationFiles();
+    const cut = files.findIndex((f) => f.includes("crm_date_ranges"));
+    for (const file of files.slice(0, cut)) await old.exec(readFileSync(file, "utf8"));
+    await old.exec(`
+      insert into public.companies (id, name) values ('${A}', 'Empresa A');
+      insert into crm.clients (company_id, name, created_at, archived_at)
+        values ('${A}', 'Antigo', '-infinity', 'infinity');
+      insert into crm.activities (company_id, client_id, activity_type, title, due_at, completed_at)
+        select '${A}', id, 'call', t.title, t.due::timestamptz, t.done::timestamptz from crm.clients,
+          (values ('aberta', 'infinity', null), ('feita', '2020-01-01', '-infinity'), ('boa', '2020-02-02', null)) t(title, due, done)`);
+    for (const file of files.slice(cut)) await old.exec(readFileSync(file, "utf8"));
+    const result = await old.query<{ title: string; due_ok: boolean; done: boolean }>(
+      `select title, due_at between '2000-01-01' and '2101-01-01' due_ok, completed_at is not null done
+         from crm.activities order by title`);
+    assert.deepEqual(result.rows, [
+      { title: "aberta", due_ok: true, done: false },
+      { title: "boa", due_ok: true, done: false },
+      { title: "feita", due_ok: true, done: true },
+    ]);
+    const client = await old.query("select isfinite(created_at) a, isfinite(archived_at) b from crm.clients");
+    assert.deepEqual(client.rows, [{ a: true, b: true }]);
+    await old.close();
+  });
+});
+
+describe("D38: tarefa concluída de negócio que passou não muda", () => {
+  let task: string;
+  const give = (to: User) => as("alice", () => affected("update crm.opportunities set owner_id = $2 where id = $1", [deals.bruno.id, U[to]]));
+  const edits = ["title = 'outro'", "description = 'outra'", "due_at = now()", "activity_type = 'other'",
+    "completed_at = now()", "title = title"];
+  const tryEdit = (user: User, set: string) => as(user, () => errorOf(db.query(`update crm.activities set ${set} where id = $1`, [task])));
+  const snapshot = () => one("select title, description, due_at, activity_type, completed_at from crm.activities where id = $1", [task]);
+
+  before(async () => {
+    await give("bruno");
+    task = (await as("bruno", () => one<{ id: string }>(
+      `insert into crm.activities (company_id, opportunity_id, client_id, activity_type, title, due_at, completed_at)
+       values ($1, $2, $3, 'call', 'fechada', now(), now()) returning id`, [A, deals.bruno.id, deals.bruno.client_id]))).id;
+    assert.equal(await tryEdit("bruno", "title = 'ainda sou dono'"), null);
+    await give("beto");
+  });
+
+  test("o antigo vendedor não altera nada", async () => {
+    const before = await snapshot();
+    for (const set of edits) assert.match((await tryEdit("bruno", set)) ?? "", /passou para outra pessoa/, set);
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  test("supervisor, gerente e admin alteram", async () => {
+    for (const user of ["sara", "marta", "alice"] as const) {
+      assert.equal(await as(user, () => affected("update crm.activities set title = $2 where id = $1", [task, `por ${user}`])), 1, user);
+    }
+  });
+
+  test("com o negócio de volta, o vendedor altera", async () => {
+    await give("bruno");
+    assert.equal(await tryEdit("bruno", "description = 'voltou'"), null);
   });
 });

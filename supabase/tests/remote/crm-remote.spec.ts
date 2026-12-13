@@ -642,3 +642,47 @@ test("fase06a.1: atividade só com cliente, atrasadas antigas e reabrir depois d
   await give(users.sellerA);
   await reopenCalendarActivity(A, task, cal(users.sellerA));
 });
+
+test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negócio passado fica travada", async () => {
+  const seller = db(users.sellerA);
+  const cal = (u: U) => db(u) as NonNullable<Parameters<typeof fetchCalendarActivities>[1]>;
+  const client = await seller.from("clients").insert({ company_id: A, name: `Datas ${RUN}`, client_type: "pf" }).select("id").single();
+  assert.equal(client.error, null, client.error?.message);
+  const clientId = client.data!.id as string;
+  const st = await seller.from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await seller.from("opportunities")
+    .insert({ company_id: A, client_id: clientId, stage_id: st.data!.id, title: `Datas ${RUN}` }).select("id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+
+  // A1: direto pela API, como no relatório do QA.
+  const task = { company_id: A, opportunity_id: opp.data!.id, client_id: clientId, activity_type: "call", title: `Datas ${RUN}` };
+  for (const due_at of ["-infinity", "infinity", "4000-01-01 00:00:00+00 BC", "20000-01-01T00:00:00Z"]) {
+    for (const row of [{ ...task, due_at }, { ...task, due_at: "2019-06-01T10:00:00-03:00", completed_at: due_at }]) {
+      const r = await seller.from("activities").insert(row).select("id");
+      assert.match(r.error?.message ?? "", /_date_range/, `aceitou ${due_at}`);
+    }
+    for (const patch of [{ next_activity_at: due_at }, { created_at: due_at }]) {
+      const r = await seller.from("opportunities").update(patch).eq("id", opp.data!.id).select("id");
+      assert.match(r.error?.message ?? "", /_date_range/, `aceitou ${Object.keys(patch)} ${due_at}`);
+    }
+  }
+  const close = await seller.from("opportunities").update({ expected_close_date: "20000-01-01" }).eq("id", opp.data!.id).select("id");
+  assert.match(close.error?.message ?? "", /_date_range/);
+
+  // D38: concluída num negócio que passou para outra pessoa.
+  const done = await createCalendarActivity(
+    { companyId: A, opportunityId: opp.data!.id, type: "call", title: `Feita ${RUN}`, dueAt: "2019-06-01T10:00:00-03:00" }, cal(users.sellerA));
+  await completeCalendarActivity(A, done, cal(users.sellerA));
+  const give = async (owner: U) => assert.equal(
+    (await db(users.adminA).from("opportunities").update({ owner_id: owner.id }).eq("id", opp.data!.id)).error, null);
+  await give(users.adminA);
+  const locked = (e: unknown) => e instanceof CalendarError && /passou para outra pessoa/.test(e.message);
+  await assert.rejects(rescheduleCalendarActivity(A, done, "2019-06-02T10:00:00-03:00", cal(users.sellerA)), locked);
+  for (const patch of [{ title: `Mudada ${RUN}` }, { description: "mudada" }]) {
+    const r = await seller.from("activities").update(patch).eq("id", done).select("id");
+    assert.equal(r.error?.hint, "done_task_locked", Object.keys(patch)[0]);
+  }
+  await rescheduleCalendarActivity(A, done, "2019-06-02T10:00:00-03:00", cal(users.adminA));
+  await give(users.sellerA);
+  await rescheduleCalendarActivity(A, done, "2019-06-03T10:00:00-03:00", cal(users.sellerA));
+});

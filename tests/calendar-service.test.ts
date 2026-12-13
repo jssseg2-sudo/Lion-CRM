@@ -1,10 +1,12 @@
 /** Fase 06a: o serviço do calendário com um banco de mentira (confere o que ele pede e o que devolve). */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { createClient } from "@supabase/supabase-js";
 import {
   CalendarError, completeCalendarActivity, createCalendarActivity, editCalendarActivity, fetchCalendarActivities,
-  fetchOverdueActivities, OVERDUE_LIMIT, PAGE_SIZE, rescheduleCalendarActivity, reopenCalendarActivity,
+  fetchOverdueActivities, OFFLINE_MESSAGE, OVERDUE_LIMIT, PAGE_SIZE, rescheduleCalendarActivity, reopenCalendarActivity,
 } from "../src/modules/calendar/services/calendar-service.ts";
+import { addActivity, PipelineError } from "../src/modules/sales-pipeline/services/pipeline-service.ts";
 
 type Call = [string, ...unknown[]];
 type Answer = { data?: unknown; error?: { message: string; code?: string } | null; count?: number };
@@ -220,5 +222,96 @@ describe("criar atividade", () => {
     const message = "Este negócio passou para outra pessoa";
     const { db } = fakeDb(() => ({ error: { message, code: "42501", hint: "reopen_not_allowed" } as { message: string; code: string } }));
     await assert.rejects(reopenCalendarActivity("emp", "a1", db), (e) => e instanceof CalendarError && e.message === message);
+  });
+});
+
+describe("faixa de datas (A1)", () => {
+  const bad = ["1999-12-31T23:59:00-03:00", "2101-01-01T00:00:00-03:00"];
+  const range = /entre 01\/01\/2000 e 31\/12\/2100/;
+
+  test("criar e mudar data recusam antes de chamar o banco", async () => {
+    const { db, queries } = fakeDb(() => ({}));
+    for (const dueAt of bad) {
+      await assert.rejects(createCalendarActivity({ companyId: "emp", clientId: "c1", type: "call", title: "Ligar", dueAt }, db), range);
+      await assert.rejects(rescheduleCalendarActivity("emp", "a1", dueAt, db), range);
+    }
+    for (const dueAt of ["infinity", "-infinity", "20000-01-01T00:00:00Z"]) {
+      await assert.rejects(rescheduleCalendarActivity("emp", "a1", dueAt, db), /inválidas/);
+    }
+    assert.equal(queries.length, 0);
+  });
+
+  test("os dois extremos da faixa são aceitos", async () => {
+    const { db } = fakeDb(() => ({ data: [{ id: "a1" }] }));
+    await rescheduleCalendarActivity("emp", "a1", "2000-01-01T00:00:00-03:00", db);
+    await rescheduleCalendarActivity("emp", "a1", "2100-12-31T23:59:00-03:00", db);
+  });
+
+  test("addActivity (funil) também recusa, sem precisar de banco", async () => {
+    for (const dueAt of [...bad, "infinity", "ontem"]) {
+      await assert.rejects(addActivity({
+        companyId: "emp", opportunityId: "o1", clientId: "c1", type: "call", title: "Ligar",
+        description: null, dueAt, ownerId: null, completed: false,
+      }), (e) => e instanceof PipelineError && range.test(e.message));
+    }
+  });
+});
+
+describe("mensagens de erro (B1)", () => {
+  const failing = (error: { message: string; code?: string; hint?: string }) => fakeDb(() => ({ error })).db;
+  const message = async (error: { message: string; code?: string; hint?: string }) => {
+    try {
+      await reopenCalendarActivity("emp", "a1", failing(error));
+    } catch (e) {
+      assert.ok(e instanceof CalendarError);
+      return e.message;
+    }
+    assert.fail("deveria recusar");
+  };
+
+  test("falha de rede de cada navegador vira português", async () => {
+    for (const text of [
+      "TypeError: Failed to fetch", "TypeError: fetch failed", "TypeError: Load failed",
+      "TypeError: NetworkError when attempting to fetch resource.", "AbortError: This operation was aborted",
+    ]) {
+      assert.equal(await message({ message: text, code: "" }), OFFLINE_MESSAGE, text);
+    }
+  });
+
+  test("com o cliente real do Supabase e servidor fora do ar", async () => {
+    const db = createClient("http://127.0.0.1:9", "chave-publica-falsa").schema("crm") as unknown as Db;
+    await assert.rejects(rescheduleCalendarActivity("emp", "a1", "2026-12-15T10:00:00-03:00", db),
+      (e) => e instanceof CalendarError && e.message === OFFLINE_MESSAGE && e.code === "network");
+  });
+
+  test("outros textos em inglês não passam; os do CRM passam", async () => {
+    assert.match(await message({ message: 'new row violates check constraint "x"', code: "23514" }), /Tente de novo/);
+    assert.match(await message({ message: "JWT expired", code: "PGRST301" }), /sessão expirou/);
+    assert.match(await message({ message: "Bad Gateway" }), /Tente de novo/);
+    assert.match(await message({ message: 'violates check constraint "activities_due_at_date_range"', code: "23514" }), /31\/12\/2100/);
+    const owner = "O responsável precisa ser um membro comercial ativo da empresa";
+    assert.equal(await message({ message: owner, code: "23503" }), owner);
+    const locked = "Este negócio passou para outra pessoa: não dá para alterar";
+    assert.equal(await message({ message: locked, code: "42501", hint: "done_task_locked" }), locked);
+  });
+});
+
+describe("atrasadas: saber se ficou alguma de fora (B2)", () => {
+  const overdue = { companyId: "emp", before: "2026-12-15" };
+  const load = async (total: number) => {
+    const rows = Array.from({ length: total }, (_, i) => row({ id: `a${i}` }));
+    const { db } = fakeDb((c) => {
+      if (c[0][0] === "rpc") return team;
+      const range = c.find((x) => x[0] === "range")!;
+      return { data: rows.slice(range[1] as number, (range[2] as number) + 1), count: rows.length };
+    });
+    return fetchOverdueActivities(overdue, db, new Date("2026-12-20T12:00:00Z"));
+  };
+
+  test("com exatamente 200 não sobra nada; com 201 sobra", async () => {
+    for (const [total, shown, more] of [[0, 0, undefined], [200, 200, undefined], [201, 200, true]] as const) {
+      const result = await load(total);
+      assert.deepEqual([result.length, result.hasMore], [shown, more], String(total));
+    }
   });
 });

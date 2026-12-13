@@ -4,6 +4,7 @@
  * vendedor só as próprias; supervisor, gerente e admin, o time todo.
  */
 import { crmDb } from "../../../core/database/supabase.ts";
+import { DATE_RANGE_MESSAGE } from "../../../lib/datetime.ts";
 import { CalendarInputError, overdueLimit, parseDueAt, periodBounds, toActivityPatch } from "../domain/calendar.ts";
 import type { ActivityEdit, CalendarActivity, CalendarQuery, NewCalendarActivity, OverdueQuery } from "../types.ts";
 
@@ -16,12 +17,31 @@ export class CalendarError extends Error {
 }
 
 const NOT_FOUND = "Atividade não encontrada ou sem permissão.";
+export const OFFLINE_MESSAGE = "Sem conexão. Confira a internet e tente de novo.";
+const UNEXPECTED = "Não foi possível concluir a ação. Tente de novo.";
 
-function fail(error: { message: string; code?: string; hint?: string }): never {
-  // A recusa de reabrir já vem do banco com o motivo em português.
-  const generic = error.code === "42501" && error.hint !== "reopen_not_allowed";
-  const message = generic ? "Você não tem permissão para esta ação." : error.message;
-  throw new CalendarError(message, error.code);
+/** Falha de rede no Chrome, Firefox, Safari e Node (não chegou resposta do servidor). */
+const NETWORK_ERROR = /failed to fetch|fetch failed|networkerror|load failed|aborterror|timeouterror/i;
+/** Recusas que o banco já explica em português (gatilho da tarefa concluída). */
+const EXPLAINED = ["reopen_not_allowed", "done_task_locked"];
+
+type DbError = { message: string; code?: string; hint?: string };
+
+/** Nunca repassa texto técnico em inglês: só o que o próprio CRM escreveu em português. */
+function friendlyMessage({ message, code = "", hint = "" }: DbError) {
+  if (NETWORK_ERROR.test(message)) return OFFLINE_MESSAGE;
+  if (EXPLAINED.includes(hint)) return message;
+  if (message.includes("_date_range")) return DATE_RANGE_MESSAGE;
+  if (code === "42501") return "Você não tem permissão para esta ação.";
+  if (code.startsWith("PGRST30")) return "Sua sessão expirou. Entre de novo.";
+  // Gatilhos do CRM (ex.: responsável inativo). As mensagens nativas do Postgres têm "violates".
+  if ((code === "23503" || code === "23514") && !message.includes("violates")) return message;
+  return UNEXPECTED;
+}
+
+function fail(error: DbError): never {
+  const code = NETWORK_ERROR.test(error.message) ? "network" : error.code;
+  throw new CalendarError(friendlyMessage(error), code);
 }
 
 // Só o que a tela mostra: nada de telefone, documento ou endereço do cliente.
@@ -92,18 +112,28 @@ export async function fetchCalendarActivities(query: CalendarQuery, db: CrmDb = 
   return toActivities(query.companyId, readRows(select), db);
 }
 
+/** Lista de atrasadas. `hasMore` só vem (true) quando ficou alguma de fora do limite. */
+export type OverdueActivities = CalendarActivity[] & { hasMore?: true };
+
 /**
  * Atrasadas anteriores ao dia `before` (para a Agenda não esconder pendência antiga):
  * sem conclusão, com data já vencida e antes de 00:00 de Fortaleza desse dia.
- * No máximo OVERDUE_LIMIT, das mais antigas para as mais novas.
+ * No máximo OVERDUE_LIMIT, das mais antigas para as mais novas; lê uma a mais
+ * para saber se sobrou alguma (`hasMore`).
  */
-export async function fetchOverdueActivities(query: OverdueQuery, db: CrmDb = crmDb(), now: Date = new Date()): Promise<CalendarActivity[]> {
+export async function fetchOverdueActivities(query: OverdueQuery, db: CrmDb = crmDb(), now: Date = new Date()): Promise<OverdueActivities> {
   const limit = overdueLimit(query.before, now);
   const select = () => {
     const q = activitiesOf(query.companyId, db).is("completed_at", null).lt("due_at", limit);
     return query.ownerId ? q.eq("owner_id", query.ownerId) : q;
   };
-  return toActivities(query.companyId, readRows(select, OVERDUE_LIMIT), db);
+  const rows = readRows(select, OVERDUE_LIMIT + 1);
+  const [items, found] = await Promise.all([
+    toActivities(query.companyId, rows.then((all) => all.slice(0, OVERDUE_LIMIT)), db) as Promise<OverdueActivities>,
+    rows,
+  ]);
+  if (found.length > OVERDUE_LIMIT) items.hasMore = true;
+  return items;
 }
 
 /**
