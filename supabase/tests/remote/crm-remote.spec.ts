@@ -465,3 +465,35 @@ test("fase051 função crm-members: recusa sem sessão, vendedor, dados inválid
   const member = await db(users.adminA).from("members").select("id").eq("company_id", A).eq("user_id", users.sellerA.id!).single();
   assert.deepEqual(await call(users.adminA.c!, { action: "reset_password", memberId: member.data!.id }), [409, "reset_not_allowed"]);
 });
+test("fase051 QA: tarefas acompanham o negócio, sem INSERT direto e marca de senha escondida", async () => {
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const opp = await db(users.sellerA).from("opportunities")
+    .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Duas etapas ${RUN}` }).select("id").single();
+  assert.equal(opp.error, null, opp.error?.message);
+  created.opps.push(opp.data!.id);
+  const task = await db(users.sellerA).from("activities")
+    .insert({ company_id: A, client_id: cA, opportunity_id: opp.data!.id, activity_type: "call", title: `Ligar ${RUN}`, due_at: new Date().toISOString() })
+    .select("id").single();
+  assert.equal(task.error, null, task.error?.message);
+
+  const assign = async (owner: string | null) =>
+    assert.equal((await db(users.adminA).from("opportunities").update({ owner_id: owner }).eq("id", opp.data!.id)).error, null);
+  const ownerNow = async () => (await db(users.adminA).from("activities").select("owner_id").eq("id", task.data!.id).single()).data!.owner_id;
+  await assign(null);
+  assert.equal(await ownerNow(), null);
+  assert.equal((await db(users.sellerA).from("activities").select("id").eq("id", task.data!.id)).data!.length, 0);
+  await assign(users.adminA.id!);
+  assert.equal(await ownerNow(), users.adminA.id);
+
+  const insert = await db(users.adminA).from("members").insert({ company_id: A, user_id: users.noMember.id, commercial_role: "seller" });
+  assert.equal(insert.error?.code, "42501");
+  for (const u of [users.adminA, users.sellerA]) {
+    assert.equal((await db(u).from("members").select("must_change_password")).error?.code, "42501");
+  }
+  assert.equal((await db(users.sellerA).from("members").select("id,full_name")).error, null);
+  // Editar e ativar continuam funcionando pelas funções.
+  const edit = await db(users.adminA).rpc("update_member", { p_company_id: A, p_user_id: users.sellerA.id, p_commercial_role: "seller" });
+  assert.equal(edit.error, null, edit.error?.message);
+  const active = await db(users.adminA).rpc("set_member_active", { p_company_id: A, p_user_id: users.sellerA.id, p_is_active: true });
+  assert.equal(active.error, null, active.error?.message);
+});

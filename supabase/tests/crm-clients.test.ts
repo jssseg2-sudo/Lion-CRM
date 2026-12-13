@@ -58,9 +58,9 @@ before(async () => {
   await asUser(db, {}, async () => {
     await db.query("select crm.bootstrap_admin($1, $2)", [A, U.alice]);
     await db.query("select crm.bootstrap_admin($1, $2)", [B, U.carla]);
+    await db.query("insert into crm.members (company_id, user_id, commercial_role, is_active) values ($1, $2, 'seller', true)", [A, U.bruno]);
   }, "service_role");
   await as("alice", async () => {
-    await db.query("insert into crm.members (company_id, user_id, commercial_role, is_active) values ($1, $2, 'seller', true)", [A, U.bruno]);
     await db.query("select crm.setup_company_defaults($1)", [A]);
   });
   await as("carla", () => db.query("select crm.setup_company_defaults($1)", [B]));

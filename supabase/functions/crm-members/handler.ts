@@ -103,6 +103,7 @@ function fromDb(error: DbError): Failure {
   if (error.hint === "already_member") return new Failure(409, "already_member", message);
   if (error.hint === "reset_not_allowed") return new Failure(409, "reset_not_allowed", message);
   if (error.hint === "member_inactive") return new Failure(409, "member_inactive", message);
+  if (error.hint === "email_not_confirmed") return new Failure(409, "email_not_confirmed", message);
   if (error.hint === "reserved_email") return new Failure(403, "reserved_email", message);
   if (error.code === "42501") return new Failure(403, "forbidden", message);
   if (error.code === "P0002") return new Failure(404, "member_not_found", message);

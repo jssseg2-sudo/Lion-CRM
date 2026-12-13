@@ -453,9 +453,9 @@ describe("3. último administrador", () => {
     assert.equal(off.error?.hint, "last_admin");
     const down = await crm().rpc("update_member", { p_company_id: A, p_user_id: adminId, p_commercial_role: "seller", p_job_title: null });
     assert.equal(down.error?.code, "PT409");
-    const direct = await crm().from("members").update({ is_active: false }).eq("company_id", A).eq("user_id", adminId).select();
+    const direct = await crm().from("members").update({ is_active: false }).eq("company_id", A).eq("user_id", adminId).select("id");
     assert.ok(direct.error, "UPDATE direto em crm.members desativou o último admin");
-    const del = await crm().from("members").delete().eq("company_id", A).eq("user_id", adminId).select();
+    const del = await crm().from("members").delete().eq("company_id", A).eq("user_id", adminId).select("id");
     assert.ok(del.error || (del.data ?? []).length === 0, "DELETE direto removeu o último admin");
     assert.equal((await byId(adminId)).is_active, true);
     assert.equal((await byId(adminId)).commercial_role, "admin");

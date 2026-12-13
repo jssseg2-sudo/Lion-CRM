@@ -107,7 +107,7 @@ describe("vendedor chamando funções de admin direto pela API", () => {
 
   test("auto-promoção por PATCH direto em crm.members não altera nada (RLS)", async () => {
     const s = users.sellerA;
-    const r = await crm(s).from("members").update({ commercial_role: "admin" }).eq("company_id", A).eq("user_id", s.id).select();
+    const r = await crm(s).from("members").update({ commercial_role: "admin" }).eq("company_id", A).eq("user_id", s.id).select("id");
     assert.ok(r.error || (r.data ?? []).length === 0, "vendedor não pode alterar o próprio cargo comercial");
     const me = (await list(s, A)).data.find((m) => m.user_id === s.id);
     assert.equal(me?.commercial_role, "seller");
@@ -115,9 +115,9 @@ describe("vendedor chamando funções de admin direto pela API", () => {
 
   test("INSERT e DELETE diretos em crm.members são recusados para vendedor", async () => {
     const s = users.sellerA;
-    const ins = await crm(s).from("members").insert({ company_id: A, user_id: users.noMember.id, commercial_role: "admin", is_active: true }).select();
+    const ins = await crm(s).from("members").insert({ company_id: A, user_id: users.noMember.id, commercial_role: "admin", is_active: true }).select("id");
     assert.ok(ins.error || (ins.data ?? []).length === 0);
-    const del = await crm(s).from("members").delete().eq("company_id", A).eq("user_id", users.adminA.id).select();
+    const del = await crm(s).from("members").delete().eq("company_id", A).eq("user_id", users.adminA.id).select("id");
     assert.ok(del.error || (del.data ?? []).length === 0);
   });
 
@@ -190,7 +190,7 @@ describe("empresa B tentando mexer na empresa A", () => {
 
   test("admin da A não consegue plantar membro nem configuração na empresa B", async () => {
     const a = users.adminA;
-    const m = await crm(a).from("members").insert({ company_id: B, user_id: users.noMember.id, commercial_role: "admin", is_active: true }).select();
+    const m = await crm(a).from("members").insert({ company_id: B, user_id: users.noMember.id, commercial_role: "admin", is_active: true }).select("id");
     assert.ok(m.error || (m.data ?? []).length === 0, "admin da A inseriu membro na B");
     const s = await crm(a).from("company_settings").insert({ company_id: B, stalled_days: 1 }).select();
     assert.ok(s.error || (s.data ?? []).length === 0, "admin da A gravou configuração na B");
@@ -198,7 +198,7 @@ describe("empresa B tentando mexer na empresa A", () => {
 
   test("mudar company_id de um membro (levar a linha para a B) é recusado", async () => {
     const a = users.adminA;
-    const r = await crm(a).from("members").update({ company_id: B }).eq("company_id", A).eq("user_id", users.sellerA.id).select();
+    const r = await crm(a).from("members").update({ company_id: B }).eq("company_id", A).eq("user_id", users.sellerA.id).select("id");
     assert.ok(r.error || (r.data ?? []).length === 0, "company_id de membro foi alterado");
   });
 

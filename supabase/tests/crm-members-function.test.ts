@@ -191,6 +191,16 @@ describe("criar membro", () => {
     assert.equal(await rowsSeenBy(U.davi), 9);
   });
 
+  test("conta com e-mail nunca confirmado: 409 email_not_confirmed, sem vincular", async () => {
+    await db.query("insert into auth.users (id, email, encrypted_password, email_confirmed_at) values (gen_random_uuid(), 'pendente@teste.local', 'h', null)");
+    const used = passwords.length;
+    const r = await call("alice", create({ email: "pendente@teste.local" }));
+    assert.equal(r.http, 409);
+    assert.equal(r.body.error?.code, "email_not_confirmed");
+    assert.match(r.body.error?.message ?? "", /nunca foi confirmado/);
+    assert.equal(passwords.length, used);
+  });
+
   test("se o vínculo falhar, o login recém-criado é apagado", async () => {
     failRpc = "register_member";
     const r = await call("alice", create({ email: "falha@teste.local" }));

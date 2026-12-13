@@ -99,7 +99,7 @@ describe("senha provisória: antes da troca não se lê nem se grava nada", () =
     }
     nothing(await crm(s).from("clients").insert({ company_id: A, name: `[E2E] provisoria ${RUN}` }).select(), "inseriu cliente");
     refused(await crm(s).rpc("create_opportunity", { p_company_id: A, p_client_id: null, p_client: { name: "[E2E] x y" }, p_opportunity: { title: "[E2E] x y" } }), "criou negócio");
-    nothing(await crm(s).from("members").update({ must_change_password: false }).eq("user_id", s.id).select(), "desligou a marca de troca por PATCH");
+    nothing(await crm(s).from("members").update({ must_change_password: false }).eq("user_id", s.id).select("id"), "desligou a marca de troca por PATCH");
     const fn = await callMembers(s.c, { action: "create", companyId: A, email: `e2e-f051-nao-${RUN}@example.com`, fullName: "Nao Pode", role: "seller" });
     assert.equal(fn.status, 403);
   });
@@ -132,7 +132,7 @@ describe("cargos: ninguém passa do próprio limite", () => {
 
   test("ninguém se promove (PATCH, função do banco ou crm-members)", async () => {
     for (const s of [sellerA, supervisor, manager]) {
-      nothing(await crm(s).from("members").update({ commercial_role: "admin" }).eq("user_id", s.id).select(), `${s.role} virou admin por PATCH`);
+      nothing(await crm(s).from("members").update({ commercial_role: "admin" }).eq("user_id", s.id).select("id"), `${s.role} virou admin por PATCH`);
       refused(await crm(s).rpc("update_member", { p_company_id: A, p_user_id: s.id, p_commercial_role: "admin", p_job_title: null }), `${s.role} virou admin por RPC`);
       assert.equal((await memberOf(s.id)).commercial_role, s.role);
     }
@@ -143,7 +143,7 @@ describe("cargos: ninguém passa do próprio limite", () => {
       const c = await callMembers(manager.c, { action: "create", companyId: A, email: `e2e-f051-nao-${role}-${RUN}@example.com`, fullName: "Nao Pode", role });
       assert.deepEqual([c.status, c.code], [403, "forbidden"], `gerente criou ${role}`);
       refused(await crm(manager).rpc("add_member", { p_company_id: A, p_user_id: ZERO, p_commercial_role: role, p_job_title: null }), `add_member ${role}`);
-      nothing(await crm(manager).from("members").insert({ company_id: A, user_id: env.CRM_TEST_COMPANY_B, commercial_role: role }).select(), `INSERT ${role}`);
+      nothing(await crm(manager).from("members").insert({ company_id: A, user_id: env.CRM_TEST_COMPANY_B, commercial_role: role }).select("id"), `INSERT ${role}`);
     }
   });
 
@@ -155,9 +155,9 @@ describe("cargos: ninguém passa do próprio limite", () => {
       }
       refused(await crm(manager).rpc("set_member_active", { p_company_id: A, p_user_id: target.id, p_is_active: false }), `gerente desativou ${target.role}`);
       for (const patch of [{ commercial_role: "seller" }, { is_active: false }, { full_name: "Hack" }, { job_title: "hack" }]) {
-        nothing(await crm(manager).from("members").update(patch).eq("user_id", target.id).select(), `PATCH ${Object.keys(patch)[0]} em ${target.role}`);
+        nothing(await crm(manager).from("members").update(patch).eq("user_id", target.id).select("id"), `PATCH ${Object.keys(patch)[0]} em ${target.role}`);
       }
-      nothing(await crm(manager).from("members").delete().eq("user_id", target.id).select(), `DELETE de ${target.role}`);
+      nothing(await crm(manager).from("members").delete().eq("user_id", target.id).select("id"), `DELETE de ${target.role}`);
       const r = await callMembers(manager.c, { action: "reset_password", memberId: target.memberId });
       assert.deepEqual([r.status, r.code], [403, "forbidden"], `gerente gerou senha de ${target.role}`);
       assert.deepEqual(await memberOf(target.id), before_, `${target.role} mudou`);
@@ -167,7 +167,7 @@ describe("cargos: ninguém passa do próprio limite", () => {
   test("gerente não promove vendedor a gerente/admin", async () => {
     for (const role of ["admin", "manager"]) {
       refused(await crm(manager).rpc("update_member", { p_company_id: A, p_user_id: sellerB.id, p_commercial_role: role, p_job_title: null }), `RPC ${role}`);
-      nothing(await crm(manager).from("members").update({ commercial_role: role }).eq("user_id", sellerB.id).select(), `PATCH ${role}`);
+      nothing(await crm(manager).from("members").update({ commercial_role: role }).eq("user_id", sellerB.id).select("id"), `PATCH ${role}`);
     }
     assert.equal((await memberOf(sellerB.id)).commercial_role, "seller");
   });
@@ -366,7 +366,7 @@ describe("transferência de negócio", () => {
     assert.equal(rows(await crm(supervisor).from("opportunities").select("id").eq("id", opp.id)).length, 1);
   });
 
-  test("passar em duas etapas (sem responsável e depois outra pessoa) leva as tarefas abertas", { todo: "ACHADO médio: tarefas abertas ficam com o vendedor antigo" }, async () => {
+  test("passar em duas etapas (sem responsável e depois outra pessoa) leva as tarefas abertas", async () => {
     const opp = await deal(sellerA, "duas etapas");
     const open = await task(sellerA, opp, "[E2E] aberta");
     assert.equal((await crm(supervisor).from("opportunities").update({ owner_id: null }).eq("id", opp.id)).error, null);

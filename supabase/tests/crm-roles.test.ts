@@ -194,7 +194,7 @@ describe("supervisor vê tudo e passa negócios, mas não gerencia", () => {
       ["select crm.set_member_active($1, $2, false)", [A, U.bruno]],
     ] as const) assert.match(await denied("sara", sql, [...params]), /Apenas administradores/, sql);
     assert.match(await denied("sara", "insert into crm.members (company_id, user_id, commercial_role) values ($1, $2, 'seller')", [A, U.davi]),
-      /row-level security/);
+      /permission denied/);
     await as("sara", async () => {
       assert.equal(await affected("update crm.members set is_active = false where user_id = $1", [U.bruno]), 0);
       assert.equal(await affected("update crm.members set commercial_role = 'admin' where user_id = $1", [U.sara]), 0);
@@ -243,7 +243,7 @@ describe("gerente: só vendedor e supervisor", () => {
     for (const role of ["manager", "admin"]) {
       assert.match(await denied("marta", "select crm.add_member($1, $2, $3)", [A, U.davi, role]), /só podem cadastrar/, role);
       assert.match(await denied("marta", "insert into crm.members (company_id, user_id, commercial_role) values ($1, $2, $3)", [A, U.davi, role]),
-        /row-level security/, role);
+        /permission denied/, role);
       assert.match(await denied("marta", "select crm.update_member($1, $2, $3)", [A, U.bruno, role]), /só podem cadastrar/, role);
       assert.match(await denied("marta", "update crm.members set commercial_role = $2 where user_id = $1", [U.bruno, role]),
         /row-level security/, role);
@@ -343,5 +343,61 @@ describe("funções reservadas à Edge Function", () => {
       const anon = await asUser(db, null, () => errorOf(db.query(sql, [...params])), "anon");
       assert.match(anon ?? "", /permission denied/, sql);
     }
+  });
+});
+
+describe("correções do QA (migration 013)", () => {
+  const owner = async (id: string) =>
+    (await one<{ o: string | null }>("select owner_id::text as o from crm.activities where id = $1", [id])).o;
+  const assign = (dealId: string, userId: string | null) =>
+    as("sara", () => db.query("update crm.opportunities set owner_id = $2 where id = $1", [dealId, userId]));
+
+  test("M1: passando por 'sem responsável', as tarefas abertas acompanham o negócio", async () => {
+    const newTask = (title: string, completed: boolean) => as("beto", () => one<{ id: string }>(
+      `insert into crm.activities (company_id, opportunity_id, client_id, activity_type, title, due_at, completed_at)
+       values ($1, $2, $3, 'call', $4, now(), case when $5 then now() end) returning id`,
+      [A, betoDeal.id, betoDeal.client_id, title, completed]));
+    const open = (await newTask("aberta", false)).id;
+    const done = (await newTask("concluida", true)).id;
+
+    await assign(betoDeal.id, null);
+    assert.equal(await owner(open), null);
+    assert.equal(await owner(done), U.beto, "concluída fica com quem fez");
+    assert.equal(await as("beto", () => count("select 1 from crm.activities where id = $1", [open])), 0);
+    assert.equal(await as("sara", () => count("select 1 from crm.activities where id = $1", [open])), 1);
+
+    await assign(betoDeal.id, U.bruno);
+    assert.equal(await owner(open), U.bruno);
+    assert.equal(await as("bruno", () => count("select 1 from crm.activities where id = $1", [open])), 1);
+    assert.equal(await as("beto", () => count("select 1 from crm.activities where id = $1", [open])), 0);
+    await assign(betoDeal.id, U.beto);
+  });
+
+  test("M1: tarefa aberta que estava com outra pessoa também vai para o novo responsável", async () => {
+    const id = (await as("sara", () => one<{ id: string }>(
+      `insert into crm.activities (company_id, opportunity_id, client_id, owner_id, activity_type, title, due_at)
+       values ($1, $2, $3, $4, 'call', 'da supervisora', now()) returning id`,
+      [A, betoDeal.id, betoDeal.client_id, U.sara]))).id;
+    await assign(betoDeal.id, U.bruno);
+    assert.equal(await owner(id), U.bruno);
+    await assign(betoDeal.id, U.beto);
+  });
+
+  test("B4: ninguém logado inclui membro por INSERT direto", async () => {
+    for (const user of ["alice", "marta", "sara", "bruno"] as const) {
+      assert.match(await denied(user, "insert into crm.members (company_id, user_id, commercial_role) values ($1, $2, 'seller')", [A, U.davi]),
+        /permission denied/, user);
+    }
+  });
+
+  test("B5: a marca de senha provisória não é lida direto nem pelo histórico", async () => {
+    for (const user of ["alice", "marta", "sara", "bruno"] as const) {
+      assert.match(await denied(user, "select must_change_password from crm.members"), /permission denied/, user);
+      assert.match(await denied(user, "select * from crm.members"), /permission denied/, user);
+      assert.equal(await as(user, () => count("select 1 from crm.audit_log where changes ? 'must_change_password'")), 0, user);
+    }
+    assert.equal(await count("select 1 from crm.audit_log where changes ? 'must_change_password'"), 0);
+    // As colunas comuns continuam legíveis.
+    assert.ok(await as("bruno", () => count("select id, full_name, commercial_role from crm.members")) > 1);
   });
 });
