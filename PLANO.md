@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Etapa atual: Frontend.** A Fase 06 vem depois.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). Etapa atual: QA.** A Fase 06 vem depois.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -27,7 +27,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
-| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12). Backend ✅; Frontend trabalhando no branch `feat/fase-05-1-membros-independentes`; depois QA |
+| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12). Backend ✅, Frontend ✅; QA testando no branch `feat/fase-05-1-membros-independentes` |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -147,6 +147,15 @@ Arquiteto define entrega e critérios (aqui)
   4. `add_member` antigo continua exigindo vínculo Lion; o caminho novo é a função.
 - **Atenção:** o banco do dev já aplica as regras novas (vendedor vê só o que é dele), mas o site de teste ainda tem o front antigo. Sobrou no dev uma conta de teste desativada (`smoke-fase051-…@example.com`).
 
+### Entrega do Frontend (12/12/2026, conferida pelo Arquiteto)
+
+- Commits a267a27 (telas) e 91b78f1 (docs). Capturas em `capturas/fase-05.1/` (desktop e 360 px, claro e escuro).
+- Mudanças de comportamento aceitas pelo Arquiteto:
+  - tarefa nova num negócio fica com o responsável pelo negócio, não com quem criou;
+  - "Passar para outro vendedor" também permite "Deixar sem responsável". Só supervisor ou acima vê o negócio nesse caso.
+- Não testado pelo Frontend no navegador: cargo gerente, e desativar/reativar. O aviso "e-mail já tinha conta" só foi testado com resposta simulada.
+- Ficaram no dev, desativados ou arquivados, dados de teste `e2e-f051-*` e registros `[E2E]`.
+
 ### Critérios de pronto (QA confere)
 
 - [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
@@ -190,3 +199,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-11 | Merge da Fase 05 na `main` (956ba94), com aval do José. |
 | 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
 | 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. Frontend delegado. D33 confirmada pelo José. |
+| 2026-12-12 | Fase 05.1: Frontend entregou (a267a27, 91b78f1). Arquiteto conferiu: npm test 238/238, build ok, senha provisória sem storage nem log no código, capturas revisadas. QA delegado. |
