@@ -61,6 +61,10 @@ Arquiteto define entrega e critérios (aqui)
 - Migrations: PGlite (`npm.cmd run test:db`) -> `lion-crm-dev` -> `npm.cmd run test:remote`. **Produção só com autorização expressa do José.**
 - Ninguém faz merge na `main`, publica ou aplica nada em produção sem o aval do José.
 - Mudou escopo ou custo: o Arquiteto pergunta ao José antes.
+- **Tudo vai para o Cérebro** (pedido do José em 13/12/2026). O vault fica em `C:\Projetos\Cerebro`; siga o `CLAUDE.md` de lá. Sem senhas, chaves nem dados de clientes.
+  - O Arquiteto atualiza a nota `Projetos/Lion CRM.md` a cada etapa e registra as decisões do José em `Decisoes/`.
+  - Cada agente, ao entregar, informa na resposta o que deve ir para o Cérebro: o que mudou, os números dos testes e o que ficou pendente.
+  - Procedimento novo (como publicar, como rodar algo) vai para `Conhecimento/`.
 
 ## 6. Entrega atual: Fase 05.1, Membros independentes (aprovada pelo José em 12/12/2026)
 
