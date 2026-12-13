@@ -6,7 +6,73 @@
 - **Commit dos testes:** `f7fb89d`
 - **Ambiente:** somente o Supabase de desenvolvimento (`vddcajnbqomtjsjnibze`) e bancos locais descartáveis. A produção não foi acessada. Sem merge, push ou publicação.
 
-## Veredito: REPROVADO (devolver para correções pequenas)
+## Reteste (12/12/2026): APROVADO
+
+Não há achado crítico, alto ou médio em aberto no código desta fase. M1, B1, B2, B3, B4, B5 e B7 estão corrigidos. Restam duas observações baixas, que podem ir para o `FUTURE.md`.
+
+- **Código testado:** até o commit `98637d1`. **Commit dos testes do reteste:** `0b9f588`.
+- **Ambiente:** só o Supabase de desenvolvimento e bancos locais descartáveis. Sem produção, merge, push ou publicação. Nenhum código de produto foi alterado.
+
+### Números
+
+| Suíte | Total | Passou | Falhou | Pendente (todo) |
+|---|---|---|---|---|
+| `npm test` | 250 | 250 | 0 | 0 |
+| `npm run test:db` | 193 | 193 | 0 | 0 |
+| `npm run test:remote` | 45 | 45 | 0 | 0 |
+| `npm run test:e2e` completo, servidor recém-aberto | 109 | 108 | 0 | 1 |
+
+- `npm run build`: passou.
+- `npm audit`: sem alerta alto; resta 1 baixo (`esbuild`, só no servidor de desenvolvimento).
+- O pendente é o `is_blocked` gravável pelo próprio usuário (política do Lion Systems, decisão do José).
+
+### Correções conferidas
+
+| Item | Resultado | Como foi conferido |
+|---|---|---|
+| M1 tarefas acompanham o responsável | Corrigido | API e tela: para vazio, saindo de vazio e entre vendedores; concluídas ficam |
+| B1 360 px | Corrigido | Primeiro acesso, `/entrar`, `/recuperar-senha` (antes e depois de enviar) e `/redefinir-senha`, com e-mail longo, claro e escuro |
+| B2 Esc e janela da senha | Corrigido | "Membro criado" e "Nova senha gerada": Esc e clique fora não fecham; só "Já anotei, fechar" |
+| B3 super admin | Corrigido | API no dev (marca no perfil) e banco local (marca no login e lista de e-mails) |
+| B4 `INSERT` direto | Corrigido | API: recusado para os 4 cargos |
+| B5 marca de senha | Corrigido | API: não dá para ler, filtrar nem ordenar; histórico novo não guarda a marca |
+| B6 e-mail não confirmado | Corrigido no banco | Só banco local e mensagem da tela. A resposta 409 da função no dev **não** foi exercitada, para não mexer no Auth |
+| B7 texto do funil | Corrigido | Tela do vendedor |
+
+**Regressão dos 4 cargos:** passou (suítes de tela e de API).
+
+**`update_member` e `set_member_active` agora rodam como dono do banco:** administrador de outra empresa, anônimo, vendedor e supervisor são recusados; o gerente continua sem mexer em admin ou gerente.
+
+**Comportamento aceito (tarefa do supervisor em negócio sem responsável):** não abre brecha. Vendedores não veem a tarefa e ela vai junto quando o negócio ganha responsável. Quem coloca o supervisor como dono é a tela; direto pela API, sem `owner_id`, a tarefa fica sem responsável, o que também é visível só a supervisor ou acima e também vai junto.
+
+**Vazamentos:** nenhuma senha de teste, `sb_secret_` ou chave JWT no `dist/`, no histórico do Git ou nos testes.
+
+### Instabilidade no `clientes.e2e` (12 falhas por tempo)
+
+Era do teste, não do produto. Com o `npm run dev` recém-aberto, o primeiro teste levou cerca de 15 s, contra 5 s com o servidor já aquecido, porque o Vite ainda compila as telas. O limite é de 15 s por ação, e uma falha no começo derruba os 12. Não reproduzi a falha aqui, mas a margem era quase zero. Corrigi no próprio teste, com um aquecimento antes do primeiro caso. A suíte completa passou depois, com o cache do Vite apagado.
+
+### Achados novos
+
+Nenhum crítico, alto ou médio.
+
+**N1 (baixo, já existia antes das correções). O antigo responsável reabre a própria tarefa concluída depois que o negócio passou.**
+
+1. Vendedor A conclui uma tarefa num negócio dele.
+2. O supervisor passa o negócio para o vendedor B.
+3. Pela API, A grava `completed_at = null` nessa tarefa. É aceito.
+4. Fica uma tarefa aberta, de A, num negócio de B. B não a vê.
+
+Não expõe dado de ninguém: A só mexe na própria tarefa. Sugestão: recusar a reabertura quando a pessoa não vê mais o negócio. Não testei pela tela.
+
+**N2 (muito baixo, só leitura do código, não reproduzido).** Sem a regra por linha, `update_member` e `set_member_active` conferem o cargo atual e depois gravam, sem travar a linha. Se um admin promover alguém no mesmo instante em que um gerente edita essa pessoa, a edição do gerente pode passar. Sugestão: `SELECT ... FOR UPDATE` na conferência.
+
+**Resíduo só no dev:** há 63 registros antigos no histórico, anteriores à migration 013, que ainda guardam a marca de senha. Os novos não guardam. Se as migrations desta fase nunca rodaram na produção, como informado, lá não haverá esse resíduo.
+
+**Dados no dev ao final:** as 19 contas `e2e-f051-*` da equipe estão inativas, não há cliente nem negócio `[E2E]` da fase 05 ou 05.1 sem arquivar, e restam 2 admins e 4 vendedores ativos.
+
+---
+
+## Primeira rodada: REPROVADO (devolver para correções pequenas)
 
 Não há achado **crítico** nem **alto** no código desta fase. O que impede a aprovação:
 
