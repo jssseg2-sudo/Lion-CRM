@@ -1,6 +1,79 @@
 # Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
 
-**Veredito atual: APROVADO** no reteste da etapa 06d (13/12/2026). A1, B1, B2 e B3 estão fechados. A primeira rodada, registrada abaixo, tinha reprovado a fase.
+**Veredito atual da entrega curta 06e: REPROVADO** (13/12/2026). O R2 está fechado. O R1 só funciona em parte: com o aparelho em modo avião, o aviso em português não aparece (achado S1). A Fase 06 tinha sido aprovada no reteste 06d, e a primeira rodada a tinha reprovado. O histórico está abaixo.
+
+## Entrega 06e (13/12/2026)
+
+- **Revisado:** branch `fix/fase-06e-ajustes`, até o commit `968b882` (R1 em `fbcf4e5`, R2 em `37cdfcc`).
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Chromium em 360 px com toque; "sem internet" simulado. Produção não acessada. Sem merge, push ou mudança em código de produto.
+
+### Resultado
+
+| Item | Situação |
+| --- | --- |
+| R1: mensagem sem internet | **Reprovado em parte** (ver S1) |
+| R2: aviso de data ao trocar de modo | **Aprovado.** Some no Funil; Calendário e novo negócio se comportam igual |
+| Regressão | Nenhuma encontrada |
+
+### R1: os dois jeitos de ficar sem internet
+
+- **Sinal ruim:** o aparelho acha que está conectado, mas o servidor não responde.
+- **Modo avião:** o aparelho sabe que está desconectado.
+
+| Ação em 360 px | Sinal ruim | Modo avião |
+| --- | --- | --- |
+| Abrir Funil, Clientes, ficha, Membros ou Calendário | ✓ | — carregando sem fim |
+| Criar membro, nova senha, troca da senha provisória | ✓ | ✓ |
+| Cadastrar cliente, observação, atividade no Funil | ✓ | — fica em "Salvando…" |
+| Concluir no Calendário | ✓ | — mostra "Concluída" sem ter salvo |
+
+Em nenhum caso apareceu texto em inglês ou tela quebrada.
+
+### S1 (Médio, anterior à 06e): em modo avião o app não avisa e envia depois
+
+**Como reproduzir (só no dev):**
+
+1. Entre no app no celular, abra o painel de um negócio do Funil e a aba Atividades.
+2. Ligue o modo avião e toque em "Criar atividade". O botão fica em "Salvando…", sem aviso.
+3. Feche o painel, abra de novo e repita.
+4. Desligue o modo avião. **São gravadas 2 atividades iguais.**
+
+**Impacto:**
+
+- O pedido fica numa fila e é enviado sozinho quando a internet volta, mesmo que a pessoa tenha fechado o painel.
+- Repetir a tentativa cria registro duplicado.
+- No Calendário, a tarefa aparece como concluída antes de ser salva.
+- A fila fica só na memória. Pelo funcionamento, fechar o app antes de a internet voltar perde o pedido (não testado).
+
+**Causa:** a biblioteca que busca os dados (TanStack Query) pausa os pedidos quando o navegador informa que está desconectado. O pedido nem chega ao serviço, então a tradução do R1 não é usada. Isso já existia antes da 06e e, portanto, também está na `main`.
+
+**Correção sugerida**, em `src/core/providers/app-providers.tsx`: `networkMode: "always"` nas consultas e nas gravações, mais `refetchOnReconnect: true` nas consultas. Testei a ideia alterando o arquivo apenas dentro do navegador de teste: os 24 casos de sem internet e o de duplicidade passaram.
+
+**Falha minha no reteste 06d:** só testei o "sinal ruim". Por isso o B1 (Calendário) foi dado como fechado sem cobrir o modo avião, e o R1 foi descrito sem este caso.
+
+### Números da 06e
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 326/326 |
+| `npm run test:db` | 211/211 |
+| `npm run test:remote` | 48/48 |
+| `npm run test:e2e` | 108 passam, 0 falham, 1 pendente marcado (todo) |
+| `fase06-api` e `calendario-fase06` | 53/53 |
+| `fase06e-aviso-data` | 3/3 |
+| Novo: `tests/e2e/fase06e-sem-internet.e2e.ts` | 15/25 (as 10 falhas são o S1) |
+| `npm run lint` e `npm run build` | ok |
+| Segurança | `npm audit --omit=dev` sem vulnerabilidades; bundle sem a referência da produção e sem chave secreta |
+
+- O e2e de Membros não ficou instável desta vez (uma rodada completa).
+- O teste B1 de `calendario-fase06` agora **exige** que nenhuma tela mostre texto em inglês.
+- Para retestar o S1, com `npm run dev` na porta 3100:
+
+```bash
+node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase06e-sem-internet.e2e.ts
+```
+
+**Não testado:** produção (proibida), Safari, Firefox e aparelho de verdade.
 
 ## Reteste 06d (13/12/2026)
 
