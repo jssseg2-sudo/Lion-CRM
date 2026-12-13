@@ -54,6 +54,16 @@
   --danger: #b42318;
   --danger-foreground: #ffffff;
 
+  /* Tipos de atividade (Calendário). Vermelho é só para atraso. */
+  --activity-call: #0369a1;
+  --activity-whatsapp: #15803d;
+  --activity-meeting: #7c3aed;
+  --activity-visit: #8a5a00;
+  --activity-proposal: #070486;
+  --activity-negotiation: #a21caf;
+  --activity-follow-up: #0f766e;
+  --activity-other: #5c5a53;
+
   --sidebar: var(--lion-primary-deep);
   --sidebar-foreground: #f4f3ff;
   --sidebar-muted: #b9b8ec;
@@ -93,6 +103,15 @@
   --warning-foreground: #2b1d00;
   --danger: #ff8a80;
   --danger-foreground: #2b0703;
+
+  --activity-call: #7dd3fc;
+  --activity-whatsapp: #4ccb7f;
+  --activity-meeting: #c4b5fd;
+  --activity-visit: #ffcf5c;
+  --activity-proposal: #a5b4fc;
+  --activity-negotiation: #f0abfc;
+  --activity-follow-up: #5eead4;
+  --activity-other: #b3b1d6;
 
   --sidebar: #08072b;
   --sidebar-foreground: #f1f0fa;

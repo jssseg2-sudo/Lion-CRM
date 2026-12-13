@@ -30,6 +30,14 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
+  --color-activity-call: var(--activity-call);
+  --color-activity-whatsapp: var(--activity-whatsapp);
+  --color-activity-meeting: var(--activity-meeting);
+  --color-activity-visit: var(--activity-visit);
+  --color-activity-proposal: var(--activity-proposal);
+  --color-activity-negotiation: var(--activity-negotiation);
+  --color-activity-follow-up: var(--activity-follow-up);
+  --color-activity-other: var(--activity-other);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);

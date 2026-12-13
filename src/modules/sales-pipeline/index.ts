@@ -6,6 +6,8 @@ export { NewOpportunityLauncher } from "./components/new-opportunity-launcher";
 export type { ClientMatch as PipelineClientRef } from "./types";
 /** Criação de atividade (usada também pelo Calendário). */
 export { addActivity, type NewActivityInput } from "./services/pipeline-service";
+/** Listas para os formulários de outros módulos (Calendário). */
+export { fetchDirectory, fetchOpportunities, searchClients } from "./services/pipeline-service";
 
 /** Link para abrir uma oportunidade no funil (o painel abre direto). */
 export function opportunityHref(opportunityId: string) {

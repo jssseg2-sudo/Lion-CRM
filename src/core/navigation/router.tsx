@@ -5,6 +5,7 @@ import { ForgotPasswordPage } from "@/core/auth/pages/forgot-password-page";
 import { LoginPage } from "@/core/auth/pages/login-page";
 import { UpdatePasswordPage } from "@/core/auth/pages/update-password-page";
 import { PublicOnly, RequireAuth } from "@/core/auth/require-auth";
+import { CalendarPage } from "@/modules/calendar/pages/calendar-page";
 import { OverviewPage } from "@/modules/overview/overview-page";
 import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
 import { ClientsPage } from "@/modules/clients/pages/clients-page";
@@ -23,6 +24,7 @@ const MODULE_PAGES: Record<string, Record<string, ReactElement>> = {
   "sales-pipeline": { "": <PipelinePage />, configuracoes: <PipelineSettingsPage /> },
   members: { "": <MembersPage /> },
   clients: { "": <ClientsPage />, ":id": <ClientDetailPage /> },
+  calendar: { "": <CalendarPage /> },
 };
 
 const moduleRoutes: RouteObject[] = NAV_MODULES.filter((m) => m.id !== "overview").flatMap((m) => {
