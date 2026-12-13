@@ -205,7 +205,15 @@ Arquiteto define entrega e critérios (aqui)
 
 ## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
 
-**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06a Dados com o Backend.**
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06a.1 com o Backend.**
+
+- **06a ✅** (commits 6dac13a, f91f863 e 110cc84; sem migration; decisão D36: API direta, sem RPC e sem biblioteca). Conferido pelo Arquiteto: npm test 275/275, test:remote 46/46, lint ok, build ok.
+- **06a.1, com o Backend:**
+  - criar atividade ligada só a cliente (`createCalendarActivity`);
+  - consulta das atrasadas antigas para a Agenda;
+  - N1: só o responsável atual ou um gestor reabre uma atividade concluída.
+  
+  Depois vem a 06b com o Frontend.
 **Decisão do José:** no celular, a visão **Agenda** abre primeiro; no computador, **Mês**.
 
 **Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
@@ -269,3 +277,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | Fase 05.1: merge na `main` aprovado pelo José ("Pode juntar e enviar") e feito (c1ff30e), enviado ao GitHub. Conferido na `main`: npm test 250/250, build ok. N1 e N2 registrados no FUTURE. O dev já tem as migrations 011–013 e a função `crm-members`; o José publica o site de teste. Produção segue bloqueada (decisão 6). |
 | 2026-12-13 | Fase 05.1 **no site de teste** (crm-teste.lionengenharia.com.br). O José pediu a publicação ao Arquiteto, que gerou o `build:teste` da `main` (1903ed4): aponta só para o dev, sem o banco de produção. O `public_html` da Hostinger já tinha arquivos idênticos (mesmo hash), então não houve envio. Conferido: `/`, `/entrar` e `/redefinir-senha` dão 200, `/.htaccess` dá 403, e o pacote tem a função `crm-members`. Próximo: revisão do José. |
 | 2026-12-13 | Plano da Fase 06 (Calendário, seção 6b) escrito e **aprovado pelo José** no mesmo dia; no celular abre a Agenda. Calendário feito pelo time, sem biblioteca nova. Branch `feat/fase-06-calendario`; 06a delegada ao Backend. |
+| 2026-12-13 | Fase 06a entregue pelo Backend (6dac13a, f91f863, 110cc84), sem migration. Conferido: npm test 275/275, test:remote 46/46, lint e build ok. O commit do PLANO de15f85 ficou na branch e entra com a fase. Pedida a 06a.1: atividade só com cliente, atrasadas antigas para a Agenda e correção do N1. |
