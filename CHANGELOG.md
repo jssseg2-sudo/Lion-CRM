@@ -11,6 +11,10 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
   - Ações concluir, reabrir, mudar data e editar, respeitando o RLS por papel.
   - Sem migration. Tipos de atividade movidos para `core/shared/activities.ts`.
   - Totais: 275 testes unitários+banco (200 de banco) e 46 remotos no dev.
+- **Fase 06a.1:**
+  - `createCalendarActivity` (oportunidade ou só cliente) e `fetchOverdueActivities` (até 200 atrasadas antigas).
+  - N1 corrigido: vendedor que não é mais o dono do negócio não reabre tarefa concluída. Migration 014 (`20261213090000_crm_activity_reopen_guard.sql`), só no dev.
+  - Totais: 287 testes unitários+banco (205 de banco) e 47 remotos no dev.
 
 ### Corrigido
 
