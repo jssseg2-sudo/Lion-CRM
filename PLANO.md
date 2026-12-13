@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026; etapa Backend.** A Fase 06 vem depois.
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Etapa atual: Frontend.** A Fase 06 vem depois.
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -27,7 +27,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 03 Funil Kanban | ✅ no dev, **aguarda revisão do José** |
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
-| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12), Backend trabalhando no branch `feat/fase-05-1-membros-independentes` |
+| 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | 🔄 aprovada pelo José (12/12). Backend ✅; Frontend trabalhando no branch `feat/fase-05-1-membros-independentes`; depois QA |
 | 06 Calendário (tarefas e follow-up com data) | ○ |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
@@ -131,6 +131,22 @@ Arquiteto define entrega e critérios (aqui)
    - supervisor e acima veem tudo e ganham "Passar para outro vendedor" no negócio.
 4. Design system, claro e escuro, e celular sem rolagem horizontal.
 
+### Entrega do Backend (12/12/2026, conferida pelo Arquiteto)
+
+- Commits 2310280 (migrations e RLS), d5516d2 (função e serviços), a9aef2f (docs).
+- Migrations `20261212120000_crm_independent_members_phase051.sql` e `20261212120100_crm_rls_by_role_phase051.sql`, aplicadas **só no dev**. Função `crm-members` publicada **só no dev**.
+- **Contrato da função** (`supabase.functions.invoke('crm-members')`):
+  - `{action:"create", companyId, email, fullName, role, jobTitle?}` → `{status:"created", userId, memberId, temporaryPassword}` ou `{status:"linked", userId, memberId}` (e-mail que já tinha conta: sem senha nova).
+  - `{action:"reset_password", memberId}` → `{status:"reset", temporaryPassword}`.
+  - Erros: `{error:{code,message}}`. Códigos: `invalid_request`, `not_authenticated`, `forbidden`, `reserved_email`, `member_not_found`, `already_member`, `reset_not_allowed`, `member_inactive`, `internal`.
+- Serviços para o front: `createMember`, `resetMemberPassword`, `changeProvisionalPassword`, `updateMember` (aceita `fullName`). Regras em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`. Passar negócio: `updateOpportunity(id, {owner_id})`.
+- **Ajustes do Backend em relação ao plano** (aceitos pelo Arquiteto; o item 1 depende do José, seção 7):
+  1. **D33:** "Gerar nova senha provisória" só para contas criadas pelo CRM nesta empresa, sem vínculo no Lion Systems e sem outra empresa. Nos outros casos: `reset_not_allowed`. Evita tomar a conta de alguém do Lion Systems.
+  2. Perfil bloqueado ou excluído no Lion Systems continua sem acesso; e-mail de super admin do Lion é recusado.
+  3. Ao passar um negócio, as tarefas abertas dele vão junto.
+  4. `add_member` antigo continua exigindo vínculo Lion; o caminho novo é a função.
+- **Atenção:** o banco do dev já aplica as regras novas (vendedor vê só o que é dele), mas o site de teste ainda tem o front antigo. Sobrou no dev uma conta de teste desativada (`smoke-fase051-…@example.com`).
+
 ### Critérios de pronto (QA confere)
 
 - [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
@@ -162,6 +178,7 @@ Arquiteto define entrega e critérios (aqui)
 2. ~~Aprovar a Fase 05.1 (seção 6) antes do Calendário~~ aprovado em 12/12/2026.
 3. Revisar as Fases 03 a 05 no ambiente de teste (ou liberar o time para seguir sem essa revisão).
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
+5. Confirmar a D33 da Fase 05.1: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá. Recomendação do Arquiteto: aceitar.
 
 ## Histórico
 
@@ -172,3 +189,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-11 | Fase 05: QA reprovou (1 alto, 1 médio, 2 baixos), correções do Backend (migration 010) e do Frontend, QA aprovou no reteste. |
 | 2026-12-11 | Merge da Fase 05 na `main` (956ba94), com aval do José. |
 | 2026-12-12 | Fase 05 publicada no site de teste pelo José. O José pediu Membros independentes do Lion Systems: mesmo banco, logins criados pelo CRM, senha provisória e 4 cargos. Plano da Fase 05.1 escrito (seção 6) e aprovado pelo José no mesmo dia. Branch `feat/fase-05-1-membros-independentes`; Backend primeiro. |
+| 2026-12-12 | Fase 05.1: Backend entregou (2310280, d5516d2, a9aef2f; migrations e função só no dev). Arquiteto conferiu: test:db 188/188, npm test 236 sem falha, test:remote 44/44, build ok, nenhuma chave no `src`. D33 aguarda o José. Frontend delegado. |
