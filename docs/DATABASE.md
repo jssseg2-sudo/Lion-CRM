@@ -14,7 +14,7 @@ O Lion CRM usa o **mesmo projeto Supabase** do Lion Systems (identidade comparti
 
 | Tabela | Conteúdo | Observações |
 |---|---|---|
-| `members` | `company_id`, `user_id`, `full_name`, `commercial_role` (`admin`/`manager`/`supervisor`/`seller`), `job_title`, `is_active`, `must_change_password` | Único por (empresa, usuário). Não exige vínculo em `public.user_companies` (Fase 05.1). `must_change_password` só é escrito por funções |
+| `members` | `company_id`, `user_id`, `full_name`, `commercial_role` (`admin`/`manager`/`supervisor`/`seller`), `job_title`, `is_active`, `must_change_password` | Único por (empresa, usuário). Não exige vínculo em `public.user_companies` (Fase 05.1). Desde a migration 013, ninguém inclui por `INSERT` direto e `must_change_password` não é legível nem gravável pela API |
 | `member_accounts` | `user_id`, `company_id` que criou a conta, `password_fingerprint` | Fase 05.1. Interna: sem políticas e sem acesso para usuários logados. Marca as contas criadas pelo CRM. A impressão é um SHA-256 do hash do Auth, nunca a senha |
 | `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), `stage_key`, cor, ativo | Nome único por empresa (sem diferenciar maiúsculas); `stage_key` estável nas 9 padrão (`lead_received` … `lost`) |
 | `lead_sources` | nome, ativo | Nome único por empresa |
@@ -50,10 +50,11 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.prepare_member_account` / `register_member` / `prepare_password_reset` / `register_password_reset` | Fase 05.1. Passos da Edge Function `crm-members`. Recebem o autor já autenticado e aplicam as regras de cargo | **somente service_role** (DEFINER) |
 | `crm.list_addable_users(empresa)` | Fase 05. Usuários com vínculo ativo em `user_companies`, perfil liberado e que ainda não são membros (`user_id`, `full_name`, `email`; até 500) | admin comercial (DEFINER); outro recebe `42501` |
 | `crm.add_member(empresa, usuário, cargo_comercial, job_title)` | Inclui quem já tem vínculo ativo no Lion Systems; recusa já-membro (`23505`, `already_member`), sem vínculo (`23514`, `not_linked`) e cargo acima do permitido (`42501`, `role_not_allowed`). Conta nova ou só por e-mail: Edge Function | gerente ou admin (DEFINER) |
-| `crm.update_member(empresa, usuário, cargo_comercial, job_title, full_name)` | Edita cargo comercial, `job_title` (vazio limpa) e nome (`NULL` mantém); `P0002` se não existir; `role_not_allowed` para gerente fora do alcance | gerente ou admin (INVOKER, RLS vale) |
-| `crm.set_member_active(empresa, usuário, ativo)` | Ativa/desativa; `P0002` se não existir; mesma regra de cargo | gerente ou admin (INVOKER) |
+| `crm.update_member(empresa, usuário, cargo_comercial, job_title, full_name)` | Edita cargo comercial, `job_title` (vazio limpa) e nome (`NULL` mantém); `P0002` se não existir; `role_not_allowed` para gerente fora do alcance | gerente ou admin (DEFINER desde a 013; a regra de cargo é conferida na função) |
+| `crm.set_member_active(empresa, usuário, ativo)` | Ativa/desativa; `P0002` se não existir; mesma regra de cargo | gerente ou admin (DEFINER desde a 013) |
+| `crm.account_is_super_admin(usuário)` | Migration 013. Marca de super admin (Auth ou `profiles`) ou e-mail em `super_admin_emails`. Usada por `account_allows_reset` | **somente service_role** (DEFINER) |
 
-## Políticas RLS (resumo, desde a migration 012)
+## Políticas RLS (resumo, desde as migrations 012 e 013)
 
 Vale sempre: só membro ativo, sem troca de senha pendente. "Próprio" para o vendedor: negócio e tarefa com `owner_id` dele; cliente cadastrado por ele (`created_by`) ou com negócio dele.
 
@@ -64,12 +65,13 @@ Vale sempre: só membro ativo, sem troca de senha pendente. "Próprio" para o ve
 | notes | dos próprios registros (edita só as dele) | todas (edita só as dele) | igual ao supervisor | tudo, exclui |
 | audit_log | só dos próprios registros | tudo | tudo | tudo |
 | pipeline_stages, lead_sources, company_settings | lê | lê | lê e grava | lê e grava |
-| members | lê | lê | grava vendedor e supervisor | grava todos, exclui |
+| members | lê | lê | edita vendedor e supervisor | edita todos, exclui |
 
-- **Transferência**: só supervisor ou acima (`42501`, `transfer_not_allowed`). As tarefas em aberto do responsável anterior vão junto.
+- **Transferência**: só supervisor ou acima (`42501`, `transfer_not_allowed`). **Todas** as tarefas em aberto do negócio vão para o novo responsável (migration 013), também ao sair de "sem responsável". Se o negócio ficar sem responsável, as tarefas em aberto ficam sem responsável e só supervisor ou acima as vê. Concluídas não mudam.
 - **Documento repetido**: se o CPF/CNPJ é de um cliente que o vendedor não enxerga, o erro é genérico (`23505`, `duplicate_document`), sem dados do outro cadastro.
 - `created_by` do cliente não muda por usuário logado (é o que dá visibilidade).
-- Quem pode gerenciar um cargo também pode incluir direto em `members` (mesmo efeito do "vincular" da função). `must_change_password` não é gravável pela API.
+- **Incluir membro só pelas funções** (`add_member` ou a Edge Function). `INSERT` direto em `members` dá `42501` para qualquer usuário logado (migration 013).
+- **`must_change_password`** não sai em leitura direta de `members` nem no histórico. A própria pessoa usa `my_memberships()`; quem gerencia vê em `list_company_members()`. Por isso `select("*")` em `members` é recusado: peça as colunas pelo nome. **Coluna nova em `members` precisa entrar no `GRANT SELECT` por coluna** (ver a migration 013).
 
 **Regra do último administrador.** O gatilho `members_protect_last_admin` impede desativar, rebaixar ou excluir o único administrador efetivo de uma empresa (efetivo = admin ativo + sem troca de senha pendente + conta não bloqueada/excluída). Erro `PT409`, dica `last_admin`. Vale para todos, inclusive `service_role` e SQL Editor; a recuperação é `crm.bootstrap_admin`. Uma trava (`pg_advisory_xact_lock` por empresa) evita que dois admins se desativem ao mesmo tempo.
 
@@ -86,10 +88,12 @@ Código em `supabase/functions/crm-members/` (`handler.ts` com as regras, testá
 | `{ action: "create", companyId, email, fullName, role, jobTitle? }` | `{ status: "created", userId, memberId, temporaryPassword }` (conta nova) ou `{ status: "linked", userId, memberId }` (e-mail já tinha conta) |
 | `{ action: "reset_password", memberId }` | `{ status: "reset", temporaryPassword }` |
 
-Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for POST), `not_authenticated` (401), `forbidden` e `reserved_email` (403), `member_not_found` (404), `already_member`, `reset_not_allowed` e `member_inactive` (409), `internal` (500).
+Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for POST), `not_authenticated` (401), `forbidden` e `reserved_email` (403), `member_not_found` (404), `already_member`, `reset_not_allowed`, `member_inactive` e `email_not_confirmed` (409), `internal` (500).
+
+- `email_not_confirmed` (ao criar): o e-mail já tem cadastro, mas nunca foi confirmado. Nada é vinculado; a pessoa confirma o e-mail e o pedido é refeito. A `message` já vem pronta em português.
 
 - A senha provisória (16 caracteres) aparece **uma vez** na resposta. Não vai para log, histórico nem banco do CRM.
-- Nova senha só para conta criada pelo CRM desta empresa, sem vínculo no Lion Systems e que não seja membro de outra (D33). Gerar uma nova encerra as sessões abertas da pessoa.
+- Nova senha só para conta criada pelo CRM desta empresa, sem vínculo no Lion Systems, que não seja membro de outra (D33) e que não seja super admin do Lion Systems. Gerar uma nova encerra as sessões abertas da pessoa.
 - `supabase/functions/` não entra no `tsc`/Vite; os testes importam o `handler.ts` (`supabase/tests/crm-members-function.test.ts`).
 - No dev, a publicação foi feita pelo painel com "Verify JWT with legacy secret" ligado. Se o projeto migrar para as chaves de assinatura novas, desligue a opção (a função já confere o token).
 
@@ -109,8 +113,11 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261212000000_crm_directory_email_admin_only.sql` | Fase 05 (correção do QA): `company_directory` passa a entregar o e-mail só ao admin comercial (mesma assinatura e colunas); ordenação só por nome |
 | `20261212120000_crm_independent_members_phase051.sql` | Fase 05.1: 4 cargos, `full_name`, `must_change_password`, `member_accounts`, acesso sem `user_companies`, `my_memberships`, `complete_password_change`, funções da Edge Function, gestão de membros por cargo |
 | `20261212120100_crm_rls_by_role_phase051.sql` | Fase 05.1: RLS por cargo em clientes, oportunidades, atividades, notas e histórico; transferência de negócio; documento repetido sem expor dados |
+| `20261212180000_crm_qa_fixes_phase051.sql` | Correções do QA da 05.1: tarefas acompanham o negócio, super admin fora da senha provisória, sem `INSERT` direto em `members`, `must_change_password` fora da leitura direta e do histórico, conta não confirmada não é vinculada |
 
-Estado no `lion-crm-dev`: migrations 001–012 aplicadas (001–008 em 11/12/2026; 009 a 012 em 12/12/2026 pelo SQL Editor; `test:remote` 44/44). Produção: nenhuma.
+Estado no `lion-crm-dev`: migrations 001–013 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026 pelo SQL Editor; `test:remote` 45/45). Produção: nenhuma.
+
+A 013 não refaz o passado: tarefas que já tinham ficado com o vendedor antigo e linhas antigas do histórico não foram alteradas.
 
 ## Testes
 
@@ -122,7 +129,7 @@ Limite conhecido: o PGlite 0.6.3 é PostgreSQL compilado para WebAssembly, em ve
 
 `npm.cmd run test:remote` roda `supabase/tests/remote/crm-remote.spec.ts` contra o projeto **`lion-crm-dev`** pela API real (PostgREST + Auth), com login por e-mail e senha dos usuários de teste e **só a chave publishable**. O script recusa rodar se a URL não for a do projeto de dev (`CRM_DEV_PROJECT_REF`) ou se a chave for administrativa. Credenciais ficam em `.env.test.local` (ignorado pelo Git). Os registros criados levam a marca `rt-<timestamp>` e são excluídos ao final pelo admin de cada empresa (o `audit_log` mantém o histórico, por ser append-only).
 
-Cobertura (44 testes): login real e senha errada, JWT `authenticated`, `anon` bloqueado no schema (`42501`), associação por empresa (`active_company_ids`), membros, etapas e permissões, CRUD de clientes, CPF/CNPJ (formato, duplicidade na empresa, mesmo documento em outra empresa), troca de `company_id`, usuários sem associação e inativos, oportunidades (FK composta, responsável de outra empresa/inativo, movimentação de etapa com histórico e autor, `won_at`), atividades, notas, histórico somente leitura e isolado, tabelas do Lion Systems inalteráveis pelo usuário do CRM e, da Fase 05.1, visibilidade do vendedor, documento repetido, transferência, funções de senha e recusas da Edge Function (não cria contas). O teste desativa no CRM, só durante a execução, os usuários "sem associação" e "inativo" se estiverem ativos, e restaura no final.
+Cobertura (45 testes): login real e senha errada, JWT `authenticated`, `anon` bloqueado no schema (`42501`), associação por empresa (`active_company_ids`), membros, etapas e permissões, CRUD de clientes, CPF/CNPJ (formato, duplicidade na empresa, mesmo documento em outra empresa), troca de `company_id`, usuários sem associação e inativos, oportunidades (FK composta, responsável de outra empresa/inativo, movimentação de etapa com histórico e autor, `won_at`), atividades, notas, histórico somente leitura e isolado, tabelas do Lion Systems inalteráveis pelo usuário do CRM e, da Fase 05.1, visibilidade do vendedor, documento repetido, transferência, funções de senha e recusas da Edge Function (não cria contas). O teste desativa no CRM, só durante a execução, os usuários "sem associação" e "inativo" se estiverem ativos, e restaura no final.
 
 ## Ambiente de desenvolvimento (`lion-crm-dev`)
 
@@ -131,7 +138,7 @@ Cobertura (44 testes): login real e senha errada, JWT `authenticated`, `anon` bl
 | Projeto | `lion-crm-dev`, ref `vddcajnbqomtjsjnibze`, região São Paulo (`sa-east-1`), plano Free, PostgreSQL 17 |
 | Organização | "jssseg2-8451's projects" (integrada pela Vercel), separada da produção |
 | Base do Lion Systems | **Mínima**, por decisão do José (11/12): `supabase/dev/lion-systems-minimal-baseline.sql` cria só `public.companies`, `public.user_companies` e `public.profiles` (mesmas colunas do `init.sql`), `get_user_companies()` e um gatilho que cria o profile. A política `profiles USING (true)` do Lion Systems **não** foi reproduzida. Nunca aplicar esse arquivo em produção |
-| Migrations | 001–012 do CRM (ver "Migrations"). Edge Function `crm-members` publicada |
+| Migrations | 001–013 do CRM (ver "Migrations"). Edge Function `crm-members` publicada |
 | Catálogo | Conferido por impressão digital (md5) contra o PGlite: tabelas, colunas, constraints, índices, funções, gatilhos, políticas e grants idênticos (a única diferença é que o PG 19 do PGlite lista `NOT NULL` como constraint) |
 | API | Schema `crm` em *Exposed schemas* |
 | Auth | Site URL `http://localhost:3100`; Redirect URLs `http://localhost:3100/redefinir-senha` e as do ambiente de testes (`docs/DEPLOY-TESTES.md`) |

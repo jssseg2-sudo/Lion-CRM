@@ -35,6 +35,16 @@ Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria 
 - Nova senha provisória: `resetMemberPassword`, só quando `can_reset_password` for verdadeiro.
 - Primeiro acesso: com `must_change_password`, mostrar "Troque sua senha" e usar `changeProvisionalPassword(nova)`. Até lá os dados vêm vazios.
 - Apoio para as telas em `domain/members.ts`: `canManageMembers`, `assignableRoles`, `seesAllRecords`, `canConfigureFunnel`, `roleLabel`, `validateNewMember`, `validateNewPassword`.
+## Correções do QA da 05.1 (backend, migration 013)
+
+- Ao trocar o responsável de um negócio, todas as tarefas abertas vão junto; sem responsável, só supervisor ou acima as vê.
+- Nova senha provisória recusa super admin do Lion Systems (`reset_not_allowed`).
+- Incluir membro só pelas funções; `INSERT` direto em `members` é recusado.
+- `members.must_change_password` não é legível por leitura direta: usar `my_memberships()` ou `list_company_members()`, e pedir as colunas pelo nome.
+- Conta com e-mail nunca confirmado não é vinculada: erro `email_not_confirmed` (409).
+
+**Para o Frontend:** a tela já mostra a mensagem em português que vem do servidor para `email_not_confirmed`. Se quiser texto próprio, incluir o código em `FUNCTION_ERROR_MESSAGES` (`hooks/member-messages.ts`).
+
 ## Regras de negócio
 
 - E-mail vem de `auth.users` e foto de `public.profiles`; o **nome** do membro fica em `crm.members`
@@ -113,3 +123,4 @@ Supabase Auth compartilhado com o Lion Systems. O usuário **não** precisa exis
 | 2026-12-11 | Fase 05 (Frontend): tela `/membros` com lista (tabela/cartões), resumo, incluir, editar, ativar/desativar com confirmação, regra do último administrador e selo de falta de vínculo; vendedor em modo leitura. Conferida no navegador contra o dev em claro, escuro e celular (375 px) como administrador. |
 | 2026-12-12 | Fase 05.1 (Backend): membros independentes, 4 cargos no RLS, senha provisória e Edge Function `crm-members`. Migrations 011 e 012 no dev. |
 | 2026-12-12 | Fase 05.1 (Frontend): novo membro com senha provisória, nova senha, edição do nome, 4 cargos no resumo, tela "Troque sua senha" e telas respeitando o cargo. Conferida no dev em desktop e 360 px, claro e escuro. |
+| 2026-12-12 | Fase 05.1 (Backend): correções do QA (M1, B3 a B6). Migration 013 e função `crm-members` republicada, só no dev. |

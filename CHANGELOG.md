@@ -4,6 +4,16 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Fase 05.1 — Correções do QA (backend):**
+  - Ao passar um negócio, todas as tarefas abertas vão para o novo responsável, também em duas etapas; negócio sem responsável deixa as tarefas sem responsável.
+  - Nova senha provisória recusa quem é super admin no Lion Systems.
+  - Membro só é incluído pelas funções (sem `INSERT` direto).
+  - A marca "precisa trocar a senha" deixou de ser legível pelos colegas (leitura direta e histórico).
+  - Conta com e-mail nunca confirmado não é vinculada (`email_not_confirmed`).
+  - Migration 013 (`20261212180000_crm_qa_fixes_phase051.sql`) e função `crm-members` republicada, só no dev.
+
 ### Adicionado
 
 - **Fase 05.1 — Membros independentes (telas):**
