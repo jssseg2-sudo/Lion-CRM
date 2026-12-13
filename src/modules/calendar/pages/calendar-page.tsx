@@ -11,16 +11,16 @@ import { ActivityForm } from "../components/activity-form";
 import type { ItemContext } from "../components/activity-item";
 import { ActivitySheet, RescheduleDialog } from "../components/activity-sheet";
 import { AgendaView, DayView, MonthView, TypeLegend, WeekView } from "../components/calendar-views";
+import { errorText } from "../components/error-text";
 import {
-  AGENDA_STEP, CALENDAR_VIEWS, VIEW_LABEL, defaultView, moveToDay, overdueBlock, ownerFilterFor, parseDay, parseView,
-  periodFor, periodTitle, shiftAnchor, suggestedDueInput, type CalendarViewId,
+  AGENDA_STEP, CALENDAR_VIEWS, VIEW_LABEL, clampDay, defaultView, invalidDateItems, moveToDay, overdueBlock, ownerFilterFor,
+  parseDay, parseView, periodFor, periodTitle, shiftAnchor, suggestedDueInput, type CalendarViewId,
 } from "../components/view-logic";
 import { fortalezaDay } from "../domain/calendar";
 import {
   useCompleteCalendarActivity, useIsMobile, useNow, useOverdueActivities, usePeriodActivities, useReopenCalendarActivity,
   useRescheduleCalendarActivity, useTeam,
 } from "../hooks/use-calendar";
-import { OVERDUE_LIMIT } from "../services/calendar-service";
 import type { CalendarActivity } from "../types";
 
 export function CalendarPage() {
@@ -37,7 +37,7 @@ export function CalendarPage() {
   const go = (next: { view?: CalendarViewId; day?: string }) => {
     const search = new URLSearchParams(params);
     search.set("visao", next.view ?? view);
-    search.set("dia", next.day ?? anchor);
+    search.set("dia", clampDay(next.day ?? anchor));
     setParams(search, { replace: true });
   };
 
@@ -58,8 +58,9 @@ export function CalendarPage() {
 
   const items = period.data ?? [];
   const overdueItems = view === "agenda" ? overdueBlock(overdue.data ?? [], from, now) : [];
+  const invalidItems = view === "agenda" ? invalidDateItems([...(overdue.data ?? []), ...items]) : [];
   // O painel aberto acompanha os dados novos; se a atividade sair do período, fica a última versão.
-  const openedNow = opened ? [...items, ...overdueItems].find((a) => a.id === opened.id) ?? opened : null;
+  const openedNow = opened ? [...items, ...overdueItems, ...invalidItems].find((a) => a.id === opened.id) ?? opened : null;
 
   const ctx: ItemContext = {
     now,
@@ -144,7 +145,7 @@ export function CalendarPage() {
         {loading ? (
           <CalendarSkeleton grid={view === "mes" || view === "semana"} />
         ) : error ? (
-          <ErrorState title="Não foi possível carregar o calendário" description={error.message}>
+          <ErrorState title="Não foi possível carregar o calendário" description={errorText(error)}>
             <Button variant="secondary" onClick={() => { period.refetch(); if (view === "agenda") overdue.refetch(); }}>Tentar de novo</Button>
           </ErrorState>
         ) : (
@@ -156,8 +157,8 @@ export function CalendarPage() {
             {view === "semana" ? <WeekView {...grid} /> : null}
             {view === "dia" ? <DayView anchor={anchor} items={items} ctx={ctx} onCreate={create} /> : null}
             {view === "agenda" ? (
-              <AgendaView from={from} to={to} today={today} items={items} overdue={overdueItems}
-                overdueCapped={(overdue.data?.length ?? 0) >= OVERDUE_LIMIT} ctx={ctx} onCreate={create}
+              <AgendaView from={from} to={to} today={today} items={items} overdue={overdueItems} invalid={invalidItems}
+                overdueCapped={overdue.data?.hasMore === true} ctx={ctx} onCreate={create}
                 onMore={() => setAgendaDays((d) => d + AGENDA_STEP)} />
             ) : null}
             {(view === "mes" || view === "semana") && !isMobile ? <TypeLegend /> : null}

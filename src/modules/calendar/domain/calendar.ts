@@ -1,6 +1,6 @@
 /** Regras puras do Calendário: período e dia em Fortaleza, atraso e validação das edições. */
 import { ACTIVITY_TYPES, type ActivityType } from "../../../core/shared/activities.ts";
-import { DATE_RANGE_MESSAGE, fortalezaDayBoundary, isDateInRange, toFortalezaInput } from "../../../lib/datetime.ts";
+import { DATE_RANGE_MESSAGE, INVALID_DATE, fortalezaDayBoundary, isDateInRange, toFortalezaInput } from "../../../lib/datetime.ts";
 import type { ActivityEdit } from "../types.ts";
 
 export const TITLE_MIN = 2; // mesmos limites da coluna title no banco
@@ -39,7 +39,7 @@ export function overdueLimit(before: string, now: Date = new Date()) {
 
 /** Dia ("YYYY-MM-DD") em que a atividade cai em Fortaleza. */
 export function fortalezaDay(dueAt: string) {
-  return toFortalezaInput(new Date(dueAt)).slice(0, 10);
+  return toFortalezaInput(new Date(dueAt)).slice(0, 10) || INVALID_DATE;
 }
 
 /** Atrasada = data já passou e não foi concluída. */

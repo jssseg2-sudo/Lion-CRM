@@ -4,7 +4,7 @@ import type { KeyboardEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
-import { formatDateTime } from "@/lib/datetime";
+import { INVALID_DATE, formatDateTime, toDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, telHref, type PipelineRules } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
@@ -24,6 +24,7 @@ export type CardContext = {
 const shortDate = (iso: string) => formatDateTime(iso, { dateStyle: "short", timeStyle: undefined });
 
 function relativeDays(iso: string, now: Date) {
+  if (!toDate(iso)) return INVALID_DATE;
   const d = daysSince(iso, now);
   if (d <= 0) return "hoje";
   if (d === 1) return "há 1 dia";

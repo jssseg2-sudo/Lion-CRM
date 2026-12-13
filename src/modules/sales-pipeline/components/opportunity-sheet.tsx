@@ -12,7 +12,9 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
-import { formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
+import {
+  DATE_MAX, DATE_MIN, DATE_TIME_MAX, DATE_TIME_MIN, dateFieldError, formatDateTime, formatDay, fromFortalezaInput, toFortalezaInput,
+} from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { roleLabel, seesAllRecords } from "@/modules/members";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, STAGE_TONE, changedFieldsLabel, memberName } from "../domain/labels";
@@ -140,7 +142,7 @@ function SummaryTab({ opp, ctx }: { opp: Opportunity; ctx: Ctx }) {
     ["Tipo de projeto", opp.project_type || "—"],
     ["Valor estimado", opp.estimated_value !== null ? formatBRL(opp.estimated_value) : "—"],
     ["Origem do lead", source?.name ?? "—"],
-    ["Previsão de fechamento", opp.expected_close_date ? new Date(`${opp.expected_close_date}T12:00:00`).toLocaleDateString("pt-BR") : "—"],
+    ["Previsão de fechamento", opp.expected_close_date ? formatDay(opp.expected_close_date) : "—"],
     ["Data de entrada", dt(opp.created_at)],
     ["Última movimentação", dt(opp.last_movement_at)],
     ["Próxima atividade", opp.next_activity_at ? dt(opp.next_activity_at) : "—"],
@@ -219,7 +221,7 @@ function EditForm({ opp, ctx, onDone }: { opp: Opportunity; ctx: Ctx; onDone: ()
   const [value, setValue] = useState(opp.estimated_value !== null ? String(opp.estimated_value).replace(".", ",") : "");
   const [sourceId, setSourceId] = useState(opp.lead_source_id ?? "");
   const [close, setClose] = useState(opp.expected_close_date ?? "");
-  const [error, setError] = useState<{ title?: string; value?: string }>({});
+  const [error, setError] = useState<{ title?: string; value?: string; close?: string }>({});
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,6 +229,8 @@ function EditForm({ opp, ctx, onDone }: { opp: Opportunity; ctx: Ctx; onDone: ()
     const errs: typeof error = {};
     if (title.trim().length < 2) errs.title = "Mínimo 2 caracteres.";
     if (parsed !== null && (Number.isNaN(parsed) || parsed < 0)) errs.value = "Valor inválido.";
+    const invalidClose = close ? dateFieldError(close) : null;
+    if (invalidClose) errs.close = invalidClose;
     if (Object.keys(errs).length) return setError(errs);
     update.mutate(
       { title: title.trim(), project_type: projectType.trim() || null, estimated_value: parsed, lead_source_id: sourceId || null, expected_close_date: close || null },
@@ -240,7 +244,7 @@ function EditForm({ opp, ctx, onDone }: { opp: Opportunity; ctx: Ctx; onDone: ()
       <FormField label="Tipo de projeto" htmlFor="ed-project"><Input id="ed-project" value={projectType} onChange={(e) => setProjectType(e.currentTarget.value)} /></FormField>
       <div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Valor estimado (R$)" htmlFor="ed-value" error={error.value}><Input id="ed-value" inputMode="decimal" value={value} onChange={(e) => setValue(e.currentTarget.value)} /></FormField>
-        <FormField label="Previsão de fechamento" htmlFor="ed-close"><Input id="ed-close" type="date" value={close} onChange={(e) => setClose(e.currentTarget.value)} /></FormField>
+        <FormField label="Previsão de fechamento" htmlFor="ed-close" error={error.close}><Input id="ed-close" type="date" min={DATE_MIN} max={DATE_MAX} value={close} onChange={(e) => setClose(e.currentTarget.value)} /></FormField>
       </div>
       <FormField label="Origem do lead" htmlFor="ed-source">
         <Select id="ed-source" value={sourceId} onChange={(e) => setSourceId(e.currentTarget.value)}>
@@ -277,7 +281,8 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalTitle = title.trim() || (mode === "contact" ? `${ACTIVITY_TYPE_LABEL[type]} realizada` : ACTIVITY_TYPE_LABEL[type]);
-    if (!due) return setError("Informe a data e a hora.");
+    const invalidDue = due ? dateFieldError(due) : "Informe a data e a hora.";
+    if (invalidDue) return setError(invalidDue);
     // A tarefa fica com o responsável pelo negócio: o vendedor só enxerga o que é dele.
     const ownerId = ctx.membersById.get(opp.owner_id ?? "")?.is_active ? opp.owner_id : user?.id ?? null;
     add.mutate(
@@ -308,7 +313,7 @@ function ActivitiesTab({ opp, ctx, items }: { opp: Opportunity; ctx: Ctx; items:
             </Select>
           </FormField>
           <FormField label={mode === "contact" ? "Quando foi" : "Quando"} htmlFor="act-due" error={error}>
-            <Input id="act-due" type="datetime-local" value={due} onChange={(e) => setDue(e.currentTarget.value)} />
+            <Input id="act-due" type="datetime-local" min={DATE_TIME_MIN} max={DATE_TIME_MAX} value={due} onChange={(e) => setDue(e.currentTarget.value)} />
           </FormField>
         </div>
         <FormField label="Título" htmlFor="act-title" hint="Opcional">

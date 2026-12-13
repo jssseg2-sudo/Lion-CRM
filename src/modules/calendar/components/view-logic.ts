@@ -3,7 +3,7 @@
  * agrupamento por dia e quem pode o quê na interface. Dias são sempre "YYYY-MM-DD"
  * de Fortaleza.
  */
-import { fromFortalezaInput, toFortalezaInput } from "../../../lib/datetime.ts";
+import { DATE_MAX, DATE_MIN, INVALID_DATE, fromFortalezaInput, toFortalezaInput } from "../../../lib/datetime.ts";
 import { fortalezaDay, isActivityOverdue } from "../domain/calendar.ts";
 import type { CalendarActivity } from "../types.ts";
 
@@ -33,9 +33,15 @@ export function parseView(value: string | null): CalendarViewId | null {
 const toUtc = (day: string) => new Date(`${day}T12:00:00Z`);
 const fromUtc = (date: Date) => date.toISOString().slice(0, 10);
 
-/** Dia válido vindo da URL, ou null. */
+/** Mantém o dia dentro da faixa aceita (navegar além do fim não sai dela). */
+export function clampDay(day: string) {
+  if (day < DATE_MIN) return DATE_MIN;
+  return day > DATE_MAX ? DATE_MAX : day;
+}
+
+/** Dia válido vindo da URL e dentro da faixa, ou null (a tela volta para hoje). */
 export function parseDay(value: string | null) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || clampDay(value) !== value) return null;
   const date = toUtc(value);
   return !Number.isNaN(date.getTime()) && fromUtc(date) === value ? value : null;
 }
@@ -94,8 +100,10 @@ export function shiftAnchor(view: CalendarViewId, anchor: string, direction: -1 
   return addDays(anchor, view === "semana" ? 7 * direction : direction);
 }
 
-const format = (day: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", ...options }).format(toUtc(day));
+const format = (day: string, options: Intl.DateTimeFormatOptions) => {
+  const date = toUtc(day);
+  return Number.isNaN(date.getTime()) ? INVALID_DATE : new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", ...options }).format(date);
+};
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "segunda-feira, 14 de dezembro" */
@@ -122,7 +130,8 @@ export function periodTitle(view: CalendarViewId, anchor: string) {
 /** Atividades por dia de Fortaleza, cada dia em ordem de horário. */
 export function groupByDay<T extends Pick<CalendarActivity, "id" | "due_at">>(items: T[]) {
   const map = new Map<string, T[]>();
-  const sorted = [...items].sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at) || a.id.localeCompare(b.id));
+  const time = (a: T) => Date.parse(a.due_at) || 0; // data impossível não bagunça a ordem das outras
+  const sorted = [...items].sort((a, b) => time(a) - time(b) || a.id.localeCompare(b.id));
   for (const item of sorted) {
     const day = fortalezaDay(item.due_at);
     const list = map.get(day);
@@ -144,11 +153,27 @@ export function overdueBlock<T extends Pick<CalendarActivity, "due_at" | "comple
   return items.filter((a) => fortalezaDay(a.due_at) < firstDay && isActivityOverdue(a, now));
 }
 
-export const timeOf = (dueAt: string) => toFortalezaInput(new Date(dueAt)).slice(11, 16);
+/**
+ * Atividades com data impossível não caem em dia nenhum: a Agenda as lista à parte,
+ * para alguém corrigir.
+ */
+export function invalidDateItems<T extends Pick<CalendarActivity, "id" | "due_at">>(items: T[]) {
+  const found = items.filter((a) => fortalezaDay(a.due_at) === INVALID_DATE);
+  return [...new Map(found.map((a) => [a.id, a])).values()];
+}
+
+export const timeOf = (dueAt: string) => toFortalezaInput(new Date(dueAt)).slice(11, 16) || "--:--";
+
+/** Hora do card; com `day`, também o dia (bloco de atrasadas). */
+export function whenLabel(dueAt: string, day?: string) {
+  if (fortalezaDay(dueAt) === INVALID_DATE) return INVALID_DATE;
+  return day ? `${shortDayLabel(day)} ${timeOf(dueAt)}` : timeOf(dueAt);
+}
 
 /** Arrastar para outro dia mantém o horário (de Fortaleza). */
 export function moveToDay(dueAt: string, day: string) {
-  return fromFortalezaInput(`${day}T${timeOf(dueAt)}`);
+  const time = timeOf(dueAt);
+  return fromFortalezaInput(`${day}T${time === "--:--" ? "09:00" : time}`);
 }
 
 /** Data sugerida ao criar num dia: 09:00; se for hoje e já passou, a próxima hora cheia. */
@@ -166,11 +191,24 @@ export function ownerFilterFor(seesTeam: boolean, selected: string | null) {
 }
 
 /**
- * Vendedor não reabre tarefa de um negócio que já não é dele (o banco recusa). O sinal
- * na tela é a oportunidade sem título, porque ele deixou de enxergá-la.
+ * O que a tela oferece numa tarefa. Concluída de um negócio que passou para outra pessoa
+ * (D38): o antigo vendedor só olha, o banco recusa o resto. O sinal na tela é a
+ * oportunidade sem título, porque ele deixou de enxergá-la.
  */
-export function canOfferReopen(a: Pick<CalendarActivity, "opportunity_id" | "opportunity_title">, seesTeam: boolean) {
-  return seesTeam || !(a.opportunity_id && a.opportunity_title === null);
+export function taskActions(
+  a: Pick<CalendarActivity, "completed_at" | "opportunity_id" | "opportunity_title">,
+  seesTeam: boolean,
+) {
+  const done = a.completed_at !== null;
+  const locked = done && !seesTeam && a.opportunity_id !== null && a.opportunity_title === null;
+  return { complete: !done, reschedule: !done, drag: !done, reopen: done && !locked, edit: !locked };
+}
+
+/** Troca uma atividade na lista guardada sem perder o `hasMore` das atrasadas. */
+export function patchList<T extends { id: string }>(list: T[] & { hasMore?: true }, id: string, patch: Partial<T>) {
+  const next: T[] & { hasMore?: true } = list.map((a) => (a.id === id ? { ...a, ...patch } : a));
+  if (list.hasMore) next.hasMore = true;
+  return next;
 }
 
 export function ownerLabel(a: Pick<CalendarActivity, "owner_id" | "owner_name">) {

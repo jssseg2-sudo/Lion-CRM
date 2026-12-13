@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { isActivityOverdue } from "../domain/calendar";
 import type { CalendarActivity } from "../types";
 import { ACTIVITY_STYLE } from "./activity-style";
-import { canOfferReopen, contextLine, ownerLabel, shortDayLabel, timeOf } from "./view-logic";
+import { contextLine, ownerLabel, taskActions, timeOf, whenLabel } from "./view-logic";
 
 export type ItemContext = {
   now: Date;
@@ -30,7 +30,7 @@ export function ActivityCard({ activity: a, ctx, day }: {
   const Icon = style.icon;
   const done = a.completed_at !== null;
   const overdue = isActivityOverdue(a, ctx.now);
-  const reopen = done && canOfferReopen(a, ctx.seesTeam);
+  const { reopen } = taskActions(a, ctx.seesTeam);
 
   return (
     <li
@@ -49,7 +49,7 @@ export function ActivityCard({ activity: a, ctx, day }: {
         className={cn("flex min-w-0 flex-1 flex-col gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", done && "opacity-60")}
       >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span className="font-mono font-medium text-foreground tabular-nums">{day ? `${shortDayLabel(day)} ` : ""}{timeOf(a.due_at)}</span>
+          <span className="font-mono font-medium text-foreground tabular-nums">{whenLabel(a.due_at, day)}</span>
           <span className="flex items-center gap-1">
             <Icon className={cn("size-3.5", style.text)} aria-hidden /> {ACTIVITY_TYPE_LABEL[a.activity_type]}
           </span>
@@ -87,15 +87,15 @@ export function ActivityCard({ activity: a, ctx, day }: {
 /** Etiqueta das grades. Arrastável (mouse) enquanto a atividade está em aberto. */
 export function ActivityPill({ activity: a, ctx, tall = false }: { activity: CalendarActivity; ctx: ItemContext; tall?: boolean }) {
   const done = a.completed_at !== null;
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: a.id, disabled: done });
-  const reopen = done && canOfferReopen(a, ctx.seesTeam);
+  const { reopen, drag } = taskActions(a, ctx.seesTeam);
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: a.id, disabled: !drag });
 
   return (
     <li
       ref={setNodeRef}
       {...listeners}
       onClick={(e) => e.stopPropagation()}
-      className={cn(isDragging && "opacity-40", !done && "cursor-grab")}
+      className={cn(isDragging && "opacity-40", drag && "cursor-grab")}
     >
       <ActivityPillView activity={a} ctx={ctx} tall={tall}>
         {!done || reopen ? (

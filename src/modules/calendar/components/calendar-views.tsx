@@ -290,8 +290,10 @@ export function DayView({ anchor, items, ctx, onCreate }: Pick<GridProps, "ancho
   );
 }
 
-export function AgendaView({ from, to, today, items, overdue, overdueCapped, ctx, onMore, onCreate }: {
+export function AgendaView({ from, to, today, items, overdue, invalid, overdueCapped, ctx, onMore, onCreate }: {
   from: string; to: string; today: string; items: CalendarActivity[]; overdue: CalendarActivity[];
+  /** Data impossível: não cabem em dia nenhum. */
+  invalid: CalendarActivity[];
   /** Bateu no teto da consulta: há mais atrasadas além das mostradas. */
   overdueCapped: boolean;
   ctx: ItemContext; onMore: () => void; onCreate: (day: string) => void;
@@ -301,6 +303,14 @@ export function AgendaView({ from, to, today, items, overdue, overdueCapped, ctx
 
   return (
     <div className="flex flex-col gap-6">
+      {invalid.length > 0 ? (
+        <section aria-labelledby="data-invalida" className="flex flex-col gap-2 rounded-2xl border border-warning/40 bg-warning/5 p-3">
+          <h3 id="data-invalida" className="text-sm font-semibold">Data inválida ({invalid.length})</h3>
+          <p className="text-xs text-muted-foreground">Toque em "Mudar data" para corrigir.</p>
+          <ul className="flex flex-col gap-2">{invalid.map((a) => <ActivityCard key={a.id} activity={a} ctx={ctx} />)}</ul>
+        </section>
+      ) : null}
+
       {overdue.length > 0 ? (
         <section aria-labelledby="atrasadas" className="flex flex-col gap-2 rounded-2xl border border-danger/30 bg-danger/5 p-3">
           <h3 id="atrasadas" className="text-sm font-semibold text-danger">Atrasadas ({overdue.length}{overdueCapped ? "+" : ""})</h3>

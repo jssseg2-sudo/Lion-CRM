@@ -7,9 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { FormField, Input, Select, Textarea } from "@/components/ui/field";
 import { useAuth } from "@/core/auth/auth-provider";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, type ActivityType } from "@/core/shared/activities";
-import { fromFortalezaInput } from "@/lib/datetime";
+import { DATE_TIME_MAX, DATE_TIME_MIN, dateFieldError, fromFortalezaInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { useClientOptions, useCreateCalendarActivity, useOpportunityOptions, useTeam } from "../hooks/use-calendar";
+import { errorText } from "./error-text";
 
 type Kind = "opportunity" | "client";
 type Choice = { kind: Kind; id: string; label: string; detail: string; ownerId?: string | null };
@@ -47,7 +48,8 @@ export function ActivityForm({ due: initialDue, seesTeam, onClose }: {
     const errors: typeof error = {};
     if (!target) errors.target = kind === "opportunity" ? "Escolha a oportunidade." : "Escolha o cliente.";
     if (finalTitle.length < 2) errors.title = "Mínimo 2 caracteres.";
-    if (!due) errors.due = "Informe a data e a hora.";
+    const invalidDue = due ? dateFieldError(due) : "Informe a data e a hora.";
+    if (invalidDue) errors.due = invalidDue;
     setError(errors);
     if (!target || Object.keys(errors).length) return;
     const owner = ownerId || automaticOwner;
@@ -106,7 +108,7 @@ export function ActivityForm({ due: initialDue, seesTeam, onClose }: {
               </Select>
             </FormField>
             <FormField label="Data e hora" htmlFor="cal-due" error={error.due}>
-              <Input id="cal-due" type="datetime-local" value={due} onChange={(e) => setDue(e.currentTarget.value)} />
+              <Input id="cal-due" type="datetime-local" min={DATE_TIME_MIN} max={DATE_TIME_MAX} value={due} onChange={(e) => setDue(e.currentTarget.value)} />
             </FormField>
           </div>
           <FormField label="Título" htmlFor="cal-title" error={error.title} hint={`Em branco vira "${ACTIVITY_TYPE_LABEL[type]}".`}>
@@ -166,7 +168,7 @@ function TargetSearch({ kind, query, onQuery, onPick, error }: {
         </div>
       </FormField>
       {loading ? <Spinner label="Buscando" /> : null}
-      {source.error ? <p role="alert" className="text-xs text-danger">{source.error.message}</p> : null}
+      {source.error ? <p role="alert" className="text-xs text-danger">{errorText(source.error)}</p> : null}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {choices.length > 0 ? (
         <ul aria-label="Resultados" className="flex max-h-44 flex-col overflow-y-auto rounded-xl border border-border/70">

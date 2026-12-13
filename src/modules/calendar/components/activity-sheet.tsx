@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { FormField, Input, Select, Textarea } from "@/components/ui/field";
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL, type ActivityType } from "@/core/shared/activities";
-import { formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
+import { DATE_TIME_MAX, DATE_TIME_MIN, dateFieldError, formatDateTime, fromFortalezaInput, toFortalezaInput } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { opportunityHref } from "@/modules/sales-pipeline";
 import { isActivityOverdue } from "../domain/calendar";
@@ -16,7 +16,7 @@ import { useEditCalendarActivity } from "../hooks/use-calendar";
 import type { CalendarActivity } from "../types";
 import type { ItemContext } from "./activity-item";
 import { ACTIVITY_STYLE } from "./activity-style";
-import { HIDDEN_CLIENT, HIDDEN_OPPORTUNITY, canOfferReopen, ownerLabel } from "./view-logic";
+import { HIDDEN_CLIENT, HIDDEN_OPPORTUNITY, ownerLabel, taskActions } from "./view-logic";
 
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline dark:text-accent";
 
@@ -36,6 +36,7 @@ function Details({ activity: a, ctx }: { activity: CalendarActivity; ctx: ItemCo
   const Icon = style.icon;
   const done = a.completed_at !== null;
   const overdue = isActivityOverdue(a, ctx.now);
+  const actions = taskActions(a, ctx.seesTeam);
 
   return (
     <>
@@ -55,13 +56,13 @@ function Details({ activity: a, ctx }: { activity: CalendarActivity; ctx: ItemCo
               <Button className="h-11" disabled={ctx.busyId === a.id} onClick={() => ctx.onToggle(a)}><Check /> Concluir</Button>
               <Button variant="secondary" className="h-11" onClick={() => ctx.onReschedule(a)}><CalendarClock /> Mudar data</Button>
             </>
-          ) : canOfferReopen(a, ctx.seesTeam) ? (
+          ) : actions.reopen ? (
             <Button variant="secondary" className="h-11" disabled={ctx.busyId === a.id} onClick={() => ctx.onToggle(a)}><RotateCcw /> Reabrir</Button>
           ) : null}
-          {!editing ? <Button variant="ghost" className="h-11" onClick={() => setEditing(true)}><Pencil /> Editar</Button> : null}
+          {actions.edit && !editing ? <Button variant="ghost" className="h-11" onClick={() => setEditing(true)}><Pencil /> Editar</Button> : null}
         </div>
 
-        {editing ? <EditForm activity={a} onDone={() => setEditing(false)} /> : (
+        {editing && actions.edit ? <EditForm activity={a} onDone={() => setEditing(false)} /> : (
           <dl className="flex flex-col gap-4">
             <Row label="Cliente">
               {a.client_id && a.client_name
@@ -138,7 +139,8 @@ export function RescheduleDialog({ activity: a, pending, onConfirm, onClose }: {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!due) return setError("Informe a data e a hora.");
+    const invalid = due ? dateFieldError(due) : "Informe a data e a hora.";
+    if (invalid) return setError(invalid);
     onConfirm(fromFortalezaInput(due));
   };
 
@@ -151,7 +153,7 @@ export function RescheduleDialog({ activity: a, pending, onConfirm, onClose }: {
             <DialogDescription className="break-words">{a.title}</DialogDescription>
           </div>
           <FormField label="Nova data e hora (Fortaleza)" htmlFor="cal-new-due" error={error}>
-            <Input id="cal-new-due" type="datetime-local" value={due} onChange={(e) => setDue(e.currentTarget.value)} />
+            <Input id="cal-new-due" type="datetime-local" min={DATE_TIME_MIN} max={DATE_TIME_MAX} value={due} onChange={(e) => setDue(e.currentTarget.value)} />
           </FormField>
           <DialogFooter>
             <Button type="button" variant="secondary" className="max-sm:h-11" onClick={onClose}>Cancelar</Button>

@@ -14,7 +14,7 @@ import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
 import { PipelineSettingsPage } from "@/modules/sales-pipeline/pages/pipeline-settings-page";
 import { NAV_MODULES } from "./modules";
 import { PlannedModulePage } from "./planned-module-page";
-import { NotFoundPage } from "./system-pages";
+import { NotFoundPage, RouteErrorPage } from "./system-pages";
 
 /**
  * Telas dos módulos já entregues (o registro de navegação é a única ponte
@@ -34,7 +34,7 @@ const moduleRoutes: RouteObject[] = NAV_MODULES.filter((m) => m.id !== "overview
   return Object.entries(pages).map(([sub, element]) => ({ path: sub ? `${base}/${sub}` : base, element }));
 });
 
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   {
     element: <PublicOnly />,
     children: [
@@ -49,13 +49,21 @@ export const routes: RouteObject[] = [
       {
         element: <AppLayout />,
         children: [
-          { index: true, element: <OverviewPage /> },
-          ...moduleRoutes,
-          { path: "*", element: <NotFoundPage /> },
+          {
+            // Erro numa tela do app: o menu continua no lugar.
+            errorElement: <RouteErrorPage />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              ...moduleRoutes,
+              { path: "*", element: <NotFoundPage /> },
+            ],
+          },
         ],
       },
     ],
   },
 ];
+
+export const routes: RouteObject[] = [{ errorElement: <RouteErrorPage fullScreen />, children: screens }];
 
 export const router = createBrowserRouter(routes);

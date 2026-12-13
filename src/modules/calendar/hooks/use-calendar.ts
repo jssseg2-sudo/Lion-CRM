@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
 import { fetchDirectory, fetchOpportunities, searchClients } from "@/modules/sales-pipeline";
-import { MOBILE_QUERY } from "../components/view-logic";
+import { errorText } from "../components/error-text";
+import { MOBILE_QUERY, patchList } from "../components/view-logic";
 import * as svc from "../services/calendar-service";
 import type { ActivityEdit, CalendarActivity, NewCalendarActivity } from "../types";
 
@@ -103,7 +104,7 @@ async function patchCached(qc: QueryClient, companyId: string, id: string, patch
   const queryKey = calendarKeys.items(companyId);
   await qc.cancelQueries({ queryKey });
   const previous = qc.getQueriesData<CalendarActivity[]>({ queryKey });
-  qc.setQueriesData<CalendarActivity[]>({ queryKey }, (list) => list?.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  qc.setQueriesData<CalendarActivity[]>({ queryKey }, (list) => list && patchList(list, id, patch));
   return () => previous.forEach(([key, data]) => qc.setQueryData(key, data));
 }
 
@@ -120,8 +121,7 @@ function useActivityMutation<T extends { id: string }>(
     onSuccess: () => notify.success(success),
     onError: (error, _input, context) => {
       context?.undo();
-      // CalendarError e CalendarInputError já vêm com o texto pronto em português.
-      notify.error("Não foi possível salvar", error.message);
+      notify.error("Não foi possível salvar", errorText(error));
     },
     // Prefixo ["crm"]: o funil e as fichas mostram as mesmas atividades.
     onSettled: () => qc.invalidateQueries({ queryKey: ["crm"] }),
@@ -169,6 +169,6 @@ export function useCreateCalendarActivity() {
       notify.success("Atividade criada");
       qc.invalidateQueries({ queryKey: ["crm"] });
     },
-    onError: (error) => notify.error("Não foi possível criar", error.message),
+    onError: (error) => notify.error("Não foi possível criar", errorText(error)),
   });
 }

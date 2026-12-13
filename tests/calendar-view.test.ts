@@ -2,11 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { seesAllRecords } from "../src/modules/members/domain/members.ts";
 import {
-  MOBILE_MAX_WIDTH, addDays, addMonths, agendaDayLabel, agendaGroups, canOfferReopen, contextLine, groupByDay, initialView,
-  monthWeeks, moveToDay, overdueBlock, ownerFilterFor, parseDay, parseView, periodFor, shiftAnchor, suggestedDueInput,
+  MOBILE_MAX_WIDTH, addDays, addMonths, agendaDayLabel, agendaGroups, contextLine, groupByDay, initialView,
+  monthWeeks, moveToDay, overdueBlock, ownerFilterFor, parseDay, parseView, periodFor, shiftAnchor, suggestedDueInput, taskActions,
   weekDays,
 } from "../src/modules/calendar/components/view-logic.ts";
 
+/** "Reabrir" numa tarefa concluída. */
+const reopen = (a: { opportunity_id: string | null; opportunity_title: string | null }, seesTeam: boolean) =>
+  taskActions({ ...a, completed_at: "2026-12-01T12:00:00Z" }, seesTeam).reopen;
 const act = (id: string, due_at: string, completed_at: string | null = null) => ({ id, due_at, completed_at });
 
 test("visão inicial: celular (até 768 px) abre a Agenda, computador abre o Mês", () => {
@@ -92,10 +95,10 @@ test("filtro por vendedor só para supervisor, gerente e admin", () => {
 });
 
 test("vendedor não recebe 'Reabrir' de negócio que já não é dele", () => {
-  assert.equal(canOfferReopen({ opportunity_id: "o1", opportunity_title: null }, false), false);
-  assert.equal(canOfferReopen({ opportunity_id: "o1", opportunity_title: null }, true), true);
-  assert.equal(canOfferReopen({ opportunity_id: "o1", opportunity_title: "Usina" }, false), true);
-  assert.equal(canOfferReopen({ opportunity_id: null, opportunity_title: null }, false), true);
+  assert.equal(reopen({ opportunity_id: "o1", opportunity_title: null }, false), false);
+  assert.equal(reopen({ opportunity_id: "o1", opportunity_title: null }, true), true);
+  assert.equal(reopen({ opportunity_id: "o1", opportunity_title: "Usina" }, false), true);
+  assert.equal(reopen({ opportunity_id: null, opportunity_title: null }, false), true);
 });
 
 test("nomes escondidos pelo acesso viram texto reserva", () => {
