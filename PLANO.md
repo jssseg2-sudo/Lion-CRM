@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Próximo: o José revisa o site de teste; depois, o plano da Fase 06.**
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Atual: Fase 06 Calendário (seção 6b), aprovada em 13/12/2026; etapa 06a com o Backend.**
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -28,7 +28,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
-| 06 Calendário (tarefas e follow-up com data) | ○ |
+| 06 Calendário (tarefas e follow-up com data) | ◐ Aprovada em 13/12/2026; 06a com o Backend |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
 | Depois da 08 | Propostas, WhatsApp, planilhas, PWA (FUTURE, P3) |
@@ -199,7 +199,10 @@ Arquiteto define entrega e critérios (aqui)
   - metas por vendedor;
   - bloquear o login também no Lion Systems.
 
-## 6b. Próxima entrega proposta: Fase 06 (Calendário), aguarda aprovação do José
+## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
+
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06a Dados com o Backend.**
+**Decisão do José:** no celular, a visão **Agenda** abre primeiro; no computador, **Mês**.
 
 **Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
 
@@ -242,7 +245,7 @@ Arquiteto define entrega e critérios (aqui)
 4. Quando quiser ir para produção: acesso de leitura ao Supabase de produção para comparar com o `init.sql`.
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
-7. Aprovar a Fase 06 (seção 6b) e escolher a visão que abre primeiro no celular.
+7. ~~Aprovar a Fase 06 (seção 6b)~~ aprovada em 13/12/2026; no celular abre a Agenda.
 
 ## Histórico
 
@@ -261,3 +264,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-12 | Fase 05.1: **QA APROVOU no reteste** (0b9f588, d1df34b). Sem crítico, alto ou médio. Ficam para depois (baixos): N1, o antigo responsável consegue reabrir pela API a própria tarefa concluída depois da passagem (já existia), e N2, `update_member` e `set_member_active` sem `FOR UPDATE`. O B6 foi provado só em banco local. Restam no dev 63 registros antigos de auditoria com a marca de senha (só a marca, nunca a senha). Arquiteto conferiu: npm test 250/250, build ok. Aguarda o José para o merge. |
 | 2026-12-13 | Fase 05.1: merge na `main` aprovado pelo José ("Pode juntar e enviar") e feito (c1ff30e), enviado ao GitHub. Conferido na `main`: npm test 250/250, build ok. N1 e N2 registrados no FUTURE. O dev já tem as migrations 011–013 e a função `crm-members`; o José publica o site de teste. Produção segue bloqueada (decisão 6). |
 | 2026-12-13 | Fase 05.1 **no site de teste** (crm-teste.lionengenharia.com.br). O José pediu a publicação ao Arquiteto, que gerou o `build:teste` da `main` (1903ed4): aponta só para o dev, sem o banco de produção. O `public_html` da Hostinger já tinha arquivos idênticos (mesmo hash), então não houve envio. Conferido: `/`, `/entrar` e `/redefinir-senha` dão 200, `/.htaccess` dá 403, e o pacote tem a função `crm-members`. Próximo: revisão do José. |
+| 2026-12-13 | Plano da Fase 06 (Calendário, seção 6b) escrito e **aprovado pelo José** no mesmo dia; no celular abre a Agenda. Calendário feito pelo time, sem biblioteca nova. Branch `feat/fase-06-calendario`; 06a delegada ao Backend. |
