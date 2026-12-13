@@ -216,6 +216,9 @@ Arquiteto define entrega e critérios (aqui)
   | R1 | Backend | Erro de rede ("Failed to fetch" e parecidos) vira mensagem em português em `pipeline-service`, `clients-service` e `members-service`, como já faz o Calendário; teste unitário para cada serviço; npm test, lint e build ok |
   | R2 | Frontend | No painel do Funil, o aviso de data some ao trocar de modo; teste ou e2e cobrindo; npm test, lint e build ok |
   | Conferência | QA | Reteste de R1 e R2 sem internet no celular de 360 px; observar o e2e de Membros |
+
+  - **R1 ✅ Backend** (commit fbcf4e5): "Sem conexão. Confira a internet e tente de novo." no Funil, em Clientes e em Membros. Helper comum em `src/core/shared/network-error.ts`. Conferido pelo Arquiteto: npm test 326/326, lint e build ok. **Regra nova:** todo serviço novo usa `isNetworkError`/`OFFLINE_MESSAGE` no tratamento de erro.
+  - **R2:** delegado ao Frontend.
 - **Achados baixos da 06 (resolvidos na 06e):**
   - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
   - **R2:** no painel do Funil, o erro de data continua na tela ao trocar de modo (cosmético). Dono: Frontend.
