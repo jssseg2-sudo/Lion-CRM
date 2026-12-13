@@ -22,10 +22,10 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 | Seletores segmentados com navegação por setas | design system | Acessibilidade dos grupos "Ativos/Arquivados", "PF/PJ" e foco rápido do funil | — | `RadioGroup`/`ToggleGroup` do Base UI no design system | P3 | planejado |
 | Revalidar documentos antigos | clients | Achar CPF/CNPJ inválidos gravados antes da Fase 04 | Migration 008 | Consulta com `crm.is_valid_cpf_cnpj()` (a regra só vale ao criar/alterar o documento); rodar antes de aplicar a 008 em produção | P2 | planejado |
 | Convite de novos usuários | members | Incluir alguém que ainda não tem conta | Fluxo de cadastro do Lion Systems | Edge Function `crm-members` (Fase 05.1) cria o login com senha provisória | P3 | entregue na Fase 05.1 (no dev) |
-| Calendário mês/semana/dia | calendar | Atividades comerciais | Atividades | `crm.activities` (já existe) | P2 | planejado |
+| Calendário mês/semana/dia | calendar | Atividades comerciais | Atividades | `crm.activities` (já existe) | P2 | feito na branch (Fase 06b), aguarda QA |
+| Tarefa reaberta pelo gestor acompanhar o dono atual do negócio | activities | Não deixar pendência com quem já não vê o negócio | Regra de reabrir (06a.1) | Ao reabrir, passar ao dono atual, ou a tela perguntar o responsável | P3 | em análise |
 | Dashboard comercial com filtros | reports | Indicadores reais | Funil, clientes, atividades | Views/RPCs agregadas no schema crm | P2 | planejado |
 | Exportação CSV e relatórios semanais/mensais | reports | Controle comercial | Dashboard | Geração no cliente a partir de consultas reais | P2 | planejado |
-| N1: impedir que o antigo responsável reabra pela API a própria tarefa concluída depois da passagem do negócio | activities | Fechar a última brecha pequena do QA da Fase 05.1 (já existia antes) | RLS de atividades | Regra de UPDATE que exige ser o responsável atual do negócio | P2 | planejado |
 | N2: travar a linha em `update_member` e `set_member_active` (`FOR UPDATE`) | members | Evitar que dois admins sobrescrevam um ao outro ao mesmo tempo | Fase 05.1 | Ajuste nas funções do banco | P3 | planejado |
 | Matriz de permissões | members | Regras finas de acesso | Fase 08 | Evolução de `crm.members` (os 4 cargos fixos entraram na Fase 05.1) | P3 | planejado |
 

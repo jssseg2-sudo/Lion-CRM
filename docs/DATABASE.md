@@ -114,6 +114,9 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261212120000_crm_independent_members_phase051.sql` | Fase 05.1: 4 cargos, `full_name`, `must_change_password`, `member_accounts`, acesso sem `user_companies`, `my_memberships`, `complete_password_change`, funções da Edge Function, gestão de membros por cargo |
 | `20261212120100_crm_rls_by_role_phase051.sql` | Fase 05.1: RLS por cargo em clientes, oportunidades, atividades, notas e histórico; transferência de negócio; documento repetido sem expor dados |
 | `20261212180000_crm_qa_fixes_phase051.sql` | Correções do QA da 05.1: tarefas acompanham o negócio, super admin fora da senha provisória, sem `INSERT` direto em `members`, `must_change_password` fora da leitura direta e do histórico, conta não confirmada não é vinculada |
+| `20261213090000_crm_activity_reopen_guard.sql` | Fase 06a.1: tarefa concluída de um negócio só é reaberta (ou movida de negócio) pelo dono atual do negócio ou supervisor para cima |
+| `20261213150000_crm_date_ranges.sql` | Fase 06d: datas de 2000 a 2100 em `activities` (`due_at`, `completed_at`), `opportunities` (`next_activity_at`, `created_at`, `expected_close_date`), `notes.created_at` e `clients` (`created_at`, `updated_at`, `archived_at`); corrige antes o que estiver fora |
+| `20261213150100_crm_done_activity_lock.sql` | Fase 06d: tarefa concluída de um negócio que passou não é alterada pelo antigo responsável (D38) |
 
 Estado no `lion-crm-dev`: migrations 001–013 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026 pelo SQL Editor; `test:remote` 45/45). Produção: nenhuma.
 

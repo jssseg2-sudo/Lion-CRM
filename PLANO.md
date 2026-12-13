@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Atual: Fase 06 Calendário (seção 6b), aprovada em 13/12/2026; etapa 06a com o Backend.**
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Atual: Fase 06 Calendário (seção 6b), aprovada pelo QA em 13/12/2026; aguarda o José para o merge.**
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -28,7 +28,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 04 Clientes | ✅ no dev, **aguarda revisão do José** |
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
-| 06 Calendário (tarefas e follow-up com data) | ◐ Aprovada em 13/12/2026; 06a com o Backend |
+| 06 Calendário (tarefas e follow-up com data) | ✅ QA aprovou no reteste (13/12/2026); aguarda o José para o merge |
 | 07 Relatórios | ○ |
 | 08 Homologação e produção | ○ |
 | Depois da 08 | Propostas, WhatsApp, planilhas, PWA (FUTURE, P3) |
@@ -61,6 +61,10 @@ Arquiteto define entrega e critérios (aqui)
 - Migrations: PGlite (`npm.cmd run test:db`) -> `lion-crm-dev` -> `npm.cmd run test:remote`. **Produção só com autorização expressa do José.**
 - Ninguém faz merge na `main`, publica ou aplica nada em produção sem o aval do José.
 - Mudou escopo ou custo: o Arquiteto pergunta ao José antes.
+- **Tudo vai para o Cérebro** (pedido do José em 13/12/2026). O vault fica em `C:\Projetos\Cerebro`; siga o `CLAUDE.md` de lá. Sem senhas, chaves nem dados de clientes.
+  - O Arquiteto atualiza a nota `Projetos/Lion CRM.md` a cada etapa e registra as decisões do José em `Decisoes/`.
+  - Cada agente, ao entregar, informa na resposta o que deve ir para o Cérebro: o que mudou, os números dos testes e o que ficou pendente.
+  - Procedimento novo (como publicar, como rodar algo) vai para `Conhecimento/`.
 
 ## 6. Entrega atual: Fase 05.1, Membros independentes (aprovada pelo José em 12/12/2026)
 
@@ -201,7 +205,47 @@ Arquiteto define entrega e critérios (aqui)
 
 ## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
 
-**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06a Dados com o Backend.**
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **✅ QA APROVOU no reteste em 13/12/2026** (commit d88c2ba; relatório `docs/relatorios/FASE-06.md`, seção "Reteste 06d").
+- Números do QA: npm test 321/321, test:db 211/211, test:remote 48/48 duas vezes, test:e2e 108 ok + 1 todo antigo, fase06-api 25/25, calendario-fase06 28/28, lint e build ok, `npm audit` sem vulnerabilidades.
+- **Aguarda o José:** aprovar o merge na `main`, o envio ao GitHub e a publicação no site de teste.
+- **Achados baixos, ficam para a próxima entrega curta:**
+  - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
+  - **R2:** no painel do Funil, o erro de data continua na tela ao trocar de modo (cosmético). Dono: Frontend.
+- O e2e de Membros ficou instável uma vez: observar.
+
+- **06a ✅** (commits 6dac13a, f91f863 e 110cc84; sem migration; decisão D36: API direta, sem RPC e sem biblioteca). Conferido pelo Arquiteto: npm test 275/275, test:remote 46/46, lint ok, build ok.
+- **06a.1 ✅** (commits 9dbdb6f, ee55f3c e 50dd061; migration 014 `20261213090000_crm_activity_reopen_guard.sql` aplicada só no dev).
+  - `createCalendarActivity`: cria atividade ligada a uma oportunidade ou só a um cliente.
+  - `fetchOverdueActivities`: traz as atrasadas antigas para a Agenda, no máximo 200.
+  - N1 corrigido (decisão D37): numa tarefa concluída, só o dono atual do negócio ou um supervisor para cima pode reabrir a tarefa ou tirá-la do negócio.
+  - Conferido pelo Arquiteto: npm test 287/287, test:db 205/205, test:remote 47/47, lint ok, build ok.
+- **06b ✅** (commits 0bef968 e 782d34c): telas Mês, Semana, Dia e Agenda.
+  - Até 768 px abre a Agenda; acima disso abre o Mês.
+  - Criar com oportunidade ou só com cliente; filtro por vendedor só para gestor.
+  - Capturas em `docs/relatorios/capturas/fase-06/`, que ficam fora do Git, como nas fases anteriores.
+  - Conferido pelo Arquiteto: npm test 300/300, lint ok, build ok, capturas revisadas.
+- **06c: o QA REPROVOU** (relatório `docs/relatorios/FASE-06.md`, commit cf0b8a0).
+  - Nenhum achado crítico ou médio.
+  - **A1, alto:** data impossível (infinito, antes de Cristo) gravada por um vendedor derruba a Agenda e o Funil de quem vê o negócio.
+  - **B1:** erro de rede aparece em inglês.
+  - **B2:** com exatamente 200 atrasadas, a tela avisa que há mais.
+  - **B3:** data extrema no endereço trava a aba.
+  - Passaram: cargos, N1/D37 e fuso.
+  - Números: npm test 300/300, test:db 205/205, remoto 47/47 duas vezes, e2e 108 ok.
+- **06d, correções:**
+  - **Backend:**
+    - migration 015 com limite de datas (2000 a 2100) em `due_at`, `completed_at` e outras colunas de data que o funil mostra;
+    - validação no serviço;
+    - erro de rede em português (B1);
+    - `fetchOverdueActivities` passa a dizer se sobrou atividade de fora (B2);
+    - **D38, decisão do Arquiteto:** numa tarefa concluída de negócio que passou para outra pessoa, o antigo dono não altera mais nada; supervisor para cima continua podendo.
+  - **Frontend (depois):**
+    - formatação de data que não quebra ("Data inválida");
+    - tela de erro no roteador (`errorElement`);
+    - mensagens do B1;
+    - aviso "mais de 200" só quando há mais (B2);
+    - faixa de anos no endereço (B3).
+  - **QA:** reteste.
 **Decisão do José:** no celular, a visão **Agenda** abre primeiro; no computador, **Mês**.
 
 **Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
@@ -265,3 +309,10 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | Fase 05.1: merge na `main` aprovado pelo José ("Pode juntar e enviar") e feito (c1ff30e), enviado ao GitHub. Conferido na `main`: npm test 250/250, build ok. N1 e N2 registrados no FUTURE. O dev já tem as migrations 011–013 e a função `crm-members`; o José publica o site de teste. Produção segue bloqueada (decisão 6). |
 | 2026-12-13 | Fase 05.1 **no site de teste** (crm-teste.lionengenharia.com.br). O José pediu a publicação ao Arquiteto, que gerou o `build:teste` da `main` (1903ed4): aponta só para o dev, sem o banco de produção. O `public_html` da Hostinger já tinha arquivos idênticos (mesmo hash), então não houve envio. Conferido: `/`, `/entrar` e `/redefinir-senha` dão 200, `/.htaccess` dá 403, e o pacote tem a função `crm-members`. Próximo: revisão do José. |
 | 2026-12-13 | Plano da Fase 06 (Calendário, seção 6b) escrito e **aprovado pelo José** no mesmo dia; no celular abre a Agenda. Calendário feito pelo time, sem biblioteca nova. Branch `feat/fase-06-calendario`; 06a delegada ao Backend. |
+| 2026-12-13 | Fase 06a entregue pelo Backend (6dac13a, f91f863, 110cc84), sem migration. Conferido: npm test 275/275, test:remote 46/46, lint e build ok. O commit do PLANO de15f85 ficou na branch e entra com a fase. Pedida a 06a.1: atividade só com cliente, atrasadas antigas para a Agenda e correção do N1. |
+| 2026-12-13 | 06a.1 entregue pelo Backend (9dbdb6f, ee55f3c, 50dd061; migration 014 só no dev). N1 fechado, decisão D37: vendedor que concluiu tarefa em negócio de outro não a reabre sozinho. Fica no FUTURE: tarefa reaberta por gestor num negócio que já passou continua com o antigo responsável. Conferido: 287/287, test:db 205/205, remoto 47/47, lint e build ok. 06b delegada ao Frontend. |
+| 2026-12-13 | 06b entregue pelo Frontend (0bef968, 782d34c), sem biblioteca nova. Conferido: npm test 300/300, lint e build ok, capturas de 360 px e do computador revisadas. 06c delegada ao QA. |
+| 2026-12-13 | 06c: **QA reprovou** (cf0b8a0): A1 alto (data impossível derruba Agenda e Funil) e B1–B3 baixos. Correções 06d delegadas: Backend primeiro (migration 015 de limite de datas, D38), depois Frontend, depois reteste. |
+| 2026-12-13 | 06d, Backend ✅: commits 781a8cb, c9dccb2 e 7b6505d. Migrations só no dev: 015 (`20261213150000_crm_date_ranges`, datas de 2000 a 2100 em atividades, negócios, anotações e clientes; 0 registros fora da faixa no dev) e 016 (`20261213150100_crm_done_activity_lock`, D38). Também: erro de rede em português e `hasMore` nas atrasadas. Conferido: npm test 313/313, test:db 211/211, remoto 48/48, lint e build ok. Regra nova: toda coluna de data que a tela mostra nasce com limite de faixa. Parte de tela delegada ao Frontend. |
+| 2026-12-13 | 06d, Frontend ✅ (0421dac, 63e337e).<br>• "Data inválida" em vez de quebrar a tela, no Calendário e no Funil.<br>• Tela de erro amigável no roteador.<br>• Campos de data de 2000 a 2100.<br>• B1, B2, B3 e D38 corrigidos na tela.<br>Conferido: npm test 321/321, lint e build ok, capturas revisadas. Reteste do QA delegado. Para depois: erro de rede em inglês no `pipeline-service` do Funil, que já existia antes desta fase. |
+| 2026-12-13 | Fase 06: **QA APROVOU no reteste** (d88c2ba).<br>• A1, B1 (Calendário), B2 e B3 fechados.<br>• D37 e D38 ok.<br>• Sem regressão.<br>• As migrations 015 e 016 aplicam sem erro sobre dados fora da faixa (testado em banco local).<br>Achados novos, baixos: R1, erro de rede em inglês também em Clientes e Membros; R2, cosmético no painel do Funil. Aguarda o José para o merge. |

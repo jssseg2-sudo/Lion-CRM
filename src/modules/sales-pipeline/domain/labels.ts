@@ -1,17 +1,6 @@
-import type { ActivityType, DirectoryMember, StageType } from "../types.ts";
+import type { DirectoryMember, StageType } from "../types.ts";
 
-export const ACTIVITY_TYPE_LABEL: Record<ActivityType, string> = {
-  call: "Ligação",
-  whatsapp: "WhatsApp",
-  meeting: "Reunião",
-  technical_visit: "Visita técnica",
-  proposal_delivery: "Entrega de proposta",
-  negotiation: "Negociação",
-  follow_up: "Retorno",
-  other: "Outro",
-};
-
-export const ACTIVITY_TYPES = Object.keys(ACTIVITY_TYPE_LABEL) as ActivityType[];
+export { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from "../../../core/shared/activities.ts";
 
 /** Tom visual da etapa: usa só papéis semânticos do design system. */
 export const STAGE_TONE: Record<StageType, { dot: string; badge: "neutral" | "success" | "danger" }> = {

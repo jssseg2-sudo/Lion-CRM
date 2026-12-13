@@ -16,11 +16,12 @@ test("rotas únicas e documentação existente para cada módulo", () => {
   for (const m of NAV_MODULES) assert.ok(existsSync(root + m.doc), `${m.id}: falta ${m.doc}`);
 });
 
-test("funil (Fase 03), clientes (Fase 04) e membros (Fase 05) disponíveis; os demais módulos futuros seguem planejados", () => {
+test("funil, clientes, membros e calendário (Fase 06) disponíveis; os demais módulos futuros seguem planejados", () => {
   assert.equal(NAV_MODULES.find((m) => m.id === "sales-pipeline")?.status, "available");
   assert.equal(NAV_MODULES.find((m) => m.id === "clients")?.status, "available");
   assert.equal(NAV_MODULES.find((m) => m.id === "members")?.status, "available");
-  for (const m of NAV_MODULES.filter((x) => !["overview", "sales-pipeline", "clients", "members"].includes(x.id))) assert.equal(m.status, "planned", m.id);
+  assert.equal(NAV_MODULES.find((m) => m.id === "calendar")?.status, "available");
+  for (const m of NAV_MODULES.filter((x) => !["overview", "sales-pipeline", "clients", "members", "calendar"].includes(x.id))) assert.equal(m.status, "planned", m.id);
 });
 
 test("moduleForPath", () => {
@@ -28,6 +29,7 @@ test("moduleForPath", () => {
   assert.equal(moduleForPath("/funil")?.id, "sales-pipeline");
   assert.equal(moduleForPath("/clientes/123")?.id, "clients");
   assert.equal(moduleForPath("/membros")?.id, "members");
+  assert.equal(moduleForPath("/calendario")?.id, "calendar");
   assert.equal(moduleForPath("/funil/configuracoes")?.id, "sales-pipeline");
   assert.equal(moduleForPath("/inexistente"), undefined);
 });

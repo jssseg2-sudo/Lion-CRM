@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { FormField, Input, Select } from "@/components/ui/field";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
+import { DATE_MAX, DATE_MIN, dateFieldError } from "@/lib/datetime";
 import { seesAllRecords } from "@/modules/members";
 import { formatPhone, validateNewOpportunity } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
@@ -58,7 +59,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
     });
     const whatsappDigits = form.whatsapp.replace(/\D/g, "");
     if (!picked && whatsappDigits && (whatsappDigits.length < 10 || whatsappDigits.length > 13)) errs.phone = errs.phone ?? "WhatsApp com DDD: 10 ou 11 dígitos.";
-    if (Object.keys(errs).length) return setErrors(errs);
+    const invalidClose = form.expectedClose ? dateFieldError(form.expectedClose) : null;
+    if (Object.keys(errs).length || invalidClose) return setErrors({ ...errs, expectedClose: invalidClose ?? undefined });
 
     await create.mutateAsync({
       clientId: picked?.id ?? null,
@@ -177,8 +179,8 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
                   {stages.filter((s) => s.stage_type === "open").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Previsão de fechamento" htmlFor="no-close">
-                <Input id="no-close" type="date" value={form.expectedClose} onChange={(e) => set("expectedClose", e.currentTarget.value)} />
+              <FormField label="Previsão de fechamento" htmlFor="no-close" error={errors.expectedClose}>
+                <Input id="no-close" type="date" min={DATE_MIN} max={DATE_MAX} value={form.expectedClose} onChange={(e) => set("expectedClose", e.currentTarget.value)} />
               </FormField>
             </div>
           </fieldset>

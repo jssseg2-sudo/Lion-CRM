@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
+import { DATE_MAX, DATE_MIN } from "@/lib/datetime";
 import { seesAllRecords } from "@/modules/members";
 import { cn } from "@/lib/utils";
 import { EMPTY_FILTERS, focusOptions, hasActiveFilters, type PipelineFilters, type PipelineRules } from "../domain/pipeline";
@@ -84,11 +85,11 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="f-from">Entrada a partir de</Label>
-            <Input id="f-from" type="date" value={value.from ?? ""} onChange={(e) => set("from", e.currentTarget.value || null)} />
+            <Input id="f-from" type="date" min={DATE_MIN} max={DATE_MAX} value={value.from ?? ""} onChange={(e) => set("from", e.currentTarget.value || null)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="f-to">Entrada até</Label>
-            <Input id="f-to" type="date" value={value.to ?? ""} onChange={(e) => set("to", e.currentTarget.value || null)} />
+            <Input id="f-to" type="date" min={DATE_MIN} max={DATE_MAX} value={value.to ?? ""} onChange={(e) => set("to", e.currentTarget.value || null)} />
           </div>
         </div>
       ) : null}

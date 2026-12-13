@@ -6,6 +6,39 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 06d — correções do QA (telas):**
+  - Data impossível mostra "Data inválida" em vez de derrubar o Calendário ou o Funil.
+  - Página que falha mostra uma tela em português, com "Recarregar" e "Voltar ao início".
+  - Campos de data limitados a 2000–2100, com aviso em português.
+  - Erros do Calendário em português; "200+" só quando há mais atrasadas; data absurda na URL volta para hoje.
+  - Antigo dono não vê mais "Reabrir", "Editar" nem "Mudar data" na tarefa concluída de negócio que passou (D38).
+- **Fase 06d — correções do QA (parte de dados):**
+  - Datas impossíveis (infinito, antes de Cristo, ano 20000) não entram mais no banco nem pelo serviço: faixa de 2000 a 2100 (migration 015).
+  - Falha de rede no Calendário mostra mensagem em português.
+  - A consulta de atrasadas informa se sobrou alguma (`hasMore`).
+  - Antigo dono não altera mais tarefa concluída de negócio que passou (migration 016, D38).
+  - Migrations aplicadas só no dev. Totais: 313 testes unitários+banco (211 de banco) e 48 remotos.
+
+### Adicionado
+
+- **Fase 06b — Telas do Calendário:**
+  - `/calendario` no menu, com Mês, Semana, Dia e Agenda; no celular abre a Agenda, no computador o Mês.
+  - Cor e ícone por tipo, atrasadas em vermelho com aviso, concluídas esmaecidas.
+  - Concluir e reabrir com um toque, mudar data (botão ou arrastando), editar e criar (oportunidade ou só cliente).
+  - Filtro por vendedor para supervisor, gerente e admin.
+  - Sem migration, sem mudança nos serviços de dados e sem biblioteca nova.
+- **Fase 06a — Dados do Calendário (sem tela):**
+  - Consulta de atividades por período (dias de Fortaleza), com nomes de cliente, oportunidade e responsável e filtro por vendedor.
+  - Ações concluir, reabrir, mudar data e editar, respeitando o RLS por papel.
+  - Sem migration. Tipos de atividade movidos para `core/shared/activities.ts`.
+  - Totais: 275 testes unitários+banco (200 de banco) e 46 remotos no dev.
+- **Fase 06a.1:**
+  - `createCalendarActivity` (oportunidade ou só cliente) e `fetchOverdueActivities` (até 200 atrasadas antigas).
+  - N1 corrigido: vendedor que não é mais o dono do negócio não reabre tarefa concluída. Migration 014 (`20261213090000_crm_activity_reopen_guard.sql`), só no dev.
+  - Totais: 287 testes unitários+banco (205 de banco) e 47 remotos no dev.
+
+### Corrigido
+
 - **Fase 05.1 — Correções do QA (telas):**
   - Telas de acesso ("Troque sua senha", recuperar senha) sem rolagem horizontal no celular com e-mail longo.
   - Com a senha provisória na tela, Esc e o "X" não fecham a janela: só "Já anotei, fechar".

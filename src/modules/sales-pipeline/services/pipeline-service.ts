@@ -3,6 +3,7 @@
  * sempre filtrando pela empresa ativa; o RLS do banco é a garantia final.
  */
 import { crmDb } from "@/core/database/supabase";
+import { DATE_RANGE_MESSAGE, isDateInRange } from "@/lib/datetime";
 import type {
   Activity, ActivityType, AuditEntry, ClientMatch, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage,
 } from "../types";
@@ -31,7 +32,8 @@ export function fail(error: PgError): never {
   };
   // Regras com texto próprio do banco: documento de cliente de outro vendedor e repasse de negócio.
   const fromDatabase = error.hint === "duplicate_document" || error.hint === "transfer_not_allowed";
-  const message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? error.message;
+  let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? error.message;
+  if (error.message.includes("_date_range")) message = DATE_RANGE_MESSAGE; // restrições da migration 015
   throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
 
@@ -206,6 +208,7 @@ export type NewActivityInput = {
 };
 
 export async function addActivity(input: NewActivityInput) {
+  if (!isDateInRange(input.dueAt)) throw new PipelineError(DATE_RANGE_MESSAGE);
   const { error } = await crmDb().from("activities").insert({
     company_id: input.companyId,
     opportunity_id: input.opportunityId,
