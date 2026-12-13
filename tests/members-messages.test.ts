@@ -6,7 +6,7 @@ import { FUNCTION_ERROR_MESSAGES, memberErrorMessage } from "../src/modules/memb
 test("cada código da função crm-members tem mensagem própria em português", () => {
   const codes = [
     "forbidden", "reserved_email", "already_member", "reset_not_allowed", "member_inactive",
-    "member_not_found", "not_authenticated", "invalid_request", "internal",
+    "member_not_found", "not_authenticated", "invalid_request", "internal", "email_not_confirmed",
   ];
   for (const code of codes) assert.ok(FUNCTION_ERROR_MESSAGES[code], code);
   assert.equal(

@@ -62,8 +62,8 @@ export function PipelineSettingsPage() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <EmptyState icon={Lock} title="Só administradores mudam as regras do funil"
-          description="Peça a um administrador comercial para ajustar os dias para “parada” e as etapas de propostas pendentes." />
+        <EmptyState icon={Lock} title="Só gerentes e administradores mudam as regras do funil"
+          description="Peça a um gerente ou administrador para ajustar os dias para “parada” e as etapas de propostas pendentes." />
       </div>
     );
   }

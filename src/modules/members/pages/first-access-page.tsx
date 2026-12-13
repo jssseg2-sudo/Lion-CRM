@@ -61,7 +61,7 @@ export function FirstAccessPage() {
   return (
     <AuthLayout title="Troque sua senha" description="Você entrou com uma senha provisória. Crie a sua para continuar.">
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-        {user?.email ? <p className="truncate text-sm text-muted-foreground">Conta: <strong className="text-foreground">{user.email}</strong></p> : null}
+        {user?.email ? <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">Conta: <strong className="text-foreground">{user.email}</strong></p> : null}
         <FormField label="Nova senha" htmlFor="first-password" hint={`Pelo menos ${PASSWORD_MIN} caracteres.`}>
           <Input id="first-password" type={type} autoComplete="new-password" autoFocus value={password}
             onChange={(e) => { setPassword(e.target.value); setError(null); }} />

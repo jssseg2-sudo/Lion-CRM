@@ -24,6 +24,7 @@ export function NewMemberDialog({ onClose }: { onClose: () => void }) {
   const [jobTitle, setJobTitle] = useState("");
   const [result, setResult] = useState<(CreateMemberResult & { name: string }) | null>(null);
   const titleError = validateJobTitle(jobTitle);
+  const showingPassword = result?.status === "created";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -34,11 +35,12 @@ export function NewMemberDialog({ onClose }: { onClose: () => void }) {
     if (created) setResult({ ...created, name: fullName.trim() });
   };
 
-  // Fechar no meio da criação perderia a senha; com a senha na tela, um toque fora não fecha.
+  // Fechar no meio da criação perderia a senha. Com a senha na tela, Esc e toque
+  // fora não fecham: só o botão "Já anotei, fechar".
   return (
     <Dialog open disablePointerDismissal={create.pending || result !== null}
-      onOpenChange={(open) => { if (!open && !create.pending) onClose(); }}>
-      <DialogContent>
+      onOpenChange={(open) => { if (!open && !create.pending && !showingPassword) onClose(); }}>
+      <DialogContent hideClose={showingPassword}>
         {result?.status === "created" ? (
           <>
             <div className="flex flex-col gap-1">

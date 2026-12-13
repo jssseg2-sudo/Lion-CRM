@@ -6,7 +6,10 @@ import { useResetPassword } from "../hooks/use-members";
 import type { CompanyMember } from "../types";
 import { TemporaryPassword } from "./temporary-password";
 
-/** "Gerar nova senha provisória": confirma, gera e mostra uma vez. Desmontada ao fechar. */
+/**
+ * "Gerar nova senha provisória": confirma, gera e mostra uma vez. Desmontada ao
+ * fechar; com a senha na tela, só o botão "Já anotei, fechar" fecha.
+ */
 export function ResetPasswordDialog({ member, onClose }: { member: CompanyMember; onClose: () => void }) {
   const reset = useResetPassword();
   const [password, setPassword] = useState<string | null>(null);
@@ -19,8 +22,8 @@ export function ResetPasswordDialog({ member, onClose }: { member: CompanyMember
 
   return (
     <Dialog open disablePointerDismissal={reset.pending || password !== null}
-      onOpenChange={(open) => { if (!open && !reset.pending) onClose(); }}>
-      <DialogContent>
+      onOpenChange={(open) => { if (!open && !reset.pending && password === null) onClose(); }}>
+      <DialogContent hideClose={password !== null}>
         <div className="flex flex-col gap-1">
           <DialogTitle>{password ? "Nova senha gerada" : "Gerar nova senha provisória"}</DialogTitle>
           <DialogDescription>

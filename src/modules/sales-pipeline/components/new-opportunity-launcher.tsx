@@ -36,7 +36,7 @@ export function NewOpportunityLauncher({ open, onOpenChange, client, onCreated }
         {error || noStages ? (
           <DialogDescription>
             {noStages
-              ? "O funil desta empresa ainda não tem etapas. Peça a um administrador comercial para configurá-lo na tela do funil."
+              ? "O funil desta empresa ainda não tem etapas. Peça a um gerente ou administrador para configurá-lo na tela do funil."
               : `Não foi possível carregar o funil: ${error?.message}`}
           </DialogDescription>
         ) : (

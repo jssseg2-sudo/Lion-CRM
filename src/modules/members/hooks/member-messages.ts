@@ -10,6 +10,7 @@ export const FUNCTION_ERROR_MESSAGES: Record<string, string> = {
   reserved_email: "Esse e-mail é reservado e não pode ser usado no CRM. Use outro.",
   already_member: "Essa pessoa já é membro. Procure por ela na lista e reative, se estiver inativa.",
   reset_not_allowed: "Essa pessoa também usa o Lion Systems; a senha é trocada por lá.",
+  email_not_confirmed: "Essa pessoa tem um cadastro com e-mail não confirmado. Peça para ela confirmar o e-mail ou use outro.",
   member_inactive: "Esse membro está inativo. Reative antes de gerar uma senha.",
   member_not_found: "Membro não encontrado. Atualize a página e tente de novo.",
   not_authenticated: "Sua sessão expirou. Saia e entre de novo.",

@@ -26,7 +26,7 @@ Gerenciar quem usa o CRM e com qual cargo comercial, sem duplicar a identidade d
 
 ### A senha provisória na tela
 
-Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria a resposta no cache). A senha fica só no estado da janela aberta, que é desmontada ao fechar; não vai para cache, armazenamento do navegador, console ou URL. Um toque fora da janela não a fecha.
+Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria a resposta no cache). A senha fica só no estado da janela aberta, que é desmontada ao fechar; não vai para cache, armazenamento do navegador, console ou URL. Com a senha na tela, toque fora, Esc e "X" não fecham a janela: só o botão "Já anotei, fechar".
 
 ## Fase 05.1: membros independentes (backend)
 
@@ -43,7 +43,7 @@ Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria 
 - `members.must_change_password` não é legível por leitura direta: usar `my_memberships()` ou `list_company_members()`, e pedir as colunas pelo nome.
 - Conta com e-mail nunca confirmado não é vinculada: erro `email_not_confirmed` (409).
 
-**Para o Frontend:** a tela já mostra a mensagem em português que vem do servidor para `email_not_confirmed`. Se quiser texto próprio, incluir o código em `FUNCTION_ERROR_MESSAGES` (`hooks/member-messages.ts`).
+Na tela, `email_not_confirmed` tem texto próprio em `FUNCTION_ERROR_MESSAGES` (`hooks/member-messages.ts`).
 
 ## Regras de negócio
 

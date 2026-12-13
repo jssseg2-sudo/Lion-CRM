@@ -6,6 +6,14 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 05.1 — Correções do QA (telas):**
+  - Telas de acesso ("Troque sua senha", recuperar senha) sem rolagem horizontal no celular com e-mail longo.
+  - Com a senha provisória na tela, Esc e o "X" não fecham a janela: só "Já anotei, fechar".
+  - Textos das regras do funil passam a citar gerente e administrador.
+  - Mensagem própria para e-mail não confirmado (`email_not_confirmed`).
+  - `react-router-dom` 7.15.0 → 7.18.7 (alerta alto do `npm audit`); `test:e2e` inclui as duas suítes da 05.1.
+  - Totais: 250 testes unitários+banco.
+
 - **Fase 05.1 — Correções do QA (backend):**
   - Ao passar um negócio, todas as tarefas abertas vão para o novo responsável, também em duas etapas; negócio sem responsável deixa as tarefas sem responsável.
   - Nova senha provisória recusa quem é super admin no Lion Systems.
