@@ -205,7 +205,7 @@ Arquiteto define entrega e critérios (aqui)
 
 ## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
 
-**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06d, correções do QA. Backend primeiro; depois Frontend; depois reteste.**
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06d, correções do QA. Backend ✅; Frontend em andamento; depois reteste.**
 
 - **06a ✅** (commits 6dac13a, f91f863 e 110cc84; sem migration; decisão D36: API direta, sem RPC e sem biblioteca). Conferido pelo Arquiteto: npm test 275/275, test:remote 46/46, lint ok, build ok.
 - **06a.1 ✅** (commits 9dbdb6f, ee55f3c e 50dd061; migration 014 `20261213090000_crm_activity_reopen_guard.sql` aplicada só no dev).
@@ -307,3 +307,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | 06a.1 entregue pelo Backend (9dbdb6f, ee55f3c, 50dd061; migration 014 só no dev). N1 fechado, decisão D37: vendedor que concluiu tarefa em negócio de outro não a reabre sozinho. Fica no FUTURE: tarefa reaberta por gestor num negócio que já passou continua com o antigo responsável. Conferido: 287/287, test:db 205/205, remoto 47/47, lint e build ok. 06b delegada ao Frontend. |
 | 2026-12-13 | 06b entregue pelo Frontend (0bef968, 782d34c), sem biblioteca nova. Conferido: npm test 300/300, lint e build ok, capturas de 360 px e do computador revisadas. 06c delegada ao QA. |
 | 2026-12-13 | 06c: **QA reprovou** (cf0b8a0): A1 alto (data impossível derruba Agenda e Funil) e B1–B3 baixos. Correções 06d delegadas: Backend primeiro (migration 015 de limite de datas, D38), depois Frontend, depois reteste. |
+| 2026-12-13 | 06d, Backend ✅: commits 781a8cb, c9dccb2 e 7b6505d. Migrations só no dev: 015 (`20261213150000_crm_date_ranges`, datas de 2000 a 2100 em atividades, negócios, anotações e clientes; 0 registros fora da faixa no dev) e 016 (`20261213150100_crm_done_activity_lock`, D38). Também: erro de rede em português e `hasMore` nas atrasadas. Conferido: npm test 313/313, test:db 211/211, remoto 48/48, lint e build ok. Regra nova: toda coluna de data que a tela mostra nasce com limite de faixa. Parte de tela delegada ao Frontend. |
