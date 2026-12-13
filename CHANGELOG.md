@@ -6,6 +6,12 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
+- **Fase 06b — Telas do Calendário:**
+  - `/calendario` no menu, com Mês, Semana, Dia e Agenda; no celular abre a Agenda, no computador o Mês.
+  - Cor e ícone por tipo, atrasadas em vermelho com aviso, concluídas esmaecidas.
+  - Concluir e reabrir com um toque, mudar data (botão ou arrastando), editar e criar (oportunidade ou só cliente).
+  - Filtro por vendedor para supervisor, gerente e admin.
+  - Sem migration, sem mudança nos serviços de dados e sem biblioteca nova.
 - **Fase 06a — Dados do Calendário (sem tela):**
   - Consulta de atividades por período (dias de Fortaleza), com nomes de cliente, oportunidade e responsável e filtro por vendedor.
   - Ações concluir, reabrir, mudar data e editar, respeitando o RLS por papel.

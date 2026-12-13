@@ -5,7 +5,7 @@
 | Módulo | `calendar` |
 | Entrega | Fase 06 |
 | Rota | `/calendario` |
-| Status | 06a e 06a.1 (dados) prontas no código, aguardando QA. Tela (06b) pendente. |
+| Status | 06a, 06a.1 (dados) e 06b (telas) prontas na branch, aguardando QA (06c). Só no dev. |
 
 ## Objetivo
 
@@ -13,7 +13,7 @@ Visualizar e organizar as atividades comerciais no tempo, alternando com o Kanba
 
 ## Funcionalidades
 
-- Visões mensal, semanal e diária
+- Visões Mês, Semana, Dia e Agenda
 - Próximos contatos, retornos, reuniões, visitas técnicas, entregas de proposta, negociações
 - Atividades atrasadas destacadas
 - Cores por tipo e identificação do vendedor
@@ -54,9 +54,22 @@ Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities
 - Nomes vêm `null` quando o RLS não deixa a pessoa ver o cliente ou a oportunidade: a tela precisa de um texto reserva.
 - Atividades de oportunidade ou cliente arquivado não aparecem.
 
+## Telas (06b)
+
+- **Visão inicial:** até 768 px abre a Agenda; acima disso, o Mês. A visão e o dia ficam na URL (`?visao=semana&dia=2026-12-14`).
+- **Mês:** no computador, até 3 atividades por dia e "+N"; clicar no dia cria, clicar no número abre o Dia. No celular, grade com pontos (número vermelho = atrasadas) e a lista do dia tocado embaixo.
+- **Semana:** 7 colunas no computador; no celular, um dia embaixo do outro. Começa no domingo.
+- **Agenda:** bloco "Atrasadas" no topo e os próximos 30 dias; "Ver mais dias" acrescenta 30.
+- **Ações:** "Concluir" e "Reabrir" com um toque; "Mudar data" por botão; arrastar para outro dia (mouse, Mês e Semana, só atividades em aberto, mantém o horário); editar título, tipo e descrição no painel de detalhes.
+- **Criar:** oportunidade ou só o cliente; sem título, usa o nome do tipo. Gestor escolhe o responsável (padrão: dono da oportunidade).
+- **Supervisor, gerente e admin:** filtro "Toda a equipe / vendedor" e inicial do responsável em cada atividade. Vendedor não vê o filtro.
+- **Estados:** carregando (esqueleto), erro com "Tentar de novo" e vazio. A tela se atualiza a cada minuto.
+
 ## Componentes
 
-A criar: `CalendarView` (mês/semana/dia), `ActivityForm`, `ActivityPill`.
+`src/modules/calendar/`: `pages/calendar-page.tsx`; `components/` com `calendar-views.tsx` (Mês, Semana, Dia, Agenda), `activity-item.tsx` (cartão e etiqueta), `activity-form.tsx`, `activity-sheet.tsx` (detalhes, edição e "Mudar data"), `activity-style.ts` (ícone e cor por tipo) e `view-logic.ts` (regras de tela, testadas em `tests/calendar-view.test.ts`); `hooks/use-calendar.ts`.
+
+A tela usa `fetchDirectory`, `fetchOpportunities`, `searchClients` e `opportunityHref`, expostos por `src/modules/sales-pipeline/index.ts`.
 
 ## Rotas
 
@@ -87,3 +100,4 @@ Funil e Clientes.
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-13 | Fase 06a: serviço de dados do calendário (consulta por período e ações). |
 | 2026-12-13 | Fase 06a.1: criar só com cliente, atrasadas antigas e regra de reabrir (N1, migration 014). |
+| 2026-12-13 | Fase 06b: telas `/calendario` (Mês, Semana, Dia, Agenda), criar, editar, concluir e mudar data. |

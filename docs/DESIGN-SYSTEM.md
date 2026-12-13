@@ -82,6 +82,24 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 - Foco rápido em grupo de pílulas (mesmo padrão das abas).
 - Página larga: módulos com `wide: true` usam até `max-w-[120rem]`.
 
+## Calendário (Fase 06)
+
+Cor por tipo de atividade, em tokens `--activity-*` (classes `text-activity-*` e `border-l-activity-*`). A cor vem sempre com o ícone do tipo; o vermelho (`danger`) fica só para atraso.
+
+| Tipo | Token | Claro | Escuro |
+|---|---|---|---|
+| Ligação | `activity-call` | `#0369a1` | `#7dd3fc` |
+| WhatsApp | `activity-whatsapp` | `#15803d` | `#4ccb7f` |
+| Reunião | `activity-meeting` | `#7c3aed` | `#c4b5fd` |
+| Visita técnica | `activity-visit` | `#8a5a00` | `#ffcf5c` |
+| Entrega de proposta | `activity-proposal` | `#070486` | `#a5b4fc` |
+| Negociação | `activity-negotiation` | `#a21caf` | `#f0abfc` |
+| Retorno | `activity-follow-up` | `#0f766e` | `#5eead4` |
+| Outro | `activity-other` | `#5c5a53` | `#b3b1d6` |
+
+- Atrasada: borda e fundo `danger`, ícone de alerta e a palavra "Atrasada".
+- Concluída: esmaecida, título riscado e "Concluída" ou botão "Reabrir".
+
 ## Temas
 
 Claro (padrão), escuro e automático, escolhidos no menu do usuário e salvos no navegador (`lion-crm-theme`). Todo token novo precisa de valor nos dois temas.

@@ -8,7 +8,7 @@
 | 04 Clientes | CRUD, validação CPF/CNPJ/CEP, duplicidade, pesquisa, vínculo 1:N com oportunidades | Testes de validação e duplicidade | ✅ Concluída (11/12/2026) — aguardando revisão do responsável |
 | 05 Membros + Configurações | CRUD de membros, admin/vendedor, ativar/desativar, último admin protegido, regras do funil por empresa | Sem matriz de permissões; QA aprova | ✅ Concluída (11/12/2026), aprovada pelo QA, na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes | Logins criados pelo CRM (Edge Function), senha provisória com troca obrigatória, 4 cargos (vendedor, supervisor, gerente, administrador) com permissões no RLS, acesso sem depender de `user_companies` | E2E dos 4 cargos; QA aprova | ✅ Concluída (13/12/2026), aprovada pelo QA no reteste, na `main` (c1ff30e); migrations 011–013 e função `crm-members` só no dev |
-| 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ◐ 06a Dados pronta (13/12/2026); faltam 06b Tela e 06c QA |
+| 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ◐ 06a Dados e 06b Telas prontas na branch (13/12/2026); falta 06c QA |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ○ |
 | 08 Homologação | Testes, responsividade, revisão de banco, docs | Aprovação do responsável | ○ |
 
