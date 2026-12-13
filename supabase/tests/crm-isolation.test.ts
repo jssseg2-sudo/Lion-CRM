@@ -21,7 +21,7 @@ const U = {
   carla: "00000000-0000-4000-8000-0000000ca71a", // admin comercial da B
   davi: "00000000-0000-4000-8000-0000000da710",  // vinculado à A no Lion-systems, sem associação comercial
   eva: "00000000-0000-4000-8000-0000000e7a00",   // membro comercial INATIVO da A
-  fabio: "00000000-0000-4000-8000-0000000fab10", // membro comercial da A, mas vínculo Lion-systems inativo
+  fabio: "00000000-0000-4000-8000-0000000fab10", // membro comercial da A, com vínculo Lion-systems inativo (não importa mais)
   gina: "00000000-0000-4000-8000-0000000619a0",  // membro comercial da A, perfil bloqueado
   hugo: "00000000-0000-4000-8000-000000000400",  // usuário sem nenhum vínculo
 } as const;
@@ -285,7 +285,7 @@ describe("4/5. leitura e escrita respeitam RLS e privilégio mínimo", () => {
 });
 
 describe("6. usuários inativos não operam no CRM", () => {
-  for (const [user, motivo] of [["eva", "membro comercial inativo"], ["fabio", "vínculo inativo no Lion-systems"], ["gina", "perfil bloqueado"]] as const) {
+  for (const [user, motivo] of [["eva", "membro comercial inativo"], ["gina", "perfil bloqueado"]] as const) {
     test(`${user} (${motivo}) não lê nem grava`, async () => {
       await as(user, async () => {
         assert.equal(await count("select 1 from crm.clients"), 0);
@@ -295,6 +295,14 @@ describe("6. usuários inativos não operam no CRM", () => {
       });
     });
   }
+
+  // Fase 05.1: o acesso vale por crm.members; public.user_companies não é mais exigido.
+  test("fabio (vínculo inativo no Lion-systems, membro ativo no CRM) entra no CRM", async () => {
+    await as("fabio", async () => {
+      assert.equal(await count("select 1 from crm.pipeline_stages"), 9);
+      assert.equal(await count("select 1 from crm.clients"), 0, "vendedor não vê cliente de outra pessoa");
+    });
+  });
 });
 
 describe("histórico registra movimentações", () => {

@@ -139,7 +139,7 @@ describe("mover oportunidade", () => {
   });
 
   test("recusa se outra pessoa já moveu (não sobrescreve em silêncio)", async () => {
-    const opp = await createOpp("alice", "Concorrência");
+    const opp = await createOpp("bruno", "Concorrência"); // negócio do Bruno: admin e dono mexem
     await move("alice", opp.id, stage.first_contact, stage.lead_received);
     const err = await errorOf(move("bruno", opp.id, stage.negotiation, stage.lead_received));
     assert.match(err ?? "", /movida por outra pessoa/);
