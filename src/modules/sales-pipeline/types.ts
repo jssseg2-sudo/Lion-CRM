@@ -65,8 +65,8 @@ export type Opportunity = {
   client: OpportunityClient;
 };
 
-export type ActivityType =
-  | "call" | "whatsapp" | "meeting" | "technical_visit" | "proposal_delivery" | "negotiation" | "follow_up" | "other";
+import type { ActivityType } from "../../core/shared/activities.ts";
+export type { ActivityType };
 
 export type Activity = {
   id: string;
