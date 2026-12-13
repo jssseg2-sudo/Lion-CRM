@@ -1,0 +1,112 @@
+# Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
+
+**Veredito: REPROVADO** (13/12/2026). Há 1 falha **alta** de segurança: um vendedor consegue derrubar o Calendário e o Funil de toda a gestão. As regras por cargo, o N1/D37 e o fuso passaram.
+
+- **Revisado:** branch `feat/fase-06-calendario`, até o commit `4f14149`.
+- **Ambiente:** só o Supabase de desenvolvimento (`vddcajnbqomtjsjnibze`) e bancos locais descartáveis. Produção não acessada. Sem merge, push ou mudança em código de produto.
+- **Navegador:** Chromium (Playwright). Toque e tamanhos de celular simulados.
+
+## Achados
+
+| # | Gravidade | O que quebra | De quem |
+| --- | --- | --- | --- |
+| A1 | **Alto** | Atividade com data impossível derruba a Agenda e o Funil de quem a enxerga | Backend e Frontend |
+| B1 | Baixo | Falha de rede mostra texto técnico em inglês | Backend/Frontend |
+| B2 | Baixo | Com exatamente 200 atrasadas, a tela diz que há mais | Frontend |
+| B3 | Baixo | Endereço com data extrema trava a aba ou mostra tela de erro | Frontend |
+
+Nenhum achado crítico ou médio.
+
+### A1 (Alto): data impossível derruba Agenda e Funil
+
+O banco aceita qualquer valor em `crm.activities.due_at`, inclusive "infinito" e anos antes de Cristo. A tela não consegue formatar essas datas e quebra inteira.
+
+**Como reproduzir (só no dev):**
+
+1. Entre como vendedor e pegue o token da própria sessão (ferramentas do navegador).
+2. Envie `POST /rest/v1/activities` (cabeçalho `Content-Profile: crm`) com `company_id`, `activity_type: "call"`, um `title`, o `opportunity_id` e o `client_id` de um negócio dele e `due_at: "-infinity"`. O banco aceita.
+3. Entre como administrador e abra `/calendario?visao=agenda` (é a visão inicial no celular). Aparece `Unexpected Application Error! Invalid time value`.
+4. Abra `/funil`. A mesma tela de erro.
+
+| Valor de `due_at` | Banco | Agenda | Funil |
+| --- | --- | --- | --- |
+| `-infinity` | aceita | quebra | quebra |
+| `4000-01-01 00:00:00+00 BC` | aceita | quebra | quebra |
+| `infinity` | aceita | abre | quebra |
+| `20000-01-01` | aceita | não testado | não testado |
+
+**Impacto:**
+
+- Basta um login de vendedor. Não há vazamento de dados.
+- O efeito é permanente e atinge quem enxerga a atividade: o próprio vendedor, supervisor, gerente e administrador.
+- Não há conserto pela tela: só apagando o registro direto no banco ou pela API.
+- O trecho do Funil que quebra (`opportunity-card.tsx`, linha 102) também existe na `main`. O bloco "Atrasadas" da Agenda é novo desta fase. Não conferi a produção.
+
+**Capturas** (só no computador local, a pasta fica fora do Git): [Agenda](capturas/fase-06/qa-falha-agenda-data-impossivel.png), [Funil](capturas/fase-06/qa-falha-funil-data-impossivel.png).
+
+**Correção sugerida (as três juntas):**
+
+1. **Banco:** migration nova limitando `due_at` e `completed_at` a uma faixa razoável (ex.: 2000 a 2100), tratando antes os registros que já estejam fora. `completed_at` também não tem limite (vi no código, não testei).
+2. **Tela:** `formatDateTime` e `fortalezaDay` não podem lançar erro; mostrar "Data inválida".
+3. **Rede de proteção:** o roteador não tem `errorElement`/`ErrorBoundary`, então qualquer erro de desenho derruba a página toda.
+
+### B1 (Baixo): erro em inglês
+
+- **Passos:** abra o Calendário, corte a rede e recarregue os dados ou toque em "Concluir".
+- **Resultado:** "Não foi possível carregar o calendário" (ou "salvar") seguido de `TypeError: Failed to fetch`. A tela desfaz a mudança corretamente.
+- **Esperado:** mensagem em português, como diz `docs/modules/CALENDAR.md`. Origem: `fail()` em `calendar-service.ts` repassa o texto bruto.
+
+### B2 (Baixo): aviso de "mais de 200" com exatamente 200
+
+- **Passos:** vendedor com exatamente 200 atrasadas, abrir a Agenda.
+- **Resultado:** "Atrasadas (200+)" e "Mostrando as mais antigas…", sem nada escondido.
+- **Sugestão:** buscar 201 e avisar só quando vier a 201ª (`calendar-page.tsx`, `overdueCapped`).
+
+### B3 (Baixo): data extrema no endereço
+
+- `/calendario?visao=mes&dia=0000-01-01`: a aba trava (a montagem do mês entra em repetição sem fim).
+- `/calendario?visao=mes&dia=9999-12-31`: tela `Unexpected Application Error!`.
+- Só afeta quem abre o endereço. **Sugestão:** `parseDay` (`view-logic.ts`) aceitar só uma faixa de anos.
+
+## O que passou
+
+| Item do pedido | Resultado |
+| --- | --- |
+| 1. Regras por cargo pela API | Vendedor não vê, altera, conclui, reabre, arrasta, apaga nem cria em nome de outro. Supervisor, gerente e admin veem o time. Admin de outra empresa, desativado, troca de senha pendente e anônimo não veem nem gravam |
+| 2. N1 e D37 | Tarefa em aberto segue o negócio; concluída fica. Antigo dono não reabre nem tira do negócio. Supervisor reabre. Negócio devolvido volta a permitir. Regras antigas mantidas |
+| 3. Fuso de Fortaleza | 23:59 e 00:00 caem no dia certo, inclusive com o navegador em Tóquio. Atrasada = vencida e sem conclusão |
+| 4. Telas em 360, 768, 769 e 1440 px, com e sem toque | Agenda até 768, Mês acima. Sem rolagem lateral e sem erro no console, nas quatro visões, com um título longo (cerca de 180 letras) sem espaço |
+| 4. Criar, erros e estados | Criação com oportunidade e só com cliente. Recusa de permissão em português. Vazio, carregando, erro com "Tentar de novo". Arrastar mantém a hora; concluída não arrasta |
+| 5. Pontos não exercitados | Com 205 atrasadas: aparecem as 200 mais antigas e o aviso. "Reabrir" some para o vendedor na lista, no Mês e nos detalhes |
+| 6. Segurança | Sem chave ou `service_role` no front; bundle sem a referência da produção; a consulta não traz telefone, documento nem endereço; título com HTML aparece como texto; `npm audit` sem vulnerabilidades |
+
+## Números
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 300/300 |
+| `npm run test:db` | 205/205 |
+| `npm run test:remote` (duas vezes seguidas) | 47/47 e 47/47 |
+| `npm run test:e2e` | 108 passam, 0 falham, 1 pendente marcado (todo) |
+| `npm run lint` e `npm run build` | ok |
+| Novo: `tests/e2e/fase06-api.e2e.ts` | 18/19 (a falha é o A1) |
+| Novo: `tests/e2e/calendario-fase06.e2e.ts` | 18/22 (3 falhas do A1, 1 do B3; rodada completa mais o teste do endereço repetido) |
+
+Os dois arquivos novos ficam fora de `npm run test:e2e` e falham de propósito até a correção. Para retestar, com `npm run dev` na porta 3100:
+
+```bash
+node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase06-api.e2e.ts tests/e2e/calendario-fase06.e2e.ts
+```
+
+Os dados de teste do dev foram apagados e as contas temporárias desativadas.
+
+## Observações (não reprovam)
+
+- A D37 cobre reabrir e tirar do negócio. Pelo código, o antigo dono ainda pode editar título, descrição e data da própria tarefa concluída. Não testei; decidir se é desejado.
+- Em 769 px o Mês corta os títulos em poucas letras. Funciona, mas lê-se pouco.
+
+## Não testado
+
+- Produção (proibida).
+- Safari, Firefox e aparelho de toque real.
+- `20000-01-01` na tela e datas impossíveis em `completed_at`.
