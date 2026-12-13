@@ -205,7 +205,7 @@ Arquiteto define entrega e critérios (aqui)
 
 ## 6b. Fase 06 (Calendário): APROVADA pelo José em 13/12/2026
 
-**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06c com o QA.**
+**Branch:** `feat/fase-06-calendario` (criada da `main`). **Etapa atual: 06d, correções do QA. Backend primeiro; depois Frontend; depois reteste.**
 
 - **06a ✅** (commits 6dac13a, f91f863 e 110cc84; sem migration; decisão D36: API direta, sem RPC e sem biblioteca). Conferido pelo Arquiteto: npm test 275/275, test:remote 46/46, lint ok, build ok.
 - **06a.1 ✅** (commits 9dbdb6f, ee55f3c e 50dd061; migration 014 `20261213090000_crm_activity_reopen_guard.sql` aplicada só no dev).
@@ -218,7 +218,28 @@ Arquiteto define entrega e critérios (aqui)
   - Criar com oportunidade ou só com cliente; filtro por vendedor só para gestor.
   - Capturas em `docs/relatorios/capturas/fase-06/`, que ficam fora do Git, como nas fases anteriores.
   - Conferido pelo Arquiteto: npm test 300/300, lint ok, build ok, capturas revisadas.
-- **06c, com o QA:** relatório em `docs/relatorios/FASE-06.md`.
+- **06c: o QA REPROVOU** (relatório `docs/relatorios/FASE-06.md`, commit cf0b8a0).
+  - Nenhum achado crítico ou médio.
+  - **A1, alto:** data impossível (infinito, antes de Cristo) gravada por um vendedor derruba a Agenda e o Funil de quem vê o negócio.
+  - **B1:** erro de rede aparece em inglês.
+  - **B2:** com exatamente 200 atrasadas, a tela avisa que há mais.
+  - **B3:** data extrema no endereço trava a aba.
+  - Passaram: cargos, N1/D37 e fuso.
+  - Números: npm test 300/300, test:db 205/205, remoto 47/47 duas vezes, e2e 108 ok.
+- **06d, correções:**
+  - **Backend:**
+    - migration 015 com limite de datas (2000 a 2100) em `due_at`, `completed_at` e outras colunas de data que o funil mostra;
+    - validação no serviço;
+    - erro de rede em português (B1);
+    - `fetchOverdueActivities` passa a dizer se sobrou atividade de fora (B2);
+    - **D38, decisão do Arquiteto:** numa tarefa concluída de negócio que passou para outra pessoa, o antigo dono não altera mais nada; supervisor para cima continua podendo.
+  - **Frontend (depois):**
+    - formatação de data que não quebra ("Data inválida");
+    - tela de erro no roteador (`errorElement`);
+    - mensagens do B1;
+    - aviso "mais de 200" só quando há mais (B2);
+    - faixa de anos no endereço (B3).
+  - **QA:** reteste.
 **Decisão do José:** no celular, a visão **Agenda** abre primeiro; no computador, **Mês**.
 
 **Objetivo:** cada vendedor ver e organizar os próprios compromissos (ligações, visitas, propostas) num calendário; o gestor vê o time todo. Fonte: `docs/modules/CALENDAR.md` e linha 06 do roteiro.
@@ -285,3 +306,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | Fase 06a entregue pelo Backend (6dac13a, f91f863, 110cc84), sem migration. Conferido: npm test 275/275, test:remote 46/46, lint e build ok. O commit do PLANO de15f85 ficou na branch e entra com a fase. Pedida a 06a.1: atividade só com cliente, atrasadas antigas para a Agenda e correção do N1. |
 | 2026-12-13 | 06a.1 entregue pelo Backend (9dbdb6f, ee55f3c, 50dd061; migration 014 só no dev). N1 fechado, decisão D37: vendedor que concluiu tarefa em negócio de outro não a reabre sozinho. Fica no FUTURE: tarefa reaberta por gestor num negócio que já passou continua com o antigo responsável. Conferido: 287/287, test:db 205/205, remoto 47/47, lint e build ok. 06b delegada ao Frontend. |
 | 2026-12-13 | 06b entregue pelo Frontend (0bef968, 782d34c), sem biblioteca nova. Conferido: npm test 300/300, lint e build ok, capturas de 360 px e do computador revisadas. 06c delegada ao QA. |
+| 2026-12-13 | 06c: **QA reprovou** (cf0b8a0): A1 alto (data impossível derruba Agenda e Funil) e B1–B3 baixos. Correções 06d delegadas: Backend primeiro (migration 015 de limite de datas, D38), depois Frontend, depois reteste. |
