@@ -374,6 +374,23 @@ Arquiteto define entrega e critérios (aqui)
 | 07b Tela | Frontend | `/relatorios` em 360 px e no computador, com filtros, cartões, tabela por vendedor e os 4 CSV abrindo certo no Excel, com acentos. Prints anexados. |
 | 07c Conferência | QA | Números da tela contra SQL de conferência no dev, por cargo. Fuso de Fortaleza nas viradas de semana e mês. CSV no Excel. Celular. Relatório `docs/relatorios/FASE-07.md` aprovado. |
 
+- **07a ✅ Backend** (e15e9bd, branch `feat/fase-07-relatorios`):
+  - migration 017 (`20261214090000_crm_reports.sql`), **só no dev**;
+  - funções `crm.report_summary`, `report_sellers`, `report_loss_reasons` e `report_overview` (a tela chama só esta, por `fetchReport`);
+  - números do Backend: test:remote 49/49 duas vezes, e as funções no dev são idênticas às testadas no PGlite;
+  - conferido pelo Arquiteto: npm test 344/344 e crm-reports 15/15.
+  - **D42, confirmada pelo Arquiteto (13/12/2026):**
+    - negócio arquivado fica de fora, como no Funil;
+    - atividade de negócio ou de cliente arquivado também fica de fora, como no Calendário;
+    - "parado" conta a partir de 7 dias, como no Funil;
+    - os números contam para o responsável atual;
+    - o filtro de etapa usa a etapa atual.
+  - Atenção: com muito volume, o relatório custa umas 5 vezes o carregamento do Funil, por causa do RLS linha a linha (medido no PGlite com 3000 negócios). Aceito por enquanto; rever se ficar lento.
+- **07b (Frontend):** começa depois da 06f, na branch `feat/fase-07-relatorios`.
+  - Contrato: `fetchReport({companyId, from, to, ownerId, sourceId, stageId})` e `reportPeriod("week"|"month"|"last_month", hoje)`; formato em `src/modules/reports/types.ts` e regras em `docs/modules/REPORTS.md`.
+  - O CSV (D40) é desta entrega.
+  - No merge, conferir o CHANGELOG.md junto com a 06f.
+
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
 - gráficos avançados;
