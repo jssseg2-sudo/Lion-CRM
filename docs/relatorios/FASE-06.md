@@ -1,6 +1,133 @@
 # Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
 
-**Veredito atual: APROVADO** no reteste da etapa 06d (13/12/2026). A1, B1, B2 e B3 estão fechados. A primeira rodada, registrada abaixo, tinha reprovado a fase.
+**Veredito atual da entrega curta 06e: APROVADO** (13/12/2026, reteste depois da R3). O S1 está fechado, e o B1 do Calendário agora está conferido com sinal ruim e em modo avião. Sem falha de segurança. Ficam dois pontos para depois (O1, médio, e O2, baixo). O histórico está abaixo.
+
+## Reteste da 06e, depois da R3 (13/12/2026)
+
+- **Revisado:** branch `fix/fase-06e-ajustes`, até o commit `ef58a9e` (correção em `ae4d9a6`).
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Chromium, a maior parte em 360 px com toque. Produção não acessada. Sem merge, push ou mudança em código de produto.
+
+### Resultado
+
+| Item | Situação |
+| --- | --- |
+| S1: modo avião | **Fechado.** Funil, Clientes, ficha, Membros e Calendário mostram o aviso em português; nenhuma tela ou gravação fica esperando sem fim |
+| Nada aparece como salvo sem ter salvo | **Aprovado**, incluindo o "Concluída" |
+| Envio sozinho ou duplicado na volta da internet | **Não acontece.** No passo a passo de Atividades: 0 gravadas na volta; repetindo uma vez, exatamente 1 |
+| B1 no Calendário, sinal ruim e modo avião | **Aprovado:** carregar, "Tentar de novo", Concluir, Mudar data, Editar e Nova atividade |
+| Regressão do produto | Nenhuma encontrada |
+
+No passo a passo, a repetição agora só é possível com internet: depois da falha, o Funil troca o quadro pelo aviso "Sem conexão".
+
+### O1 (Médio, não bloqueia a 06e): o Funil apaga o que estava sendo digitado quando a internet cai
+
+**Como reproduzir (só no dev):** abra o Funil, toque em "Nova oportunidade", preencha nome e telefone e ligue o modo avião. Sem tocar em nada, o formulário some em cerca de 44 segundos e a tela vira "Sem conexão". Quando a internet volta, o formulário não reaparece.
+
+- O mesmo acontece com o título digitado na aba Atividades do painel do negócio (o painel reabre quando a internet volta, sem o texto).
+- Nova atividade do Calendário **não** perde o texto.
+- **Causa:** o Funil se atualiza sozinho a cada 30 segundos. Quando a atualização falha, a tela de erro substitui tudo, mesmo havendo dados carregados (`pipeline-page.tsx`, `if (error)`; `DetailState` em `opportunity-sheet.tsx`). Pelo código, voltar para o app depois de um tempo também dispara a atualização (não testado).
+- **Desde quando:** com sinal ruim, já acontece na `main`. Em modo avião, passou a acontecer com a R3, que eu sugeri sem medir este efeito. Antes, a tela ficava parada e o pedido ia para uma fila.
+- **Classificação:** pode ficar para depois da 06e. Não grava nada errado, não reenvia e não expõe dados. Recomendo resolver antes do uso real pelos vendedores.
+- **Correção sugerida (Frontend):** mostrar a tela de erro só quando não houver dados (`error && !data`), como `require-auth.tsx` já faz, com uma faixa pequena de "Sem conexão".
+
+### O2 (Baixo): "Salvando..." continua cerca de 15 segundos depois do aviso
+
+Em "Mudar data" e "Editar" no Calendário, o aviso de falha aparece, mas o botão segue em "Salvando..." por 15 a 16 segundos, nos dois modos. Depois libera e nada é gravado. O botão espera a tela se atualizar, e a biblioteca do banco repete a leitura várias vezes antes de desistir.
+
+### O3 (teste do QA, não é do produto)
+
+`calendario-fase06`, caso "negócio passa com a tela aberta", falhou uma vez na rodada completa: o cartão sumiu da tela (comportamento certo) entre o teste contar e clicar. Sozinho, passou 3 de 3. Ajustar o teste na próxima rodada.
+
+### Números do reteste
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 326/326 |
+| `npm run test:db` | 211/211 |
+| `npm run test:remote` | 48/48 |
+| `npm run test:e2e` | 108 passam, 0 falham, 1 pendente marcado (todo) |
+| `fase06e-sem-internet` | 25/25 |
+| `fase06-api`, `calendario-fase06` e `fase06e-aviso-data` | 55/56 na rodada completa; o caso O3 passou 3/3 sozinho |
+| Conferências extras (temporárias): Calendário nos dois modos, O1 e Atividades | 16 casos; os 4 de Mudar data e Editar foram repetidos com espera maior (O2) e passaram |
+| `npm run lint` e `npm run build` | ok |
+| Segurança | `npm audit --omit=dev` sem vulnerabilidades; bundle sem a referência da produção e sem chave secreta |
+
+Dados de teste arquivados ou apagados e contas de QA desativadas.
+
+**Não testado:** "Reabrir" sem internet, produção (proibida), Safari, Firefox e aparelho de verdade.
+
+## Entrega 06e, primeira conferência (13/12/2026)
+
+- **Revisado:** branch `fix/fase-06e-ajustes`, até o commit `968b882` (R1 em `fbcf4e5`, R2 em `37cdfcc`).
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Chromium em 360 px com toque; "sem internet" simulado. Produção não acessada. Sem merge, push ou mudança em código de produto.
+
+### Resultado
+
+| Item | Situação |
+| --- | --- |
+| R1: mensagem sem internet | **Reprovado em parte** (ver S1) |
+| R2: aviso de data ao trocar de modo | **Aprovado.** Some no Funil; Calendário e novo negócio se comportam igual |
+| Regressão | Nenhuma encontrada |
+
+### R1: os dois jeitos de ficar sem internet
+
+- **Sinal ruim:** o aparelho acha que está conectado, mas o servidor não responde.
+- **Modo avião:** o aparelho sabe que está desconectado.
+
+| Ação em 360 px | Sinal ruim | Modo avião |
+| --- | --- | --- |
+| Abrir Funil, Clientes, ficha, Membros ou Calendário | ✓ | — carregando sem fim |
+| Criar membro, nova senha, troca da senha provisória | ✓ | ✓ |
+| Cadastrar cliente, observação, atividade no Funil | ✓ | — fica em "Salvando…" |
+| Concluir no Calendário | ✓ | — mostra "Concluída" sem ter salvo |
+
+Em nenhum caso apareceu texto em inglês ou tela quebrada.
+
+### S1 (Médio, anterior à 06e): em modo avião o app não avisa e envia depois
+
+**Como reproduzir (só no dev):**
+
+1. Entre no app no celular, abra o painel de um negócio do Funil e a aba Atividades.
+2. Ligue o modo avião e toque em "Criar atividade". O botão fica em "Salvando…", sem aviso.
+3. Feche o painel, abra de novo e repita.
+4. Desligue o modo avião. **São gravadas 2 atividades iguais.**
+
+**Impacto:**
+
+- O pedido fica numa fila e é enviado sozinho quando a internet volta, mesmo que a pessoa tenha fechado o painel.
+- Repetir a tentativa cria registro duplicado.
+- No Calendário, a tarefa aparece como concluída antes de ser salva.
+- A fila fica só na memória. Pelo funcionamento, fechar o app antes de a internet voltar perde o pedido (não testado).
+
+**Causa:** a biblioteca que busca os dados (TanStack Query) pausa os pedidos quando o navegador informa que está desconectado. O pedido nem chega ao serviço, então a tradução do R1 não é usada. Isso já existia antes da 06e e, portanto, também está na `main`.
+
+**Correção sugerida**, em `src/core/providers/app-providers.tsx`: `networkMode: "always"` nas consultas e nas gravações, mais `refetchOnReconnect: true` nas consultas. Testei a ideia alterando o arquivo apenas dentro do navegador de teste: os 24 casos de sem internet e o de duplicidade passaram.
+
+**Falha minha no reteste 06d:** só testei o "sinal ruim". Por isso o B1 (Calendário) foi dado como fechado sem cobrir o modo avião, e o R1 foi descrito sem este caso.
+
+### Números da 06e
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 326/326 |
+| `npm run test:db` | 211/211 |
+| `npm run test:remote` | 48/48 |
+| `npm run test:e2e` | 108 passam, 0 falham, 1 pendente marcado (todo) |
+| `fase06-api` e `calendario-fase06` | 53/53 |
+| `fase06e-aviso-data` | 3/3 |
+| Novo: `tests/e2e/fase06e-sem-internet.e2e.ts` | 15/25 (as 10 falhas são o S1) |
+| `npm run lint` e `npm run build` | ok |
+| Segurança | `npm audit --omit=dev` sem vulnerabilidades; bundle sem a referência da produção e sem chave secreta |
+
+- O e2e de Membros não ficou instável desta vez (uma rodada completa).
+- O teste B1 de `calendario-fase06` agora **exige** que nenhuma tela mostre texto em inglês.
+- Para retestar o S1, com `npm run dev` na porta 3100:
+
+```bash
+node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase06e-sem-internet.e2e.ts
+```
+
+**Não testado:** produção (proibida), Safari, Firefox e aparelho de verdade.
 
 ## Reteste 06d (13/12/2026)
 

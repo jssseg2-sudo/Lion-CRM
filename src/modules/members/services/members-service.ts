@@ -8,6 +8,7 @@
  * cache, armazenamento local ou log.
  */
 import { crmDb, requireSupabase } from "@/core/database/supabase";
+import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { normalizeJobTitle, validateJobTitle, validateNewMember } from "../domain/members";
 import type {
   AddableUser, AddMemberInput, CompanyMember, CreateMemberInput, CreateMemberResult, MemberRow, UpdateMemberInput,
@@ -37,7 +38,8 @@ export class MembersError extends Error {
 
 type PgError = { message: string; code?: string; hint?: string | null };
 
-function fail(error: PgError): never {
+export function fail(error: PgError): never {
+  if (isNetworkError(error.message)) throw new MembersError(OFFLINE_MESSAGE, "network");
   const friendly: Record<string, string> = {
     "42501": "Você não tem permissão para esta ação.",
     P0002: "Membro não encontrado.",
@@ -111,11 +113,18 @@ export async function setMemberActive(companyId: string, userId: string, isActiv
 async function invokeMembers<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await requireSupabase().functions.invoke("crm-members", { body });
   if (!error) return data as T;
+  throw await functionError(error);
+}
+
+/** Traduz o erro de uma chamada à função. */
+export async function functionError(error: unknown): Promise<MembersError> {
+  // A biblioteca usa este nome quando o pedido nem chega à função (sem internet).
+  if ((error as Error).name === "FunctionsFetchError") return new MembersError(OFFLINE_MESSAGE, "network");
   // Em respostas de erro o corpo { error: { code, message } } vem em error.context.
   const context = (error as { context?: unknown }).context;
   const payload = context instanceof Response ? await context.json().catch(() => null) : null;
   const detail = (payload as { error?: { code?: string; message?: string } } | null)?.error;
-  throw new MembersError(detail?.message ?? "Não foi possível concluir. Tente novamente.", detail?.code, detail?.code);
+  return new MembersError(detail?.message ?? "Não foi possível concluir. Tente novamente.", detail?.code, detail?.code);
 }
 
 /** "Novo membro": cria a conta (senha provisória) ou só vincula um e-mail que já existe. */
@@ -144,6 +153,7 @@ export async function resetMemberPassword(memberId: string): Promise<{ temporary
 export async function changeProvisionalPassword(newPassword: string): Promise<void> {
   const { error } = await requireSupabase().auth.updateUser({ password: newPassword });
   if (error) {
+    if (isNetworkError(error.message)) throw new MembersError(OFFLINE_MESSAGE, "network");
     throw new MembersError(
       error.code === "same_password" ? "Escolha uma senha diferente da provisória." : "Não foi possível trocar a senha.",
       error.code,

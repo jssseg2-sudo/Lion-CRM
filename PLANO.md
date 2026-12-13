@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Fase 06 Calendário (seção 6b): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (commit b2a5ea5, enviado ao GitHub); no site de teste desde 13/12/2026.** **Atual: entrega curta 06e (R1 e R2, seção 6b).**
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Fase 06 Calendário (seção 6b): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (commit b2a5ea5, enviado ao GitHub); no site de teste desde 13/12/2026.** **Atual: entrega curta 06e (seção 6b). O QA reprovou porque a tela falhava em modo avião. A correção R3 (ae4d9a6) resolveu, e o **QA APROVOU a 06e** (8b832c3). Falta o José aprovar o merge na `main`. Próximas: 06f (O1 e O2, Frontend) e 07a (Backend).**
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -29,7 +29,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
-| 07 Relatórios | ○ |
+| 07 Relatórios | Aprovada pelo José (13/12/2026), seção 6c; começa depois da 06e |
 | 08 Homologação e produção | ○ |
 | Depois da 08 | Propostas, WhatsApp, planilhas, PWA (FUTURE, P3) |
 
@@ -216,6 +216,38 @@ Arquiteto define entrega e critérios (aqui)
   | R1 | Backend | Erro de rede ("Failed to fetch" e parecidos) vira mensagem em português em `pipeline-service`, `clients-service` e `members-service`, como já faz o Calendário; teste unitário para cada serviço; npm test, lint e build ok |
   | R2 | Frontend | No painel do Funil, o aviso de data some ao trocar de modo; teste ou e2e cobrindo; npm test, lint e build ok |
   | Conferência | QA | Reteste de R1 e R2 sem internet no celular de 360 px; observar o e2e de Membros |
+
+  - **R1 ✅ Backend** (commit fbcf4e5): "Sem conexão. Confira a internet e tente de novo." no Funil, em Clientes e em Membros. Helper comum em `src/core/shared/network-error.ts`. Conferido pelo Arquiteto: npm test 326/326, lint e build ok. **Regra nova:** todo serviço novo usa `isNetworkError`/`OFFLINE_MESSAGE` no tratamento de erro.
+  - **R2 ✅ Frontend** (commit 37cdfcc): o aviso de data some ao trocar de modo no painel do Funil. O defeito só existia ali; Calendário e novo negócio ganharam teste. Novo e2e `tests/e2e/fase06e-aviso-data.e2e.ts` (3/3 no dev). Conferido pelo Arquiteto: npm test 326/326, lint e build ok, captura 360 px revisada.
+  - **Conferência: QA REPROVOU a 06e** (0e1089c, relatório em `docs/relatorios/FASE-06.md`, seção "Entrega 06e"). R2 aprovado, sem regressão. O R1 só funciona com sinal ruim. Em **modo avião** aparece o achado **S1 (médio)**, que já existia antes e também está na `main`:
+    - Funil, Clientes, ficha, Membros e Calendário ficam carregando sem fim;
+    - as gravações ficam em "Salvando…" sem aviso, e concluir no Calendário mostra "Concluída" sem ter salvo;
+    - o pedido é enviado sozinho quando a internet volta, e repetir grava em dobro.
+    - **Causa:** o TanStack Query pausa os pedidos quando o navegador está offline, então o serviço nem é chamado.
+  - **R3 (Frontend, branch `fix/fase-06e-ajustes`):**
+    - em `src/core/providers/app-providers.tsx`: `networkMode: "always"` nas consultas e nas gravações, e `refetchOnReconnect: true` nas consultas;
+    - nada pode aparecer como salvo sem ter salvo (o "Concluída" do Calendário).
+    - **Pronto quando:** `tests/e2e/fase06e-sem-internet.e2e.ts` passa 25/25; npm test, lint e build ok; nenhuma gravação repete sozinha quando a internet volta.
+    - Depois, o reteste do QA, com o B1 do Calendário também em modo avião.
+  - **R3 ✅ Frontend** (ae4d9a6):
+    - consultas e gravações com `networkMode: "always"` e `refetchOnReconnect` nas consultas.
+    - Números do Frontend: fase06e-sem-internet 25/25; test:e2e 108 pass, 0 fail, 1 todo.
+    - Conferido pelo Arquiteto: npm test 326/326, lint e build ok, diff só em `app-providers.tsx`, no teste e no CHANGELOG.
+    - Ponto aberto (baixo, fora da R3): se uma atualização em segundo plano falha sem internet, a tela já carregada troca os dados pelo aviso "Sem conexão". Fica para depois, salvo se o QA classificar como obrigatório.
+    - **Reteste delegado ao QA.**
+  - **✅ QA APROVOU a 06e no reteste** (relatório: commit 8b832c3, `docs/relatorios/FASE-06.md`, seção "Reteste da 06e, depois da R3").
+    - S1 fechado, e o B1 do Calendário está ok com sinal ruim e com modo avião. Sem falha de segurança.
+    - Números: npm test 326/326, test:db 211/211, test:remote 48/48, test:e2e 108 pass/0 fail/1 todo, fase06e-sem-internet 25/25, lint e build ok, audit 0, bundle sem a referência da produção.
+    - Atividades sem internet: 0 gravações repetidas quando a internet volta.
+    - **Próximo passo: o José aprovar o merge na `main`**, o envio ao GitHub e a publicação no site de teste.
+  - **06f (Frontend, depois da P6b.1 do Painel; em paralelo com a 07a):**
+    - **O1 (médio):** cerca de 44 s depois de a internet cair, a atualização automática do Funil troca a tela por "Sem conexão", e o que estava sendo digitado em "Nova oportunidade" ou no título da atividade se perde. Com sinal ruim isso já acontecia na `main`; em modo avião veio com a R3.
+      - Correção: mostrar a tela de erro só quando não houver dados (`error && !data`); com dados na tela, mostrar só uma faixa de "Sem conexão".
+      - O QA recomenda resolver antes de os vendedores usarem o CRM de verdade.
+    - **O2 (baixo):** no Calendário, "Mudar data" e "Editar" ficam em "Salvando..." por cerca de 15 s depois do aviso. Depois liberam, sem gravar nada.
+    - **O3 (só teste, com o QA):** corrida de tempo no teste "negócio passa com a tela aberta".
+    - Ainda não testado: "Reabrir" sem internet, Safari, Firefox e aparelho real.
+  - **Regra nova (QA, 13/12/2026):** todo teste "sem internet" cobre os dois casos, sinal ruim e modo avião.
 - **Achados baixos da 06 (resolvidos na 06e):**
   - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
   - **R2:** no painel do Funil, o erro de data continua na tela ao trocar de modo (cosmético). Dono: Frontend.
@@ -289,6 +321,67 @@ Arquiteto define entrega e critérios (aqui)
 
 **Custo:** nenhum serviço novo. Banco continua só no dev.
 
+## 6c. Fase 07 (Relatórios): APROVADA pelo José em 13/12/2026
+
+**Aprovada com as fórmulas abaixo.** Conversão confirmada: ganhos ÷ (ganhos + perdidos) no período. Começa com a 07a (Backend) logo depois que a 06e for aprovada pelo QA e entrar na `main`. Até lá ninguém cria a branch, porque a pasta é compartilhada e a 06e está em andamento.
+
+**Ordem confirmada pelo José em 13/12/2026:** a 07 é Relatórios, como no roteiro. Propostas continua depois da 08. Para quando chegar a vez dela: hoje a Lion monta proposta em planilha ou Word/PDF.
+
+**Branch:** `feat/fase-07-relatorios`, criada da `main` depois que a 06e entrar. Fonte: `docs/modules/REPORTS.md` e linha 07 do `ROADMAP.md`.
+
+**Objetivo:** o José e os gestores veem, toda semana e todo mês, quanto o time vendeu, o que está parado e quem está atrasado. Os números são reais, do banco, e batem com uma conta feita direto no SQL.
+
+**O que entra:**
+1. **Menu "Relatórios"** (`/relatorios`) com período: esta semana, este mês, mês passado ou datas escolhidas. Horário de Fortaleza.
+2. **Números de agora**, que valem para o momento e não dependem do período:
+   - negócios abertos e o valor deles;
+   - quantos estão em proposta (etapas de `company_settings.proposal_stage_keys`);
+   - quantos estão parados (`stalled_days`);
+   - atividades atrasadas.
+3. **Números do período:**
+   - negócios novos;
+   - ganhos e valor vendido (por `won_at`);
+   - perdidos (por `lost_at`) e os principais motivos;
+   - conversão;
+   - atividades concluídas.
+4. **Desempenho por vendedor:** uma linha por pessoa com novos, ganhos, valor vendido, conversão e atrasadas.
+   - Só supervisor e acima veem a tabela do time.
+   - O vendedor vê só os próprios números.
+5. **Filtros:** vendedor (supervisor e acima), origem e etapa.
+6. **Exportar planilha (CSV com `;`, UTF-8 com BOM, abre certo no Excel):** negócios do período, clientes, atividades e desempenho por vendedor. Cada um respeita o que a pessoa pode ver.
+7. **Celular 360 px:** cartões em 2 colunas e tabela de vendedores em lista. **Computador:** grade de cartões e tabela.
+
+**Decisões técnicas (para o time):**
+- **D39.** Os números são somados no banco, numa função `crm.report_*` com `SECURITY INVOKER`. Assim vale o RLS de cada cargo, e o celular não baixa milhares de linhas. Tudo vem em uma chamada por tela.
+- **D40.** O CSV é montado no navegador a partir de consultas paginadas com o RLS (padrão do Calendário). Sem serviço novo.
+- **D41.** Sem biblioteca de gráficos. As barras simples são feitas em CSS, com os tokens do design system.
+- **Regra da casa:** a função nova usa o helper de erro de rede (`src/core/shared/network-error.ts`). Toda data nova segue a faixa de 2000 a 2100.
+
+**Fórmulas (o José confirma ao aprovar):**
+
+| Número | Conta proposta |
+|---|---|
+| Conversão | ganhos ÷ (ganhos + perdidos) com `won_at`/`lost_at` no período |
+| Valor vendido | soma do valor dos ganhos no período |
+| Parado | negócio aberto sem movimento há mais que `stalled_days` (padrão 7) |
+| Atrasada | atividade não concluída com data antes de agora |
+
+**Entregas, uma por vez:**
+
+| Entrega | Dono | Critério de pronto |
+|---|---|---|
+| 07a Dados | Backend | Funções de resumo, por vendedor e motivos de perda. Testes provam que o vendedor só soma o que é seu e que cada número bate com um SQL de conferência escrito à mão. Testes passando local (PGlite) e no dev. Migration só no dev. |
+| 07b Tela | Frontend | `/relatorios` em 360 px e no computador, com filtros, cartões, tabela por vendedor e os 4 CSV abrindo certo no Excel, com acentos. Prints anexados. |
+| 07c Conferência | QA | Números da tela contra SQL de conferência no dev, por cargo. Fuso de Fortaleza nas viradas de semana e mês. CSV no Excel. Celular. Relatório `docs/relatorios/FASE-07.md` aprovado. |
+
+**Fora desta fase:**
+- envio automático por e-mail ou WhatsApp;
+- gráficos avançados;
+- PDF;
+- propostas, contratos e WhatsApp nos relatórios (ficam no futuro).
+
+**Custo:** nenhum serviço novo. Banco continua só no dev.
+
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
@@ -298,6 +391,7 @@ Arquiteto define entrega e critérios (aqui)
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 7. ~~Aprovar a Fase 06 (seção 6b)~~ aprovada em 13/12/2026; no celular abre a Agenda.
+8. ~~Aprovar a Fase 07 Relatórios (seção 6c) e as fórmulas~~ aprovada em 13/12/2026; conversão = ganhos ÷ (ganhos + perdidos) no período.
 
 ## Histórico
 
@@ -325,3 +419,7 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | 06d, Frontend ✅ (0421dac, 63e337e).<br>• "Data inválida" em vez de quebrar a tela, no Calendário e no Funil.<br>• Tela de erro amigável no roteador.<br>• Campos de data de 2000 a 2100.<br>• B1, B2, B3 e D38 corrigidos na tela.<br>Conferido: npm test 321/321, lint e build ok, capturas revisadas. Reteste do QA delegado. Para depois: erro de rede em inglês no `pipeline-service` do Funil, que já existia antes desta fase. |
 | 2026-12-13 | Fase 06: **QA APROVOU no reteste** (d88c2ba).<br>• A1, B1 (Calendário), B2 e B3 fechados.<br>• D37 e D38 ok.<br>• Sem regressão.<br>• As migrations 015 e 016 aplicam sem erro sobre dados fora da faixa (testado em banco local).<br>Achados novos, baixos: R1, erro de rede em inglês também em Clientes e Membros; R2, cosmético no painel do Funil. Aguarda o José para o merge. |
 | 2026-12-13 | José aprovou o merge, o envio ao GitHub e a publicação. Merge na `main` (b2a5ea5) enviado ao GitHub; conferido na `main`: npm test 321/321, test:db 211/211, lint e build ok. Publicado no site de teste pelo Arquiteto (só banco dev; páginas 200, `.htaccess` 403). Entrega curta 06e (R1 Backend, depois R2 Frontend, depois QA) delegada ao Backend. |
+| 2026-12-13 | José confirmou a ordem do roteiro: Fase 07 = Relatórios; Propostas depois da 08 (hoje a Lion faz proposta em planilha ou Word/PDF). Proposta da Fase 07 escrita (seção 6c), aguarda aprovação. |
+| 2026-12-13 | **Fase 07 Relatórios APROVADA pelo José** (seção 6c). Conversão = ganhos ÷ (ganhos + perdidos) no período. 07a (Backend) começa depois que a 06e entrar na `main`. |
+| 2026-12-13 | 06e: **QA reprovou** (0e1089c). R2 ok, sem regressão; R1 falha em modo avião. Achado S1 (médio, também na `main`): telas carregando sem fim, gravações sem aviso e repetidas quando a internet volta. R3 delegada ao Frontend (`networkMode: "always"`), depois reteste. |
+| 2026-12-13 | 06e: R3 ✅ (ae4d9a6). **QA APROVOU no reteste** (8b832c3; sinal ruim e modo avião ok). Para depois: O1 médio (a atualização automática que falha apaga o formulário aberto no Funil) e O2 baixo ("Salvando..." dura ~15 s), na 06f com o Frontend. Aguardando o José aprovar o merge na `main`. |

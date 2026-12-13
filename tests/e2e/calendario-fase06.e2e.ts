@@ -672,6 +672,7 @@ describe("B1: falha de rede nas outras telas", () => {
       await page.unroute(pattern);
     }
     console.log("telas com texto em inglês:", english.join(", ") || "nenhuma");
+    assert.deepEqual(english, [], "R1: nenhuma tela mostra o texto técnico em inglês");
     await close(page);
   });
 });
