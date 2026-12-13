@@ -4,6 +4,15 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Fase 06d — correções do QA (parte de dados):**
+  - Datas impossíveis (infinito, antes de Cristo, ano 20000) não entram mais no banco nem pelo serviço: faixa de 2000 a 2100 (migration 015).
+  - Falha de rede no Calendário mostra mensagem em português.
+  - A consulta de atrasadas informa se sobrou alguma (`hasMore`).
+  - Antigo dono não altera mais tarefa concluída de negócio que passou (migration 016, D38).
+  - Migrations aplicadas só no dev. Totais: 313 testes unitários+banco (211 de banco) e 48 remotos.
+
 ### Adicionado
 
 - **Fase 06b — Telas do Calendário:**

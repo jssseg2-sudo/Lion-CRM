@@ -5,7 +5,7 @@
 | Módulo | `calendar` |
 | Entrega | Fase 06 |
 | Rota | `/calendario` |
-| Status | 06a, 06a.1 (dados) e 06b (telas) prontas na branch, aguardando QA (06c). Só no dev. |
+| Status | 06a, 06a.1 (dados) e 06b (telas) na branch. O QA (06c) reprovou; 06d: parte do Backend pronta, falta a do Frontend e o reteste. Só no dev. |
 
 ## Objetivo
 
@@ -26,6 +26,8 @@ Visualizar e organizar as atividades comerciais no tempo, alternando com o Kanba
 - Atrasada = `due_at` passado e sem `completed_at`
 - Horários exibidos em America/Fortaleza
 - Responsável deve ser membro ativo
+- Datas entre 01/01/2000 e 31/12/2100 (Fortaleza); o banco recusa o resto
+- Tarefa concluída de um negócio que passou para outra pessoa: o antigo responsável não altera nada
 
 ## Estrutura de dados
 
@@ -33,12 +35,12 @@ Visualizar e organizar as atividades comerciais no tempo, alternando com o Kanba
 
 ## Serviço de dados (06a)
 
-Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities` com o RLS e os gatilhos; a única migration é a 014 (regra de reabrir).
+Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities` com o RLS e os gatilhos; migrations próprias: 014 (reabrir), 015 (faixa de datas) e 016 (trava da tarefa concluída).
 
 | Função | O que faz |
 |---|---|
 | `fetchCalendarActivities({ companyId, from, to, ownerId? })` | Atividades do período, em ordem de data, com `client_name`, `opportunity_title` e `owner_name`. `from` e `to` são dias "YYYY-MM-DD" de Fortaleza, incluídos |
-| `fetchOverdueActivities({ companyId, before, ownerId? })` | Atrasadas antigas para a Agenda: em aberto, vencidas e antes de 00:00 (Fortaleza) do dia `before`. Mesmo formato da consulta por período. No máximo 200 (`OVERDUE_LIMIT`), mais antigas primeiro |
+| `fetchOverdueActivities({ companyId, before, ownerId? })` | Atrasadas antigas para a Agenda: em aberto, vencidas e antes de 00:00 (Fortaleza) do dia `before`. Mesmo formato da consulta por período. No máximo 200 (`OVERDUE_LIMIT`), mais antigas primeiro; `hasMore === true` na lista quando ficou alguma de fora |
 | `createCalendarActivity({ companyId, opportunityId?, clientId?, type, title, description?, dueAt, ownerId? })` | Cria e devolve o id. Precisa de oportunidade **ou** cliente; com oportunidade, grava o cliente dela |
 | `completeCalendarActivity(companyId, id)` | Conclui; repetir mantém a data da primeira conclusão |
 | `reopenCalendarActivity(companyId, id)` | Limpa `completed_at` |
@@ -46,10 +48,12 @@ Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities
 | `editCalendarActivity(companyId, id, { title?, type?, description? })` | Título de 2 a 200 caracteres, descrição até 10000 (limite do app) |
 
 - Regras puras em `domain/calendar.ts`: `fortalezaDay(due_at)` (dia em que o item aparece), `isActivityOverdue(item)`, `periodBounds`.
-- Erros: `CalendarError` (banco; `code === "not_found"` quando não existe ou é de outra pessoa) e `CalendarInputError` (dado inválido), com mensagem em português.
-- Agenda: chame `fetchOverdueActivities` com `before` = primeiro dia do período mostrado; assim nada se repete. Se vierem 200, avise que há mais.
+- Erros: `CalendarError` (banco; `code === "not_found"` quando não existe ou é de outra pessoa) e `CalendarInputError` (dado inválido), com mensagem em português. Falha de rede: `code === "network"` e o texto "Sem conexão. Confira a internet e tente de novo." (`OFFLINE_MESSAGE`). Texto técnico em inglês nunca é repassado.
+- Datas: criar, mudar data e `addActivity` (funil) recusam o que estiver fora da faixa antes de chamar o banco. Em `@/lib/datetime.ts`: `DATE_MIN`, `DATE_MAX`, `DATE_RANGE_MESSAGE` e `isDateInRange`.
+- Agenda: chame `fetchOverdueActivities` com `before` = primeiro dia do período mostrado; assim nada se repete. Avise que há mais só quando `lista.hasMore` for `true` (e não pelo tamanho da lista).
 - Criar: `createCalendarActivity`. Sem `ownerId`, a tarefa do vendedor fica com ele; a do gestor fica sem responsável (igual ao funil).
 - Reabrir: numa tarefa concluída de um negócio, o vendedor só reabre se ainda for o dono do negócio; supervisor para cima sempre. A recusa chega como `CalendarError` com o motivo pronto para mostrar. Dica de tela: esconder "Reabrir" do vendedor quando `opportunity_id` existe e `opportunity_title` é `null`.
+- Tarefa concluída de negócio passado: o antigo vendedor também não edita título, tipo, descrição nem data (`CalendarError` com o motivo). A mesma dica de tela vale: com `completed_at`, `opportunity_id` e `opportunity_title` `null`, esconder "Reabrir", "Editar" e "Mudar data" do vendedor.
 - Nomes dos tipos: `@/core/shared/activities.ts`.
 - Nomes vêm `null` quando o RLS não deixa a pessoa ver o cliente ou a oportunidade: a tela precisa de um texto reserva.
 - Atividades de oportunidade ou cliente arquivado não aparecem.
@@ -101,3 +105,4 @@ Funil e Clientes.
 | 2026-12-13 | Fase 06a: serviço de dados do calendário (consulta por período e ações). |
 | 2026-12-13 | Fase 06a.1: criar só com cliente, atrasadas antigas e regra de reabrir (N1, migration 014). |
 | 2026-12-13 | Fase 06b: telas `/calendario` (Mês, Semana, Dia, Agenda), criar, editar, concluir e mudar data. |
+| 2026-12-13 | Fase 06d (dados): faixa de datas (migration 015), trava da tarefa concluída (016, D38), erro de rede em português e `hasMore` nas atrasadas. |
