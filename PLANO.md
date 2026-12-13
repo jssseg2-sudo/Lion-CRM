@@ -292,6 +292,65 @@ Arquiteto define entrega e critérios (aqui)
 
 **Custo:** nenhum serviço novo. Banco continua só no dev.
 
+## 6c. Fase 07 (Relatórios): PROPOSTA, aguarda o José
+
+**Ordem confirmada pelo José em 13/12/2026:** a 07 é Relatórios, como no roteiro. Propostas continua depois da 08. Para quando chegar a vez dela: hoje a Lion monta proposta em planilha ou Word/PDF.
+
+**Branch:** `feat/fase-07-relatorios`, criada da `main` depois que a 06e entrar. Fonte: `docs/modules/REPORTS.md` e linha 07 do `ROADMAP.md`.
+
+**Objetivo:** o José e os gestores veem, toda semana e todo mês, quanto o time vendeu, o que está parado e quem está atrasado. Os números são reais, do banco, e batem com uma conta feita direto no SQL.
+
+**O que entra:**
+1. **Menu "Relatórios"** (`/relatorios`) com período: esta semana, este mês, mês passado ou datas escolhidas. Horário de Fortaleza.
+2. **Números de agora**, que valem para o momento e não dependem do período:
+   - negócios abertos e o valor deles;
+   - quantos estão em proposta (etapas de `company_settings.proposal_stage_keys`);
+   - quantos estão parados (`stalled_days`);
+   - atividades atrasadas.
+3. **Números do período:**
+   - negócios novos;
+   - ganhos e valor vendido (por `won_at`);
+   - perdidos (por `lost_at`) e os principais motivos;
+   - conversão;
+   - atividades concluídas.
+4. **Desempenho por vendedor:** uma linha por pessoa com novos, ganhos, valor vendido, conversão e atrasadas.
+   - Só supervisor e acima veem a tabela do time.
+   - O vendedor vê só os próprios números.
+5. **Filtros:** vendedor (supervisor e acima), origem e etapa.
+6. **Exportar planilha (CSV com `;`, UTF-8 com BOM, abre certo no Excel):** negócios do período, clientes, atividades e desempenho por vendedor. Cada um respeita o que a pessoa pode ver.
+7. **Celular 360 px:** cartões em 2 colunas e tabela de vendedores em lista. **Computador:** grade de cartões e tabela.
+
+**Decisões técnicas (para o time):**
+- **D39.** Os números são somados no banco, numa função `crm.report_*` com `SECURITY INVOKER`. Assim vale o RLS de cada cargo, e o celular não baixa milhares de linhas. Tudo vem em uma chamada por tela.
+- **D40.** O CSV é montado no navegador a partir de consultas paginadas com o RLS (padrão do Calendário). Sem serviço novo.
+- **D41.** Sem biblioteca de gráficos. As barras simples são feitas em CSS, com os tokens do design system.
+- **Regra da casa:** a função nova usa o helper de erro de rede (`src/core/shared/network-error.ts`). Toda data nova segue a faixa de 2000 a 2100.
+
+**Fórmulas (o José confirma ao aprovar):**
+
+| Número | Conta proposta |
+|---|---|
+| Conversão | ganhos ÷ (ganhos + perdidos) com `won_at`/`lost_at` no período |
+| Valor vendido | soma do valor dos ganhos no período |
+| Parado | negócio aberto sem movimento há mais que `stalled_days` (padrão 7) |
+| Atrasada | atividade não concluída com data antes de agora |
+
+**Entregas, uma por vez:**
+
+| Entrega | Dono | Critério de pronto |
+|---|---|---|
+| 07a Dados | Backend | Funções de resumo, por vendedor e motivos de perda. Testes provam que o vendedor só soma o que é seu e que cada número bate com um SQL de conferência escrito à mão. Testes passando local (PGlite) e no dev. Migration só no dev. |
+| 07b Tela | Frontend | `/relatorios` em 360 px e no computador, com filtros, cartões, tabela por vendedor e os 4 CSV abrindo certo no Excel, com acentos. Prints anexados. |
+| 07c Conferência | QA | Números da tela contra SQL de conferência no dev, por cargo. Fuso de Fortaleza nas viradas de semana e mês. CSV no Excel. Celular. Relatório `docs/relatorios/FASE-07.md` aprovado. |
+
+**Fora desta fase:**
+- envio automático por e-mail ou WhatsApp;
+- gráficos avançados;
+- PDF;
+- propostas, contratos e WhatsApp nos relatórios (ficam no futuro).
+
+**Custo:** nenhum serviço novo. Banco continua só no dev.
+
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
@@ -301,6 +360,7 @@ Arquiteto define entrega e critérios (aqui)
 5. ~~Confirmar a D33 da Fase 05.1~~ confirmada pelo José em 12/12/2026: "Gerar nova senha provisória" só para quem foi criado pelo CRM; quem também usa o Lion Systems troca a senha por lá.
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 7. ~~Aprovar a Fase 06 (seção 6b)~~ aprovada em 13/12/2026; no celular abre a Agenda.
+8. Aprovar a Fase 07 Relatórios (seção 6c) e as fórmulas.
 
 ## Histórico
 
@@ -328,3 +388,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | 06d, Frontend ✅ (0421dac, 63e337e).<br>• "Data inválida" em vez de quebrar a tela, no Calendário e no Funil.<br>• Tela de erro amigável no roteador.<br>• Campos de data de 2000 a 2100.<br>• B1, B2, B3 e D38 corrigidos na tela.<br>Conferido: npm test 321/321, lint e build ok, capturas revisadas. Reteste do QA delegado. Para depois: erro de rede em inglês no `pipeline-service` do Funil, que já existia antes desta fase. |
 | 2026-12-13 | Fase 06: **QA APROVOU no reteste** (d88c2ba).<br>• A1, B1 (Calendário), B2 e B3 fechados.<br>• D37 e D38 ok.<br>• Sem regressão.<br>• As migrations 015 e 016 aplicam sem erro sobre dados fora da faixa (testado em banco local).<br>Achados novos, baixos: R1, erro de rede em inglês também em Clientes e Membros; R2, cosmético no painel do Funil. Aguarda o José para o merge. |
 | 2026-12-13 | José aprovou o merge, o envio ao GitHub e a publicação. Merge na `main` (b2a5ea5) enviado ao GitHub; conferido na `main`: npm test 321/321, test:db 211/211, lint e build ok. Publicado no site de teste pelo Arquiteto (só banco dev; páginas 200, `.htaccess` 403). Entrega curta 06e (R1 Backend, depois R2 Frontend, depois QA) delegada ao Backend. |
+| 2026-12-13 | José confirmou a ordem do roteiro: Fase 07 = Relatórios; Propostas depois da 08 (hoje a Lion faz proposta em planilha ou Word/PDF). Proposta da Fase 07 escrita (seção 6c), aguarda aprovação. |
