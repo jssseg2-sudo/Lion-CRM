@@ -19,6 +19,14 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 
 **Por que manter:** já funciona, tem 121 testes passando, é a mesma do Lion Systems (um só jeito de trabalhar), roda sem servidor próprio (custo quase zero no plano gratuito/atual do Supabase) e é bem conhecida por ferramentas de IA, o que facilita a manutenção pelo José. Trocar agora só custaria tempo.
 
+## 3a. Ritmo dos testes (decisão do José, 14/12/2026)
+
+Vale para todas as entregas, inclusive as que estão em andamento.
+
+- **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm.cmd test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. O QA confere lendo o código e rodando testes focados.
+- **Bateria completa (só quando o José disser algo como "pronto, agora vamos testar"):** e2e completo, `test:remote`, repetições dos testes de disputa e a conferência completa do QA. O José costuma mandar à noite ou quando vai sair. O merge na `main` e a publicação no site de teste esperam essa bateria passar.
+- Continua valendo: uma bateria por vez no banco de dev, e as sobras [E2E] limpas.
+
 ## 4. Onde estamos (11/12/2026)
 
 | Fase | Status |
