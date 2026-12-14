@@ -76,6 +76,7 @@ function Details({ activity: a, ctx }: { activity: CalendarActivity; ctx: ItemCo
                   : <span className="text-muted-foreground">{HIDDEN_OPPORTUNITY}</span>}
               </Row>
             ) : null}
+            {a.pipeline_name ? <Row label="Funil">{a.pipeline_name}</Row> : null}
             <Row label="Responsável">{ownerLabel(a)}</Row>
             <Row label="Descrição">
               <span className="whitespace-pre-wrap break-words">{a.description || <span className="text-muted-foreground">Sem descrição</span>}</span>

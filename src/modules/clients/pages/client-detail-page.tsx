@@ -283,7 +283,7 @@ function OpportunitiesTab({ items, names, archived, onCreate }: {
             <span className="flex min-w-0 flex-col">
               <span className="truncate font-medium">{o.title}</span>
               <span className="text-xs text-muted-foreground">
-                Entrada {dt(o.created_at)}{o.owner_id && names.get(o.owner_id) ? ` · ${names.get(o.owner_id)}` : ""}
+                {o.pipeline ? `Funil ${o.pipeline.name} · ` : ""}Entrada {dt(o.created_at)}{o.owner_id && names.get(o.owner_id) ? ` · ${names.get(o.owner_id)}` : ""}
                 {o.lost_reason ? ` · Motivo: ${o.lost_reason}` : ""}
               </span>
             </span>

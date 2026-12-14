@@ -18,7 +18,7 @@ const PERIODS: { value: PeriodChoice; label: string }[] = [
 
 type Option = { id: string; name: string };
 
-export function ReportFilters({ period, onPeriod, custom, onCustom, customError, filters, onFilters, team, sources, stages }: {
+export function ReportFilters({ period, onPeriod, custom, onCustom, customError, filters, onFilters, pipelines, team, sources, stages }: {
   period: PeriodChoice;
   onPeriod: (value: PeriodChoice) => void;
   custom: { from: string; to: string };
@@ -26,13 +26,15 @@ export function ReportFilters({ period, onPeriod, custom, onCustom, customError,
   customError: string | null;
   filters: ReportFilterValues;
   onFilters: (value: ReportFilterValues) => void;
+  /** Funis da empresa; "Vendas" tem id vazio. */
+  pipelines: Option[];
   /** null = vendedor: não filtra por pessoa. */
   team: Option[] | null;
   sources: Option[];
   stages: Option[];
 }) {
   const [open, setOpen] = useState(false);
-  const active = Object.values(filters).filter(Boolean).length;
+  const active = [filters.ownerId, filters.sourceId, filters.stageId].filter(Boolean).length;
 
   const select = (id: keyof ReportFilterValues, label: string, all: string, options: Option[]) => (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -46,6 +48,16 @@ export function ReportFilters({ period, onPeriod, custom, onCustom, customError,
 
   return (
     <div className="flex flex-col gap-3">
+      {pipelines.length > 1 ? (
+        <div className="flex min-w-0 flex-col gap-1.5 sm:w-72">
+          <Label htmlFor="r-pipelineId">Funil</Label>
+          <Select id="r-pipelineId" value={filters.pipelineId}
+            // Cada funil tem as suas etapas: trocar de funil limpa a etapa escolhida.
+            onChange={(e) => onFilters({ ...filters, pipelineId: e.currentTarget.value, stageId: "" })}>
+            {pipelines.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </Select>
+        </div>
+      ) : null}
       <div role="radiogroup" aria-label="Período" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex sm:self-start">
         {PERIODS.map((p) => (
           <button
@@ -90,8 +102,10 @@ export function ReportFilters({ period, onPeriod, custom, onCustom, customError,
       </div>
       {active > 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-          {filters.sourceId || filters.stageId ? <span>Com filtro de origem ou etapa, atividades sem negócio não entram.</span> : null}
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => onFilters(NO_FILTERS)}>Limpar filtros</Button>
+          {filters.sourceId || filters.stageId ? (
+            <span>Com filtro de origem ou etapa, atividades sem negócio não entram. Atividades em negócios de colegas não entram nos totais filtrados.</span>
+          ) : null}
+          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => onFilters({ ...NO_FILTERS, pipelineId: filters.pipelineId })}>Limpar filtros</Button>
         </div>
       ) : null}
     </div>

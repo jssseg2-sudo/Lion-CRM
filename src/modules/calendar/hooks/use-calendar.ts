@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
-import { fetchDirectory, fetchOpportunities, searchClients } from "@/modules/sales-pipeline";
+import { ALL_PIPELINES } from "@/core/shared/pipelines";
+import { fetchDirectory, fetchOpportunities, fetchPipelines, searchClients } from "@/modules/sales-pipeline";
 import { errorText } from "../components/error-text";
 import { MOBILE_QUERY, patchList } from "../components/view-logic";
 import * as svc from "../services/calendar-service";
@@ -78,7 +79,12 @@ export function useOpportunityOptions(enabled: boolean) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: [...calendarKeys.all(companyId), "opportunities"],
-    queryFn: () => fetchOpportunities(companyId),
+    // Cards de todos os funis, cada um com o nome do seu funil.
+    queryFn: async () => {
+      const [cards, funnels] = await Promise.all([fetchOpportunities(companyId, ALL_PIPELINES), fetchPipelines(companyId)]);
+      const names = new Map(funnels.map((f) => [f.id, f.name]));
+      return cards.map((card) => ({ ...card, pipeline_name: names.get(card.pipeline_id) ?? null }));
+    },
     enabled,
     staleTime: 60_000,
   });

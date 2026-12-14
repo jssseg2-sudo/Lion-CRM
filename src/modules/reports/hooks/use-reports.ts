@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useState } from "react";
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
-import { fetchDirectory, fetchLeadSources, fetchStages } from "@/modules/sales-pipeline";
+import { fetchDirectory, fetchLeadSources, fetchPipelines, fetchStages } from "@/modules/sales-pipeline";
 import { toCsv, type CsvTable } from "../domain/csv";
 import { activitiesTable, clientsTable, dealsTable, exportFileName, inactiveIds, sellersTable, type ExportKind } from "../domain/export";
 import * as rows from "../services/export-service";
@@ -12,13 +12,14 @@ import type { Report, ReportQuery } from "../types";
 /** O time continua vendendo com a tela aberta: os números se atualizam sozinhos. */
 const AUTO_REFRESH_MS = 60_000;
 
-export type ReportFilterValues = { ownerId: string; sourceId: string; stageId: string };
-export const NO_FILTERS: ReportFilterValues = { ownerId: "", sourceId: "", stageId: "" };
+/** `pipelineId` vazio = "Vendas". Ele escolhe o funil; os outros três filtram dentro dele. */
+export type ReportFilterValues = { pipelineId: string; ownerId: string; sourceId: string; stageId: string };
+export const NO_FILTERS: ReportFilterValues = { pipelineId: "", ownerId: "", sourceId: "", stageId: "" };
 
 export function useReport(query: ReportQuery) {
   return useQuery({
     // Prefixo ["crm"]: mover um negócio ou concluir uma atividade atualiza os números.
-    queryKey: ["crm", "reports", query.companyId, query.from, query.to, query.ownerId, query.sourceId, query.stageId],
+    queryKey: ["crm", "reports", query.companyId, query.from, query.to, query.pipelineId, query.ownerId, query.sourceId, query.stageId],
     queryFn: () => fetchReport(query),
     refetchInterval: AUTO_REFRESH_MS,
     refetchOnWindowFocus: true,
@@ -29,18 +30,28 @@ const teamQuery = (companyId: string) =>
   ({ queryKey: ["crm", "reports", companyId, "team"], queryFn: () => fetchDirectory(companyId) });
 
 /** Listas dos filtros. Vendedor não filtra por pessoa, então não busca a equipe. */
-export function useFilterOptions(seesTeam: boolean) {
+export function useFilterOptions(seesTeam: boolean, pipelineId: string) {
   const companyId = useCompany().current.company_id;
   const options = { staleTime: 5 * 60_000, placeholderData: keepPreviousData } as const;
-  const team = useQuery({ ...options, ...teamQuery(companyId), enabled: seesTeam });
+  // A equipe acompanha os números: quem foi desativado aparece como "(inativo)" sem recarregar.
+  const team = useQuery({
+    ...teamQuery(companyId), enabled: seesTeam, staleTime: 0, placeholderData: keepPreviousData,
+    refetchInterval: AUTO_REFRESH_MS, refetchOnWindowFocus: true,
+  });
   const sources = useQuery({ ...options, queryKey: ["crm", "reports", companyId, "sources"], queryFn: () => fetchLeadSources(companyId) });
-  const stages = useQuery({ ...options, queryKey: ["crm", "reports", companyId, "stages"], queryFn: () => fetchStages(companyId) });
+  const pipelines = useQuery({ ...options, staleTime: 0, queryKey: ["crm", "reports", companyId, "pipelines"], queryFn: () => fetchPipelines(companyId) });
+  // Sem dado anterior: as etapas de um funil não valem para outro.
+  const stages = useQuery({
+    staleTime: options.staleTime, queryKey: ["crm", "reports", companyId, "stages", pipelineId],
+    queryFn: () => fetchStages(companyId, pipelineId || undefined),
+  });
   return {
     team: team.data ?? [],
     sources: sources.data ?? [],
+    pipelines: pipelines.data ?? [],
     stages: stages.data ?? [],
     retry: () => {
-      for (const q of [team, sources, stages]) if (q.isError) void q.refetch();
+      for (const q of [team, sources, pipelines, stages]) if (q.isError) void q.refetch();
     },
   };
 }
@@ -77,8 +88,14 @@ export function useExport(query: ReportQuery, today: string, seesTeam: boolean) 
 
   /** A planilha de desempenho sai dos números da tela; a equipe (já carregada) diz quem está inativo. */
   async function sellersSheet(report: Report) {
+    const { queryKey, queryFn } = teamQuery(query.companyId);
     const team = seesTeam
-      ? await queryClient.ensureQueryData(teamQuery(query.companyId)).catch((e: Error) => { throw new ReportError(e.message); })
+      ? await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 }).catch((e: Error) => {
+        // Sem conexão agora: vale a equipe que a tela já tinha.
+        const loaded = queryClient.getQueryData<Awaited<ReturnType<typeof queryFn>>>(queryKey);
+        if (loaded) return loaded;
+        throw new ReportError(e.message);
+      })
       : [];
     return sellersTable(report.sellers, query.from, query.to, inactiveIds(team));
   }
