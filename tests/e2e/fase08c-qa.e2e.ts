@@ -3,7 +3,8 @@
  *
  * Confere as regras da seção 6d do PLANO (quem pode o quê, colunas obrigatórias,
  * card preso ao seu funil, envio para outro funil, histórico) e disputas entre
- * dois pedidos ao mesmo tempo. `todo` = achado aberto (ver docs/relatorios/FASE-08.md).
+ * dois pedidos ao mesmo tempo. M1, B1, B2 e B5 do relatório (docs/relatorios/FASE-08.md)
+ * foram corrigidos na migration 020.
  *
  *   node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase08c-qa.e2e.ts
  *
@@ -208,7 +209,7 @@ describe("regras de funis e colunas", () => {
     }
   });
 
-  test("escrita direta do admin com espaço sobrando não cria coluna repetida", { todo: "Baixo: só o administrador, só pela API" }, async () => {
+  test("escrita direta do admin com espaço sobrando não cria coluna repetida", async () => {
     const r = await crm(admin).from("pipeline_stages")
       .insert({ company_id: A, pipeline_id: temp.id, name: "  Vistoria  ", position: 50, stage_type: "open" }).select("id,name");
     if (!r.error) await crm(admin).rpc("delete_stage", { p_stage_id: (r.data as Row[])[0].id });
@@ -216,7 +217,7 @@ describe("regras de funis e colunas", () => {
   });
 
   for (const type of ["won", "lost"] as const) {
-    test(`disputa: desativar as duas colunas "${type}" ao mesmo tempo`, { todo: "Baixo: ver docs/relatorios/FASE-08.md" }, async () => {
+    test(`disputa: desativar as duas colunas "${type}" ao mesmo tempo`, async () => {
       const id = temp2.id as string;
       const second = ok(await crm(admin).rpc("create_stage", { p_pipeline_id: id, p_name: `Segunda ${type}`, p_stage_type: type }));
       const pair = (await stages(id)).filter((c) => c.stage_type === type).map((c) => c.id as string);
@@ -232,7 +233,7 @@ describe("regras de funis e colunas", () => {
     });
   }
 
-  test("disputa: card movido para a coluna enquanto ela é desativada", { todo: "Baixo: ver docs/relatorios/FASE-08.md" }, async () => {
+  test("disputa: card movido para a coluna enquanto ela é desativada", async () => {
     const compras = named("Compras").id as string;
     const column = ok(await crm(admin).rpc("create_stage", { p_pipeline_id: compras, p_name: `[E2E] QA ${RUN}` })).id as string;
     extraColumns.push(column);
@@ -354,7 +355,7 @@ describe("cards e envio para outro funil", () => {
     assert.equal((await sentFrom(id)).length, 0);
   });
 
-  test("o mesmo card não é enviado duas vezes ao mesmo funil", { todo: "Médio: ver docs/relatorios/FASE-08.md" }, async () => {
+  test("o mesmo card não é enviado duas vezes ao mesmo funil", async () => {
     const one = await deal(admin, "Envio repetido");
     ok(await send(admin, one, named("Instalação").id));
     await send(admin, one, named("Instalação").id);

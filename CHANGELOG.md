@@ -11,6 +11,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 08c.1 — correções do QA dos vários funis (banco):** o mesmo card não é mais enviado duas vezes ao mesmo funil (só de novo depois de arquivar o que está lá); duas desativações ao mesmo tempo não deixam o funil sem coluna de ganho ou de perdido; card não entra em coluna que está sendo desativada; nome de coluna perde os espaços das pontas também na gravação direta (migration 020, só no dev).
 - **Fase 07d — três ajustes de tela (R2, G3, G4):** vendedor desativado sai com "(inativo)" no desempenho por vendedor e no CSV; a ficha do cliente não rola mais para o lado em 320 px; "Voltar ao padrão" com a rede caindo não mostra mais o valor antigo como se valesse.
 - **Fase 07d — Relatórios iguais para todos (R1 do QA):** atividade em negócio ou cliente arquivado de um colega deixa de contar também para o responsável por ela, e os filtros de origem e etapa dão o mesmo número ao vendedor e ao supervisor (migration 018, só no dev).
 - Fase 07d — Calendário e CSV de atividades mostram o mesmo que o cartão do relatório (atividade de negócio ou cliente arquivado não aparece para ninguém), e o filtro de origem ou etapa não revela o negócio de um colega.

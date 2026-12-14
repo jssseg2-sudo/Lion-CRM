@@ -251,6 +251,17 @@ describe("administrador: colunas", () => {
     await run("alice", "select crm.delete_stage($1)", [(await stageByName(sdr.id, "Lead recebido")).id]);
   });
 
+  test("gravação direta: os espaços das pontas saem e o nome repetido é recusado", async () => {
+    const insert = `insert into crm.pipeline_stages (company_id, pipeline_id, name, position, stage_type)
+                    values ($1, $2, $3, 90, 'open') returning id, name`;
+    const made = await run<Stage>("alice", insert, [A, projetos.id, "  Vistoria direta  "]);
+    assert.equal(made.name, "Vistoria direta");
+    assert.match(await denied("alice", insert, [A, projetos.id, " vistoria DIRETA "]), /duplicate key/);
+    const renamed = await run<Stage>("alice", "update crm.pipeline_stages set name = '  Laudo ' where id = $1 returning name", [made.id]);
+    assert.equal(renamed.name, "Laudo");
+    await run("alice", "select crm.delete_stage($1)", [made.id]);
+  });
+
   test("tipo e funil da coluna não mudam", async () => {
     const won = await stageByName(projetos.id, "Concluído");
     assert.match(await denied("alice", "update crm.pipeline_stages set stage_type = 'open' where id = $1", [won.id]), /tipo da coluna/);
@@ -384,9 +395,15 @@ describe("enviar para outro funil", () => {
 
   test("gerente, supervisora e administrador podem trocar o responsável", async () => {
     const origem = await newDeal("bruno", "Passa adiante");
+    // Um card por funil de destino: arquiva o enviado antes de enviar de novo.
+    const sendAndArchive = async (user: User, owner: string | null = null) => {
+      const novo = await send(user, origem.id, projetos.id, owner);
+      await db.query("update crm.opportunities set archived_at = now() where id = $1", [novo.id]);
+      return novo.owner_id;
+    };
     for (const user of ["marta", "sara", "alice"] as const) {
-      assert.equal((await send(user, origem.id, projetos.id, U.beto)).owner_id, U.beto, user);
-      assert.equal((await send(user, origem.id, projetos.id)).owner_id, U.bruno, `${user} sem informar`);
+      assert.equal(await sendAndArchive(user, U.beto), U.beto, user);
+      assert.equal(await sendAndArchive(user), U.bruno, `${user} sem informar`);
     }
     assert.match(await denied("marta", "select crm.enviar_para_outro_funil($1, $2, $3)", [origem.id, projetos.id, U.carla]),
       /respons/i);
@@ -406,6 +423,25 @@ describe("enviar para outro funil", () => {
     await db.query("update crm.clients set archived_at = null where id = $1", [origem.client_id]);
     await db.query("update crm.opportunities set archived_at = now() where id = $1", [origem.id]);
     assert.match(await denied("alice", sql, [origem.id, projetos.id]), /arquivada/);
+  });
+
+  test("o mesmo card não vai duas vezes ao mesmo funil, até arquivar o que está lá", async () => {
+    const origem = await newDeal("bruno", "Sem repetir");
+    const sql = "select crm.enviar_para_outro_funil($1, $2)";
+    // Vai para o Beto: o Bruno deixa de ver o card de destino e mesmo assim não repete.
+    const novo = await send("sara", origem.id, projetos.id, U.beto);
+    assert.match(await denied("bruno", sql, [origem.id, projetos.id]), /já foi enviado para esse funil/);
+    assert.match(await denied("alice", sql, [origem.id, projetos.id]), /já foi enviado para esse funil/);
+    // Gravação direta também não passa.
+    assert.match(await denied("alice",
+      `insert into crm.opportunities (company_id, client_id, stage_id, title, origin_opportunity_id)
+       values ($1, $2, $3, 'repetido', $4)`, [A, origem.client_id, novo.stage_id, origem.id]),
+      /opportunities_sent_once_key/);
+    await send("bruno", origem.id, (await pipeline("Compras")).id); // outro funil pode
+    await db.query("update crm.opportunities set archived_at = now() where id = $1", [novo.id]);
+    await send("bruno", origem.id, projetos.id);
+    assert.equal(await count("select 1 from crm.opportunities where origin_opportunity_id = $1 and pipeline_id = $2",
+      [origem.id, projetos.id]), 2, "um arquivado e um novo");
   });
 
   test("a ligação entre os cards não pode ser trocada depois", async () => {

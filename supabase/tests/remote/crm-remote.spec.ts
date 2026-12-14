@@ -713,11 +713,15 @@ test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negó
 async function handCount(u: U, company: string, from: string, to: string) {
   const { start, end } = periodBounds(from, to);
   const inPeriod = (at: string | null) => at !== null && Date.parse(at) >= Date.parse(start) && Date.parse(at) < Date.parse(end);
+  // A API entrega no máximo 1000 linhas por vez, e o dev acumula cards arquivados de teste.
   const all = async <T,>(table: string, columns: string) => {
-    const r = await db(u).from(table).select(columns).eq("company_id", company).order("id").range(0, 999);
-    assert.equal(r.error, null, r.error?.message);
-    assert.ok(r.data!.length < 1000, `${table}: passou de 1000 linhas, a conferência precisa paginar`);
-    return r.data as unknown as T[];
+    const rows: T[] = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await db(u).from(table).select(columns).eq("company_id", company).order("id").range(from, from + 999);
+      assert.equal(r.error, null, r.error?.message);
+      rows.push(...(r.data as unknown as T[]));
+      if (r.data!.length < 1000) return rows;
+    }
   };
   type Deal = {
     id: string; pipeline_id: string; client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
