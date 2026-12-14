@@ -599,7 +599,7 @@ Detalhes do modelo atual para o José revisar:
   - **08a:** commits b8840bd a 15f7c88 na worktree `Lion-CRM-08a`.
     - Migration 019 aplicada no dev; com o filtro em Vendas, os números dos relatórios não mudaram.
     - npm test 398/398, test:db 262/262, test:remote 50/50, audit 0 (B4).
-    - e2e completo: 2 falhas esperadas (o Calendário traz o nome do funil; o CSV de negócios ganhou a coluna "Funil"). Os testes foram ajustados e passaram (25/25 e 7/7), e o resto também. O bloco lento rodou de novo e terminou às 12h07. Falta o commit dos ajustes e o relatório final.
+    - e2e completo: 2 falhas esperadas (o Calendário traz o nome do funil; o CSV de negócios ganhou a coluna "Funil"). Os testes foram ajustados e passaram (25/25 e 7/7), e o resto também. ✅ **08a pronta: 75cff40** (rebase em 6d01b64). e2e 333 passam, 0 falham, 2 todo antigos. npm audit 0 (o esbuild só de desenvolvimento ficou em 0.27.2). Dev limpo (sobras [E2E] arquivadas). Colunas: 9 → 25 por empresa (Vendas 9 + 4 funis × 4).
   - **08b:** delegada ao Frontend em 14/12, na worktree `Lion-CRM-08b`, a partir da 15f7c88. Inclui B1 a B3 e o aviso do efeito 1. O e2e só roda depois que o Backend liberar o banco.
     - **Telas prontas (até e564839):** npm test 403/403, lint e build ok. Faltam o e2e (`fase08b-funis` e o completo) e as imagens.
     - **12h07:** banco de dev liberado para o Frontend; o Backend não roda mais baterias até novo aviso.
