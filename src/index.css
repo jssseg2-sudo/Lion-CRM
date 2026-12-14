@@ -4,6 +4,8 @@
 @import "./styles/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Telas baixas de computador (ex.: 1366×657): o painel do login compacta. */
+@custom-variant short (@media (max-height: 760px));
 
 @theme inline {
   --font-heading: var(--font-heading-family);
