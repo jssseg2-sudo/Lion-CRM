@@ -1,6 +1,60 @@
 # Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
 
-**Veredito atual da correção 06f (sem internet): APROVADA** (13/12/2026). O1 e O2 corrigidos, sem regressão e sem falha de segurança. A 06e segue aprovada. O histórico está abaixo.
+**Veredito atual da correção 06g (celular e "Regras do funil"): APROVADA** (14/12/2026). G1 e G2 corrigidos, sem regressão e sem falha de segurança. 06f e 06e seguem aprovadas. O histórico está abaixo.
+
+## Teste da 06g, celular e regras sem internet (14/12/2026)
+
+- **Revisado:** branch `fix/fase-06g-celular`, commit `64bacc5` (3 linhas de código).
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Produção não acessada. Sem merge, push, publicação ou mudança em código de produto.
+
+### Resultado
+
+| Item | Situação |
+| --- | --- |
+| G1: "Nova oportunidade" rolava para o lado | **Corrigido.** Em 360 e 320 px, pela ficha e pelo Funil, nome de cliente com mais de 80 caracteres (com e sem espaços): a janela não rola nem corta campo |
+| G1: criar pelo Funil com cliente existente | 1 negócio gravado, nenhum cliente duplicado |
+| G2: "Salvar regras" e "Voltar ao padrão" sem internet | **Corrigido**, com sinal ruim e em modo avião: aviso em cerca de 0,2 s e botão livre junto. Nada gravado sem rede e nada enviado sozinho |
+| G2: com a rede de volta | O valor salvo aparece certo, também depois de recarregar |
+| Segurança | Sem segredo no diff, sem dependência, migration ou `.env`; `npm audit --omit=dev`: 0 vulnerabilidades |
+
+### Sobre os três testes instáveis
+
+- **(c) "salvar 3 dias" lia 7: corrida do teste, não da G2.** Logo após recarregar, o campo aparece com o padrão 7 por um instante, antes de o valor salvo entrar. Reproduzido sem salvar nada, só atrasando a leitura. Já era assim antes da 06g. Teste corrigido: agora espera o valor.
+- **(a) "hoje 23:30" virava atrasada:** a tarefa do teste passou para 23:59. Sobra só o último minuto do dia.
+- **(b) "Nova atividade, modo avião":** não se repetiu (passou na bateria, mais 3 rodadas isoladas, e no teste do QA). Sem causa encontrada; acompanhar.
+
+### Pontos para depois (nenhum bloqueia, os dois já existiam)
+
+**G3 (Baixo): a ficha do cliente rola para o lado em telas menores que 353 px.** Como reproduzir: abra qualquer ficha em 320 px. Os três botões do cabeçalho não quebram de linha (`client-detail-page.tsx`, linha 128). Em 360 px está certo. Sugestão: `flex-wrap`. Responsável: Frontend.
+
+**G4 (Baixo): "Voltar ao padrão" com a rede caindo logo depois de gravar.** O banco volta a 7 e o aviso de sucesso aparece, mas o campo ainda mostra o valor antigo, com a faixa "Sem conexão". "Tentar de novo" mostra 7. Antes da 06g era igual, só que com o botão preso por cerca de 16 s.
+
+No mesmo caso, ao **salvar**, a tela mostra o que foi digitado, que é o que ficou no banco. Em nenhum caminho testado a tela voltou ao valor antigo depois de salvar.
+
+### Testes ajustados ou novos (do QA, não são do produto)
+
+- Novo: `tests/e2e/fase06g-qa.e2e.ts` (21 casos).
+- `membros.e2e.ts`: espera o valor depois de recarregar, nos dois testes das regras.
+- `calendario-fase06.e2e.ts`: tarefa de "hoje" às 23:59.
+
+### Números
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 326/326 |
+| `npm run test:db` / `test:remote` (dev) | 211/211 e 48/48 |
+| `npm run test:e2e` | 107 passaram, 1 falha, 1 pendência já conhecida (`todo`) |
+| `membros`, repetido sozinho | 26/26 |
+| `fase06g-qa` (meu) | 21/21 |
+| `fase06g-celular` (do Frontend) | 6/6 |
+| `fase06e-sem-internet` / `fase06e-aviso-data` | 25/25, 3/3 |
+| `fase06f-sem-internet-digitado` / `fase06f-qa` | 18/18, 38/38 |
+| `calendario-fase06` / `fase06-api` | 28/28, 25/25 |
+| `npm run lint` e `npm run build` | Sem erros |
+
+A falha do `test:e2e` foi no teste de desativar membro (58 inativos em vez de 57). Outro agente usava o mesmo banco de desenvolvimento naquela hora. Repetido sem ninguém junto, passou.
+
+**Não testado:** Safari, Firefox e aparelho real.
 
 ## Teste da 06f, correção sem internet (13/12/2026)
 
