@@ -637,6 +637,15 @@ Detalhes do modelo atual para o José revisar:
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
 
+### Logo oficial da Lion (pedido do José, 14/12/2026)
+
+- O símbolo provisório deu lugar à logo oficial da Lion Engenharia (arquivos do José em `/var/lib/openbot/OpenBot/Shared/lion-logo/`). Ela aparece na barra lateral, no menu do celular, no login, nas telas de senha e no favicon. As cores não mudaram.
+- Frontend: `7a0ae0d`. QA: conferência rápida APROVADA, sem falha de segurança. Na `main` (7a0ae0d), enviada ao GitHub e publicada no site de teste em 14/12. Conferido: páginas 200, `.htaccess` 403, favicon 200, JS igual ao build, sem referência à produção.
+- Pendências:
+  - achado baixo do QA (logo encosta em "Gestão comercial" no login em telas baixas de computador), com o Frontend em `fix/logo-login-tela-baixa`;
+  - sourcemaps: o build gera `.map` (`sourcemap: true`); a publicação de teste já os apaga, mas é preciso rever antes da produção.
+- Regra do Arquiteto: merge e publicação só na worktree `/var/lib/openbot/Projetos/Lion-CRM-arquiteto`, nunca na pasta principal, que é de quem está trabalhando.
+
 ### Fase 08.1: card único em vários funis (pedido do José, 14/12/2026)
 
 **Pedido:** "fazer o card ser ligado a todos os funis; saber em qual funil e qual etapa está (se vendi, dispara para financeiro, instalação, compras e projetos, cada um com um fluxo diferente, porém o mesmo card); histórico ligado ao card inicial; observação ligada a todos; ver quem é responsável (dono vendedor, SDR que mandou, técnico, projetista, instalador, pós-venda); acessar a oportunidade de todos; menu de atividades como atividade geral do card, com filtro por tipo (ex.: nota)".
