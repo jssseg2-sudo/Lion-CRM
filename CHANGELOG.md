@@ -4,6 +4,10 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, ainda não aplicada no dev).
+
 ### Corrigido
 
 - **Fase 07d — três ajustes de tela (R2, G3, G4):** vendedor desativado sai com "(inativo)" no desempenho por vendedor e no CSV; a ficha do cliente não rola mais para o lado em 320 px; "Voltar ao padrão" com a rede caindo não mostra mais o valor antigo como se valesse.

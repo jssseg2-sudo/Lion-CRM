@@ -103,6 +103,44 @@ Etapas configuráveis pela interface, restaurar arquivadas, tempo real, ordenaç
 - Os 7 dias e as etapas de proposta são só o padrão: cada empresa ajusta em `/funil/configuracoes`.
 - Aplicar as migrations em produção (somente com autorização expressa).
 
+## Vários funis (Fase 08a, migration 019)
+
+Cada empresa tem vários funis (quadros), cada um com as próprias colunas: **Vendas** (o funil que já existia), **SDR**, **Projetos**, **Compras** e **Instalação**. As telas ainda mostram só Vendas; esta seção é o que elas usam para mostrar os outros.
+
+### Regras (garantidas no banco)
+
+- Só o **administrador** cria e edita funis e colunas. "Dias para parada" do funil: gerente e administrador.
+- "Vendas" não pode ser apagado nem desativado.
+- Todo funil ativo tem pelo menos 1 coluna aberta, 1 de ganho e 1 de perdido ativas. O tipo da coluna não muda.
+- Coluna ou funil com cards não é apagado (só desativado; coluna, depois de mover os cards).
+- O card só anda entre colunas do próprio funil. Para outro funil: **Enviar para outro funil**, que cria um card novo na 1ª coluna aberta do destino, do mesmo cliente, ligado ao original. O original não muda.
+- Quem enxerga o card pode enviá-lo. O vendedor não troca o responsável; supervisor, gerente e administrador podem.
+- A visibilidade dos cards não mudou (vendedor só os dele).
+
+### Serviços para as telas
+
+Todos aceitam um último argumento opcional `db` (usado nos testes). Erros saem como `PipelineError`, em português.
+
+| Serviço (arquivo em `services/`) | Uso |
+|---|---|
+| `fetchPipelines(empresa)` | Lista dos funis (`Pipeline`), inclusive desativados |
+| `fetchStages(empresa, funil?, { includeInactive })` | Colunas. Sem funil = Vendas; `ALL_PIPELINES` = todos |
+| `fetchOpportunities(empresa, funil?)` | Cards. Mesmo padrão |
+| `createOpportunity(..., { pipeline_id })` | Sem `stage_id`, entra na 1ª coluna do funil pedido (ou Vendas) |
+| `fetchPipelineRules(empresa, funil?)` | Regras do funil, com os "dias para parada" dele |
+| `createPipeline`, `renamePipeline`, `reorderPipelines`, `setPipelineActive`, `deletePipeline`, `setPipelineStalledDays` | Administração dos funis |
+| `createStage`, `renameStage`, `setStageColor`, `reorderStages`, `setStageActive`, `deleteStage` | Administração das colunas (cor `#RRGGBB` ou `null`) |
+| `sendToPipeline(card, funil, responsável?)` | Enviar para outro funil |
+| `fetchCardLinks(card)` | `{ origin, sent }`: "veio de" e "enviado para". `origin` nulo com `origin_opportunity_id` preenchido = card que a pessoa não vê |
+
+`ALL_PIPELINES` está em `src/core/shared/pipelines.ts`.
+
+Campos novos: `PipelineStage.pipeline_id`, `Opportunity.pipeline_id` e `origin_opportunity_id`, `CalendarActivity.pipeline_name`, `ClientOpportunity.pipeline`, `ReportQuery.pipelineId` (vazio = Vendas).
+
+Histórico: o card de origem ganha a linha `action = 'sent_to_pipeline'`, com a frase pronta em `description`.
+
+Códigos (`PipelineError.hint`): `has_cards`, `sales_pipeline`, `pipeline_columns`, `cross_pipeline`, `pipeline_inactive`, `duplicate_name`, `transfer_not_allowed`.
+
 ## Histórico de alterações
 
 | Data | Alteração |
