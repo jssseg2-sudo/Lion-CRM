@@ -30,7 +30,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
 | 07 Relatórios | ✅ Na `main` (6d01b64) e no site de teste desde 14/12/2026 |
-| 08 Configurações + vários funis | Aprovada pelo José (14/12/2026), seção 6d; 08a ✅ 75cff40, 08b ✅ 4a2e0ad, 08c com o QA |
+| 08 Configurações + vários funis | Aprovada pelo José (14/12/2026), seção 6d; 08a ✅ 75cff40, 08b ✅ 4a2e0ad, 08c ✅ QA aprovou (bae2f8c); correções 08c.1 com o Backend |
 | 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
 | 10 Homologação e produção | ○ |
 | Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
@@ -612,7 +612,13 @@ Detalhes do modelo atual para o José revisar:
     - **12h07:** banco de dev liberado para o Frontend; o Backend não roda mais baterias até novo aviso.
     - Limite do banco: "propostas pendentes" aceita no máximo 20 colunas, somando todos os funis.
     - ✅ **08b pronta: 4a2e0ad** (sobre a 75cff40). npm test 403/403 (conferido pelo Arquiteto), lint e build ok. e2e completo: 341 testes, 339 passam, 0 falham, 2 todo. fase08b-funis 6/6. Dev limpo. Imagens em `C:\Users\Dell\OpenBot\Shared\lion-08b-capturas\`. Para depois: as suítes antigas deixam 2 clientes [E2E] por rodada (a limpeza deve arquivá-los).
-- **08c (QA):** delegada em 14/12 às ~15h, na worktree `Lion-CRM-08b` (4a2e0ad). O banco de dev agora é do QA.
+- **08c (QA):** delegada em 14/12 às ~15h, na worktree `Lion-CRM-08b` (4a2e0ad).
+  - ✅ **QA APROVOU (bae2f8c)**, relatório `docs/relatorios/FASE-08.md`: 0 crítico, 0 alto, 1 médio, 6 baixos, sem falha de segurança. npm test 403/403, lint/build ok, audit 0, remote 50/50, e2e 339/341 (0 falhas). B1 a B3 da 07d corrigidos.
+  - M1 (médio, corrigir antes de publicar): "Enviar para outro funil" repetido (rede caiu ou 2 chamadas) cria card duplicado.
+- **08c.1 (correções, antes do merge):**
+  - **Backend** (delegada em 14/12, worktree `Lion-CRM-08a`, branch `feat/fase-08c1-correcoes` a partir da bae2f8c, **migration 020** só no dev): M1 no banco (travar o card e recusar se já houver card não arquivado no destino), B1 (travar o funil), B2 (travar a coluna ao mover), B5 (cortar espaços no gatilho da coluna). Os `todo` do QA viram testes normais; os de disputa passam 5 vezes seguidas. O banco de dev é do Backend.
+  - **Frontend** (depois, sobre o commit do Backend): M1 na tela (reler os links depois de erro de rede), B3 (coluna só com card arquivado: explicar e oferecer só "desativar"), B4 (limite de 20 sem contar funis desativados, ou dizer onde estão), B6 (indicar rolagem no seletor em 360 px).
+  - **Reteste do QA**, e depois o pedido de merge e publicação ao José (a migration 019 e a 020 entram no banco antes do app).
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
 
@@ -639,7 +645,7 @@ Detalhes do modelo atual para o José revisar:
 - o vendedor não altera nada da empresa.
 
 **Entregas, depois da aprovação:**
-- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 020 só no dev (a 018 ficou com a 07d e a 019 com os funis).
+- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 021 só no dev (a 018 ficou com a 07d, a 019 com os funis e a 020 com as correções da 08c.1).
 - **08e (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
 - **08f (QA).**
 - **Custo:** nenhum serviço novo.
@@ -699,4 +705,5 @@ Detalhes do modelo atual para o José revisar:
 | 2026-12-14 | 06g: Frontend ✅ (64bacc5), **QA APROVOU** (c86d8df). G3 e G4, baixos, ficam para depois. 07b: Frontend ✅ (3f29a43), conferida (355/355), 07c com o QA. Aguardando o José aprovar o merge da 06g. |
 | 2026-12-14 | Fase 07: **QA APROVOU** (2568992). O José aprovou. **Merge da 06g e da Fase 07 na `main`** (c514552), enviado ao GitHub e **publicado no site de teste**. Conferido: 355/355, lint e build ok; páginas 200 (inclusive `/relatorios`), `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. 07d delegada (R1 Backend; R2, G3 e G4 Frontend). |
 | 2026-12-14 | 07d: **QA APROVOU** (739e0df), só achados baixos (B1 a B3 vão para a 08b; B4 para a 08a). O José aprovou. **Merge na `main`** por fast-forward (6d01b64), enviado ao GitHub e **publicado no site de teste**. Conferido: 360/360, lint ok, build ok; páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. Fase 08 com vários funis aprovada pelo José; 08a com o Backend (migration 019 no dev; o José aceitou que o kanban do site de teste mostre as colunas misturadas até a 08b). |
+| 2026-12-14 | 08c: **QA APROVOU** (bae2f8c), com 1 médio (card duplicado ao reenviar para outro funil) e 6 baixos. Correções 08c.1 antes do merge: Backend primeiro (migration 020: M1, B1, B2, B5), depois Frontend (M1 na tela, B3, B4, B6), depois reteste. |
 | 2026-12-14 | Time novo, a pedido do José: **Analista de Negócios** e **Analista de Tecnologias**, para o projeto inteiro (sem código; entregam ao Arquiteto). Primeiras tarefas: mapa de negócio e sugestões para as 13 perguntas do WhatsApp; inventário técnico e parecer de cópia MIT do DeskcommCRM. |
