@@ -429,6 +429,25 @@ Arquiteto define entrega e critérios (aqui)
       - a tabela por vendedor mostra "NO_MEMBER" e "INACTIVE" do dev: confirmar se não vaza nome de fora da empresa;
       - os CSV leem as tabelas com o RLS de quem exporta.
     - **07c entregue ao QA**, depois da 06g.
+  - ✅ **07c: QA APROVOU em 14/12/2026 (2568992)**, sem falha de segurança.
+    - O que passou:
+      - números batem por cargo, nas viradas de mês e de semana no fuso de Fortaleza;
+      - o vendedor só vê os próprios números, mesmo forçando a API;
+      - os CSV respeitam o RLS e a outra empresa, e no Excel em pt-BR nada vira fórmula;
+      - sem internet, e em 360 e 320 px.
+    - NO_MEMBER e INACTIVE são vendedores ativos da empresa A, de propósito desde a 05.1. Não é vazamento.
+    - Números:
+      - 07c-qa 28 + 1 todo (R1), 07b 7/7;
+      - npm test 355/355, test:db 226/226, test:remote 49/49;
+      - test:e2e 108 + 1 todo;
+      - build ok, audit 0.
+    - Não testado: Safari, Firefox, celular de verdade, mais de 1000 linhas reais (paginação só simulada).
+    - **Achados baixos, ficam para uma 07d depois do merge:**
+      - **R1 (Backend):** uma atividade do vendedor A num negócio arquivado do vendedor B conta como atrasada para A, mas não para o supervisor (3 contra 2). Fere a D42.
+      - **R2 (Frontend):** um vendedor desativado que tem números aparece na tabela sem "(inativo)".
+    - Aguardando o José aprovar o merge da Fase 07.
+    - Antes do merge, conferir o CHANGELOG junto com a 06g.
+    - A migration 017 está só no dev, o que basta para o site de teste.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
