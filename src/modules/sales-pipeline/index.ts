@@ -8,6 +8,8 @@ export type { ClientMatch as PipelineClientRef } from "./types";
 export { addActivity, type NewActivityInput } from "./services/pipeline-service";
 /** Listas para os formulários de outros módulos (Calendário). */
 export { fetchDirectory, fetchOpportunities, searchClients } from "./services/pipeline-service";
+/** Etapas e origens para os filtros de outros módulos (Relatórios). */
+export { fetchLeadSources, fetchStages } from "./services/pipeline-service";
 
 /** Link para abrir uma oportunidade no funil (o painel abre direto). */
 export function opportunityHref(opportunityId: string) {

@@ -15,15 +15,15 @@ export class ReportError extends Error {
   }
 }
 
-type DbError = { message: string; code?: string; hint?: string };
+export type DbError = { message: string; code?: string; hint?: string };
 
 /** Nunca repassa texto técnico em inglês: só o que o próprio CRM escreveu em português. */
-function fail({ message, code = "", hint = "" }: DbError): never {
+export function reportFail({ message, code = "", hint = "" }: DbError, unexpected: string): never {
   if (isNetworkError(message)) throw new ReportError(OFFLINE_MESSAGE, "network");
   if (hint === "report_input") throw new ReportError(message, code);
   if (code === "42501") throw new ReportError("Você não tem permissão para ver estes números.", code);
   if (code.startsWith("PGRST30")) throw new ReportError("Sua sessão expirou. Entre de novo.", code);
-  throw new ReportError("Não foi possível carregar o relatório. Tente de novo.", code);
+  throw new ReportError(unexpected, code);
 }
 
 export async function fetchReport(query: ReportQuery, db: CrmDb = crmDb()): Promise<Report> {
@@ -35,6 +35,6 @@ export async function fetchReport(query: ReportQuery, db: CrmDb = crmDb()): Prom
     p_source_id: query.sourceId || null,
     p_stage_id: query.stageId || null,
   });
-  if (error) fail(error);
+  if (error) reportFail(error, "Não foi possível carregar o relatório. Tente de novo.");
   return data as Report;
 }

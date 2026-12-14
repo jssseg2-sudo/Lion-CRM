@@ -10,6 +10,7 @@ import { OverviewPage } from "@/modules/overview/overview-page";
 import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
 import { ClientsPage } from "@/modules/clients/pages/clients-page";
 import { FirstAccessPage, MembersPage } from "@/modules/members";
+import { ReportsPage } from "@/modules/reports/pages/reports-page";
 import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
 import { PipelineSettingsPage } from "@/modules/sales-pipeline/pages/pipeline-settings-page";
 import { NAV_MODULES } from "./modules";
@@ -25,6 +26,7 @@ const MODULE_PAGES: Record<string, Record<string, ReactElement>> = {
   members: { "": <MembersPage /> },
   clients: { "": <ClientsPage />, ":id": <ClientDetailPage /> },
   calendar: { "": <CalendarPage /> },
+  reports: { "": <ReportsPage /> },
 };
 
 const moduleRoutes: RouteObject[] = NAV_MODULES.filter((m) => m.id !== "overview").flatMap((m) => {

@@ -5,7 +5,7 @@
 | Módulo | `reports` |
 | Entrega | Fase 07 |
 | Rota | `/relatorios` |
-| Status | Dados prontos no banco de dev (07a). Telas e CSV: 07b. |
+| Status | Dados (07a) e telas com CSV (07b) prontos na branch, no banco de dev; falta o QA (07c). |
 
 ## Objetivo
 
@@ -46,11 +46,32 @@ const report = await fetchReport({ companyId, from, to, ownerId, sourceId, stage
 - Os períodos prontos saem de `reportPeriod("week" | "month" | "last_month", hoje)`, em `domain/report.ts`.
 - `conversion_rate` vai de 0 a 1.
 - Linha de `sellers` com `user_id` nulo = sem responsável.
-- O CSV (D40) usa consultas paginadas com o RLS e fica para a 07b.
+- O CSV (D40) usa consultas paginadas com o RLS (`services/export-service.ts`, 1000 linhas por vez).
+
+## Tela
+
+- Período: "Esta semana", "Este mês" (abre assim), "Mês passado" ou "Escolher datas". Data inválida mostra o aviso e desliga a exportação.
+- "Agora": em aberto, em proposta, parados e atividades atrasadas (não dependem do período).
+- "No período": novos, ganhos, valor vendido, perdidos, conversão e atividades concluídas.
+- Motivos de perda: os 5 mais frequentes.
+- Vendedores: só supervisor e acima. Lista no celular e no tablet, tabela no computador.
+- Filtros: vendedor (supervisor e acima), origem e etapa atual. No celular ficam atrás do botão "Filtros".
+- Atualiza sozinha a cada 1 minuto e ao voltar para a janela. Sem internet, mantém os dados com a faixa "Sem conexão".
+
+## Planilhas CSV
+
+Separador `;`, UTF-8 com BOM, datas em `dd/mm/aaaa` no fuso de Fortaleza e vírgula decimal. Texto começado por `=`, `+`, `-` ou `@` ganha um apóstrofo, para o Excel não tratar como fórmula. Cada arquivo traz só o que o RLS deixa a pessoa ver.
+
+| Planilha | O que entra | Filtros que valem |
+|---|---|---|
+| Negócios do período | Entraram, foram ganhos ou perdidos no período (colunas Sim/Não para cada caso); sem arquivados | período, vendedor, origem, etapa |
+| Clientes | Todos os ativos visíveis, sem olhar o período | origem |
+| Atividades | Marcadas ou concluídas no período; sem as de negócio ou cliente arquivado | período, vendedor, origem, etapa |
+| Desempenho por vendedor ("Meu desempenho" para o vendedor) | As mesmas linhas da tela | período, vendedor, origem, etapa |
 
 ## Componentes
 
-A criar: `StatCard`, `ReportFilters`, `ExportButton`.
+`ReportsPage`, `ReportFilters`, `StatCard`, `LossReasons`, `SellerPerformance` e `ExportButton`, em `src/modules/reports/`.
 
 ## Rotas
 
@@ -71,7 +92,7 @@ Funil, Clientes, Calendário.
 
 ## Pendências
 
-- 07b: telas, filtros e exportação CSV
+- 07c: conferência do QA
 - Com muitos registros, o relatório custa cerca de 5 vezes o carregamento do Funil (o RLS é conferido linha a linha)
 
 ## Histórico de alterações
@@ -80,3 +101,4 @@ Funil, Clientes, Calendário.
 |---|---|
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-13 | Fase 07a: funções de resumo, por vendedor e de motivos de perda (migration 017, só no dev). |
+| 2026-12-14 | Fase 07b: tela `/relatorios`, filtros e 4 planilhas CSV. |

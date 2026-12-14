@@ -7,8 +7,8 @@ export const reportsModule: CrmModule = {
   label: "Relatórios",
   title: "Relatórios",
   icon: BarChart3,
-  status: "planned",
+  status: "available",
   phase: "Fase 07",
   doc: "docs/modules/REPORTS.md",
-  summary: "Exportação CSV, relatórios semanais e mensais e indicadores com dados reais do banco.",
+  summary: "Indicadores com dados reais do banco, por semana e mês, e planilhas CSV para o Excel.",
 };
