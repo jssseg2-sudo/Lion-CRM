@@ -61,7 +61,7 @@ async function open(who: { email: string; password: string }, width: number, opt
   page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") errors.push(`${m.type()}: ${m.text()}`); });
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("response", async (r) => {
-    if (r.url().includes("/rest/v1/activities") && r.request().method() === "GET") {
+    if (/\/rest\/v1\/(rpc\/countable_)?activities/.test(r.url()) && r.request().method() === "GET") {
       const text = await r.text().catch(() => "");
       bodies.push(text);
       }
@@ -73,6 +73,8 @@ async function open(who: { email: string; password: string }, width: number, opt
   await page.waitForURL((u) => !u.pathname.startsWith("/entrar"));
   return { page, errors, bodies };
 }
+/** Leitura da lista (função do banco) e gravação (tabela) das atividades. */
+const ACTIVITIES = "**/rest/v1/{activities,rpc/countable_activities}*";
 async function go(page: Page, query = "") {
   await page.goto(`${BASE}/calendario${query}`);
   await page.getByRole("group", { name: "Visão do calendário" }).waitFor();
@@ -282,25 +284,25 @@ describe("estados: vazio, carregando, erro", () => {
     const { page } = await open(v1, 360, { touch: true });
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
-    await page.route("**/rest/v1/activities*", async (route) => { await held; await route.continue(); });
+    await page.route(ACTIVITIES, async (route) => { await held; await route.continue(); });
     await page.goto(`${BASE}/calendario?visao=agenda`);
     await page.getByLabel("Carregando o calendário").waitFor();
     release();
     await page.getByLabel("Carregando o calendário").waitFor({ state: "detached" });
-    await page.unroute("**/rest/v1/activities*");
+    await page.unroute(ACTIVITIES);
 
-    await page.route("**/rest/v1/activities*", (route) => route.abort());
+    await page.route(ACTIVITIES, (route) => route.abort());
     await page.goto(`${BASE}/calendario?visao=agenda`);
     await page.getByText("Não foi possível carregar o calendário").waitFor({ timeout: 40_000 });
     const text = await page.locator("main").innerText();
     assert.match(text, /Sem conexão\. Confira a internet e tente de novo\./);
     assert.doesNotMatch(text, ENGLISH);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/erro-carga-360.png` });
-    await page.unroute("**/rest/v1/activities*");
+    await page.unroute(ACTIVITIES);
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await cards(page, `hoje ${RUN}`).waitFor();
 
-    await page.route("**/rest/v1/activities*", (route) => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
+    await page.route(ACTIVITIES, (route) => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
     await cards(page, `hoje ${RUN}`).getByRole("button", { name: "Concluir" }).click();
     await page.getByText("Não foi possível salvar").waitFor();
     await page.waitForTimeout(500);
@@ -436,7 +438,7 @@ describe("mais de 200 atrasadas", () => {
     // Depois de concluir uma (lista ajustada na memória, antes da nova busca) o "+" continua.
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
-    await page.route("**/rest/v1/activities*", async (route) => {
+    await page.route(ACTIVITIES, async (route) => {
       if (route.request().method() === "GET") await held;
       await route.continue();
     });
@@ -532,7 +534,7 @@ describe("A1: data inválida vinda do servidor não derruba tela nenhuma", () =>
 
   test("erro inesperado numa tela mostra aviso em português, com o menu de pé", async () => {
     const { page } = await open(v1, 1440);
-    await page.route("**/rest/v1/activities*", async (route) => {
+    await page.route(ACTIVITIES, async (route) => {
       const response = await route.fetch();
       const json = (await response.json()) as Row[];
       await route.fulfill({ response, json: json.map((a) => ({ ...a, activity_type: "tipo-que-nao-existe" })) });
@@ -542,7 +544,7 @@ describe("A1: data inválida vinda do servidor não derruba tela nenhuma", () =>
     const body = await page.locator("body").innerText();
     assert.doesNotMatch(body, /Unexpected Application Error|TypeError|Cannot read|at \w+ \(/);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/tela-nao-abriu.png` });
-    await page.unroute("**/rest/v1/activities*");
+    await page.unroute(ACTIVITIES);
     await page.getByRole("link", { name: "Funil" }).first().click();
     await page.getByTestId("opportunity-card").first().waitFor();
     await close(page);

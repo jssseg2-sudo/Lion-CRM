@@ -22,6 +22,7 @@ import {
 } from "../../../src/modules/calendar/services/calendar-service.ts";
 import { fortalezaDay, isActivityOverdue, periodBounds } from "../../../src/modules/calendar/domain/calendar.ts";
 import { reportPeriod } from "../../../src/modules/reports/domain/report.ts";
+import { fetchExportActivities } from "../../../src/modules/reports/services/export-service.ts";
 import { fetchReport, ReportError } from "../../../src/modules/reports/services/report-service.ts";
 
 const env = process.env;
@@ -576,6 +577,13 @@ test("fase06a calendário: período em Fortaleza, visão por papel e ações", a
   assert.deepEqual(await ids(users.adminA, "2020-03-11"), [theirs]);
   assert.deepEqual(await ids(users.adminA, "2020-03-10", "2020-03-11", users.sellerA.id), [mine]);
   assert.deepEqual(await ids(users.adminB, "2020-03-10", "2020-03-11"), []);
+
+  // O CSV de atividades lê a mesma função: confere junções, ordem e período na API de verdade.
+  const csv = async (u: U) => (await fetchExportActivities({ companyId: A, from: "2020-03-10", to: "2020-03-11" }, cal(u)))
+    .map((a) => a.title).filter((t) => t.includes(RUN));
+  assert.deepEqual(await csv(users.sellerA), [`Ligar vendedor ${RUN}`]);
+  assert.deepEqual(await csv(users.adminA), [`Ligar vendedor ${RUN}`, `Ligar admin ${RUN}`]);
+  assert.deepEqual(await csv(users.adminB), []);
 
   const notFound = (e: unknown) => e instanceof CalendarError && e.code === "not_found";
   for (const u of [users.sellerA, users.adminB]) {

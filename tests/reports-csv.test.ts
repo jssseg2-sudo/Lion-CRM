@@ -6,7 +6,7 @@ import {
   activitiesTable, clientsTable, csvDateTime, csvDay, dealsTable, exportFileName, sellersTable,
   type ActivityRow, type ClientRow, type DealRow,
 } from "../src/modules/reports/domain/export.ts";
-import { EXPORT_PAGE_SIZE, fetchExportDeals } from "../src/modules/reports/services/export-service.ts";
+import { EXPORT_PAGE_SIZE, fetchExportActivities, fetchExportDeals } from "../src/modules/reports/services/export-service.ts";
 
 test("arquivo com BOM, ';' e CRLF, com os acentos inteiros em UTF-8", () => {
   const csv = toCsv({ headers: ["Negócio", "Situação"], rows: [["Instalação João", "Proposta à vista"]] });
@@ -137,4 +137,24 @@ test("leitura em páginas até acabar, com o período de Fortaleza e os filtros"
   assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "owner_id" && value === "u1"));
   const or = calls.find(([n]) => n === "or")?.[1] as string;
   assert.ok(or.includes('and(won_at.gte."2026-12-01T03:00:00.000Z",won_at.lt."2027-01-01T03:00:00.000Z")'), or);
+});
+
+test("atividades vêm da função do banco (mesma regra do Calendário), com origem, etapa, período e vendedor", async () => {
+  const calls: unknown[][] = [];
+  const q: Record<string, unknown> = {};
+  for (const name of ["select", "eq", "or", "order"]) q[name] = (...args: unknown[]) => (calls.push([name, ...args]), q);
+  q.range = async () => ({ data: [], error: null, count: 0 });
+  const db = { rpc: (...args: unknown[]) => (calls.push(["rpc", ...args]), q) } as never;
+  const period = { companyId: "c", from: "2026-12-01", to: "2026-12-31" };
+
+  await fetchExportActivities({ ...period, ownerId: "u1", sourceId: "s1", stageId: "e1" }, db);
+  assert.deepEqual(calls[0], ["rpc", "countable_activities", { p_company_id: "c", p_source_id: "s1", p_stage_id: "e1" },
+    { get: true, count: "exact" }]);
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "owner_id" && value === "u1"));
+  assert.ok((calls.find(([n]) => n === "or")?.[1] as string).includes('due_at.gte."2026-12-01T03:00:00.000Z"'));
+
+  calls.length = 0;
+  await fetchExportActivities(period, db);
+  // Sem filtro, o argumento nem vai: numa leitura GET, "null" chegaria ao banco como texto.
+  assert.deepEqual(calls[0][2], { p_company_id: "c" });
 });

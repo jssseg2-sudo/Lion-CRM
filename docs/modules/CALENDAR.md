@@ -35,7 +35,7 @@ Visualizar e organizar as atividades comerciais no tempo, alternando com o Kanba
 
 ## Serviço de dados (06a)
 
-Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities` com o RLS e os gatilhos; migrations próprias: 014 (reabrir), 015 (faixa de datas) e 016 (trava da tarefa concluída).
+Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities` com o RLS e os gatilhos; migrations próprias: 014 (reabrir), 015 (faixa de datas) e 016 (trava da tarefa concluída). As listas são lidas por `crm.countable_activities` (migration 018), a mesma regra dos [Relatórios](REPORTS.md): atividade de negócio ou cliente arquivado não aparece para ninguém.
 
 | Função | O que faz |
 |---|---|

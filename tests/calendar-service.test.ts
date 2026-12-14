@@ -31,11 +31,15 @@ function fakeDb(answer: (calls: Call[]) => Answer) {
 }
 const has = (calls: Call[], ...expected: Call) => calls.some((c) => JSON.stringify(c) === JSON.stringify(expected));
 
+/** A equipe e a lista de atividades são funções do banco; o resto é tabela. */
+const isTeam = (q: Call[]) => q[0][1] === "company_directory";
+const isList = (q: Call[]) => q[0][1] === "countable_activities";
+
 const row = (extra: Record<string, unknown> = {}) => ({
   id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-15T12:00:00+00:00", completed_at: null,
   owner_id: "u1", opportunity_id: "o1", client_id: "c1",
-  client: { name: "Cliente", archived_at: null },
-  opportunity: { title: "Obra", archived_at: null, client: { id: "c1", name: "Cliente", archived_at: null } },
+  client: { name: "Cliente" },
+  opportunity: { title: "Obra", client: { id: "c1", name: "Cliente" } },
   ...extra,
 });
 const team = { data: [{ user_id: "u1", full_name: "  Bruna  ", email: "x@exemplo.test" }] };
@@ -43,15 +47,16 @@ const query = { companyId: "emp", from: "2026-12-15", to: "2026-12-15" };
 
 describe("consulta por período", () => {
   test("pede o intervalo de Fortaleza e devolve só o que a tela usa, com os nomes", async () => {
-    const { db, queries } = fakeDb((c) => c[0][0] === "rpc" ? team : { data: [row()], count: 1 });
+    const { db, queries } = fakeDb((c) => isTeam(c) ? team : { data: [row()], count: 1 });
     const result = await fetchCalendarActivities(query, db);
     assert.deepEqual(result, [{
       id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-15T12:00:00+00:00", completed_at: null,
       owner_id: "u1", owner_name: "Bruna", opportunity_id: "o1", opportunity_title: "Obra", client_id: "c1", client_name: "Cliente",
     }]);
     assert.equal(queries.length, 2, "uma consulta de atividades e uma da equipe");
-    const activities = queries.find((q) => q[0][0] === "from")!;
-    assert.ok(has(activities, "eq", "company_id", "emp"));
+    const activities = queries.find((q) => isList(q))!;
+    assert.deepEqual(activities[0], ["rpc", "countable_activities", { p_company_id: "emp" }],
+      "quem decide o que aparece é o banco, com a regra dos relatórios");
     assert.ok(has(activities, "gte", "due_at", "2026-12-15T03:00:00.000Z"));
     assert.ok(has(activities, "lt", "due_at", "2026-12-16T03:00:00.000Z"));
     assert.ok(!activities.some((c) => c[0] === "eq" && c[1] === "owner_id"), "sem filtro de vendedor");
@@ -62,9 +67,9 @@ describe("consulta por período", () => {
   });
 
   test("filtra por vendedor quando pedido", async () => {
-    const { db, queries } = fakeDb((c) => c[0][0] === "rpc" ? team : { data: [], count: 0 });
+    const { db, queries } = fakeDb((c) => isTeam(c) ? team : { data: [], count: 0 });
     await fetchCalendarActivities({ ...query, ownerId: "u9" }, db);
-    assert.ok(has(queries.find((q) => q[0][0] === "from")!, "eq", "owner_id", "u9"));
+    assert.ok(has(queries.find((q) => isList(q))!, "eq", "owner_id", "u9"));
   });
 
   test("nomes que o banco esconde viram null, e o cliente vem da oportunidade quando falta", async () => {
@@ -72,34 +77,22 @@ describe("consulta por período", () => {
       row({ id: "escondido", owner_id: null, client: null, opportunity: null }),
       row({ id: "so-oportunidade", client_id: null, client: null, owner_id: "fora-da-equipe" }),
     ];
-    const { db } = fakeDb((c) => c[0][0] === "rpc" ? team : { data: rows, count: 2 });
+    const { db } = fakeDb((c) => isTeam(c) ? team : { data: rows, count: 2 });
     const [a, b] = await fetchCalendarActivities(query, db);
     assert.deepEqual([a.owner_name, a.opportunity_title, a.client_name, a.client_id], [null, null, null, "c1"]);
     assert.deepEqual([b.owner_name, b.client_id, b.client_name], [null, "c1", "Cliente"]);
   });
 
-  test("atividade de oportunidade ou cliente arquivado não aparece", async () => {
-    const gone = "2026-12-01T00:00:00+00:00";
-    const rows = [
-      row({ id: "ok" }),
-      row({ id: "x1", opportunity: { title: "Obra", archived_at: gone, client: null } }),
-      row({ id: "x2", client: { name: "Cliente", archived_at: gone } }),
-      row({ id: "x3", client: null, opportunity: { title: "O", archived_at: null, client: { id: "c", name: "C", archived_at: gone } } }),
-    ];
-    const { db } = fakeDb((c) => c[0][0] === "rpc" ? team : { data: rows, count: rows.length });
-    assert.deepEqual((await fetchCalendarActivities(query, db)).map((a) => a.id), ["ok"]);
-  });
-
   test("período grande é lido em páginas até o total", async () => {
     const total = PAGE_SIZE + 5;
     const { db, queries } = fakeDb((c) => {
-      if (c[0][0] === "rpc") return team;
+      if (isTeam(c)) return team;
       const [, from, to] = c.find((x) => x[0] === "range") as [string, number, number];
       const size = Math.min(to + 1, total) - from;
       return { data: Array.from({ length: size }, (_, i) => row({ id: `a${from + i}` })), count: total };
     });
     assert.equal((await fetchCalendarActivities(query, db)).length, total);
-    assert.equal(queries.filter((q) => q[0][0] === "from").length, 2);
+    assert.equal(queries.filter((q) => isList(q)).length, 2);
   });
 
   test("erro do banco vira CalendarError, sem seguir adiante", async () => {
@@ -150,15 +143,15 @@ describe("ações", () => {
 describe("atrasadas antigas", () => {
   const now = new Date("2026-12-15T12:00:00Z");
   const overdue = { companyId: "emp", before: "2026-12-10" };
-  const answer = (rows: unknown[]) => (c: Call[]) => c[0][0] === "rpc" ? team : { data: rows, count: rows.length };
+  const answer = (rows: unknown[]) => (c: Call[]) => isTeam(c) ? team : { data: rows, count: rows.length };
 
   test("só em aberto, antes do começo do dia em Fortaleza, no formato da consulta por período", async () => {
     const { db, queries } = fakeDb(answer([row()]));
     const [item] = await fetchOverdueActivities(overdue, db, now);
     assert.equal(item.owner_name, "Bruna");
     assert.equal(item.client_name, "Cliente");
-    const q = queries.find((x) => x[0][0] === "from")!;
-    assert.ok(has(q, "eq", "company_id", "emp"));
+    const q = queries.find((x) => isList(x))!;
+    assert.deepEqual(q[0][2], { p_company_id: "emp" });
     assert.ok(has(q, "is", "completed_at", null));
     assert.ok(has(q, "lt", "due_at", "2026-12-10T03:00:00.000Z"));
     assert.ok(has(q, "order", "due_at"), "mais antigas primeiro");
@@ -168,18 +161,17 @@ describe("atrasadas antigas", () => {
   test("dia no futuro nunca inclui o que ainda não venceu; filtro de vendedor", async () => {
     const { db, queries } = fakeDb(answer([]));
     await fetchOverdueActivities({ ...overdue, before: "2027-01-01", ownerId: "u9" }, db, now);
-    const q = queries.find((x) => x[0][0] === "from")!;
+    const q = queries.find((x) => isList(x))!;
     assert.ok(has(q, "lt", "due_at", now.toISOString()));
     assert.ok(has(q, "eq", "owner_id", "u9"));
     await assert.rejects(fetchOverdueActivities({ ...overdue, before: "ontem" }, db, now), /Data inválida/);
   });
 
-  test("devolve no máximo o limite, sem contar as arquivadas", async () => {
-    const gone = { name: "Cliente", archived_at: "2026-01-01T00:00:00Z" };
-    const rows = Array.from({ length: OVERDUE_LIMIT + 60 }, (_, i) => row({ id: `a${i}`, ...(i < 50 ? { client: gone } : {}) }));
+  test("devolve no máximo o limite", async () => {
+    const rows = Array.from({ length: OVERDUE_LIMIT + 60 }, (_, i) => row({ id: `a${i}` }));
     const result = await fetchOverdueActivities(overdue, fakeDb(answer(rows)).db, now);
     assert.equal(result.length, OVERDUE_LIMIT);
-    assert.equal(result[0].id, "a50");
+    assert.equal(result[0].id, "a0");
   });
 });
 
@@ -301,7 +293,7 @@ describe("atrasadas: saber se ficou alguma de fora (B2)", () => {
   const load = async (total: number) => {
     const rows = Array.from({ length: total }, (_, i) => row({ id: `a${i}` }));
     const { db } = fakeDb((c) => {
-      if (c[0][0] === "rpc") return team;
+      if (isTeam(c)) return team;
       const range = c.find((x) => x[0] === "range")!;
       return { data: rows.slice(range[1] as number, (range[2] as number) + 1), count: rows.length };
     });

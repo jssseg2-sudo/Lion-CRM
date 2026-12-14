@@ -46,14 +46,13 @@ function fail(error: DbError): never {
 // Só o que a tela mostra: nada de telefone, documento ou endereço do cliente.
 const COLUMNS =
   "id, activity_type, title, description, due_at, completed_at, owner_id, opportunity_id, client_id, " +
-  "client:clients!activities_client_fk(name, archived_at), " +
-  "opportunity:opportunities!activities_opportunity_fk(title, archived_at, " +
-  "client:clients!opportunities_client_fk(id, name, archived_at))";
+  "client:clients!activities_client_fk(name), " +
+  "opportunity:opportunities!activities_opportunity_fk(title, client:clients!opportunities_client_fk(id, name))";
 
-type ClientRef = { id?: string; name: string; archived_at: string | null };
+type ClientRef = { id?: string; name: string };
 type Row = Omit<CalendarActivity, "owner_name" | "opportunity_title" | "client_name"> & {
   client: ClientRef | null;
-  opportunity: { title: string; archived_at: string | null; client: ClientRef | null } | null;
+  opportunity: { title: string; client: ClientRef | null } | null;
 };
 
 /** A API do Supabase devolve no máximo 1000 linhas por vez; um mês do time pode passar disso. */
@@ -61,24 +60,22 @@ export const PAGE_SIZE = 1000;
 /** Máximo de atrasadas antigas por consulta (as mais antigas primeiro). */
 export const OVERDUE_LIMIT = 200;
 
-/** Atividades de oportunidade ou cliente arquivado ficam de fora, como no funil. */
-const isVisible = (r: Row) =>
-  !r.opportunity?.archived_at && !r.opportunity?.client?.archived_at && !r.client?.archived_at;
-
+/**
+ * A mesma regra dos relatórios, decidida no banco: atividade de negócio ou cliente arquivado
+ * não aparece para ninguém, mesmo que quem consulta não enxergue o negócio.
+ */
 const activitiesOf = (companyId: string, db: CrmDb) =>
-  db.from("activities").select(COLUMNS, { count: "exact" }).eq("company_id", companyId);
+  db.rpc("countable_activities", { p_company_id: companyId }, { get: true, count: "exact" }).select(COLUMNS);
 
-/** Lê em páginas, em ordem de data, até acabar ou juntar `max` atividades visíveis. */
+/** Lê em páginas, em ordem de data, até acabar ou juntar `max` atividades. */
 async function readRows(select: () => ReturnType<typeof activitiesOf>, max = Infinity): Promise<Row[]> {
   const rows: Row[] = [];
-  let read = 0;
   for (;;) {
-    const { data, error, count } = await select().order("due_at").order("id").range(read, read + PAGE_SIZE - 1);
+    const { data, error, count } = await select().order("due_at").order("id").range(rows.length, rows.length + PAGE_SIZE - 1);
     if (error) fail(error);
     const page = (data ?? []) as unknown as Row[];
-    read += page.length;
-    rows.push(...page.filter(isVisible));
-    if (page.length === 0 || read >= (count ?? 0) || rows.length >= max) return rows.slice(0, max);
+    rows.push(...page);
+    if (page.length === 0 || rows.length >= (count ?? 0) || rows.length >= max) return rows.slice(0, max);
   }
 }
 

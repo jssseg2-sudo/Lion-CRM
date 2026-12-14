@@ -20,6 +20,7 @@ import {
 } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
 import { fortalezaDay } from "../../src/modules/calendar/domain/calendar.ts";
+import { fetchOverdueActivities } from "../../src/modules/calendar/services/calendar-service.ts";
 import { toCsv } from "../../src/modules/reports/domain/csv.ts";
 import { activitiesTable, clientsTable, dealsTable, sellersTable } from "../../src/modules/reports/domain/export.ts";
 import { formatRate, reportPeriod } from "../../src/modules/reports/domain/report.ts";
@@ -124,13 +125,17 @@ function check(raw: Raw, f: Filter, viewer: string | null) {
   const lost = (d: Row) => type(d) === "lost" && inside(d.lost_at);
   const open = deals.filter((d) => type(d) === "open");
 
-  // Atividades: arquivado, origem e etapa valem pelo negócio real, mesmo o que a pessoa não vê (07d).
+  // Atividades (07d): arquivado vale pelo negócio real, mesmo o que a pessoa não vê; origem e
+  // etapa só pelo negócio que o responsável pela atividade enxerga.
   const goneClients = new Set(raw.clients.filter((c) => c.archived_at).map((c) => c.id));
   const goneDeals = new Set(raw.deals.filter((d) => d.archived_at || goneClients.has(d.client_id)).map((d) => d.id));
-  const matching = new Set(raw.deals.filter((d) => (!f.source || d.lead_source_id === f.source) && (!f.stage || d.stage_id === f.stage)).map((d) => d.id));
+  const seesEvery = new Set(raw.members.filter((m) => ["admin", "manager", "supervisor"].includes(m.commercial_role as string)).map((m) => m.user_id));
+  const matching = (a: Row) => raw.deals.some((d) => d.id === a.opportunity_id
+    && (!f.source || d.lead_source_id === f.source) && (!f.stage || d.stage_id === f.stage)
+    && (!a.owner_id || d.owner_id === a.owner_id || seesEvery.has(a.owner_id)));
   const tasks = raw.activities.filter((a) => (!viewer || a.owner_id === viewer)
     && !goneDeals.has(a.opportunity_id) && !goneClients.has(a.client_id)
-    && (!f.owner || a.owner_id === f.owner) && ((!f.source && !f.stage) || matching.has(a.opportunity_id)));
+    && (!f.owner || a.owner_id === f.owner) && ((!f.source && !f.stage) || matching(a)));
   const late = (a: Row) => !a.completed_at && Date.parse(a.due_at as string) < now;
 
   const wonCount = deals.filter(won).length;
@@ -485,6 +490,30 @@ describe("negócio arquivado de outra pessoa", () => {
     const self = (await report(v1, month)).now.overdue_count;
     assert.equal(boss, before1, "o supervisor passou a contar a atividade do negócio arquivado");
     assert.equal(self, boss, `vendedor vê ${self} atrasadas e o supervisor vê ${boss} para a mesma pessoa`);
+
+    // A lista do Calendário e o CSV mostram o mesmo número do cartão, para o vendedor e o supervisor.
+    const tomorrow = fortalezaDay(new Date(Date.now() + 86_400_000).toISOString());
+    for (const who of [v1, supervisor]) {
+      const listed = await fetchOverdueActivities({ companyId: A, before: tomorrow, ownerId: v1.id }, db(who));
+      const csv = await fetchExportActivities(q({ ...month, owner: v1.id }), db(who));
+      assert.equal(listed.length, boss, "lista do Calendário");
+      assert.equal(csv.filter((a) => !a.completed_at && Date.parse(a.due_at) < Date.now()).length, boss, "CSV");
+      for (const title of [...listed, ...csv].map((a) => a.title)) assert.ok(!title.includes("no negocio do v2"), title);
+    }
+  });
+
+  test("filtro de origem não revela o negócio do colega: não entra para ninguém", async () => {
+    const source = sources[0].id as string;
+    const other = await deal(v2, "Origem v2", { opp: { lead_source_id: source } });
+    const count = async (who: Session) => (await report(who, { ...month, owner: v1.id, source })).now.overdue_count;
+    const before1 = await count(supervisor);
+    await activity(supervisor, v1.id, other, "no negocio com origem", new Date(Date.now() - 7_200_000).toISOString());
+    for (const who of [v1, supervisor]) {
+      assert.equal(await count(who), before1);
+      const titles = async (f: Filter) => (await fetchExportActivities(q(f), db(who))).map((a) => a.title);
+      assert.ok((await titles({ ...month, owner: v1.id })).some((t) => t.includes("no negocio com origem")), "sem filtro aparece");
+      assert.ok(!(await titles({ ...month, owner: v1.id, source })).some((t) => t.includes("no negocio com origem")), "com filtro não");
+    }
   });
 });
 

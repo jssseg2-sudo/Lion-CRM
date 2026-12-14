@@ -63,19 +63,27 @@ export function fetchExportClients(query: Pick<ReportQuery, "companyId" | "sourc
   });
 }
 
+// Sobre uma função, a API só ordena e filtra por coluna pedida: o id vai junto para a ordem das páginas.
 const ACTIVITY_COLUMNS =
-  "activity_type, title, description, due_at, completed_at, owner_id, " +
+  "id, activity_type, title, description, due_at, completed_at, owner_id, " +
   "client:clients!activities_client_fk(name, archived_at), " +
   "opportunity:opportunities!activities_opportunity_fk(title, archived_at, lead_source_id, stage_id, " +
   "client:clients!opportunities_client_fk(name, archived_at))";
 
-/** Atividades marcadas ou concluídas no período (arquivados e origem/etapa saem em activitiesTable). */
+/**
+ * Atividades marcadas ou concluídas no período, pela mesma regra dos números e do Calendário:
+ * o banco tira as de negócio ou cliente arquivado e aplica origem e etapa.
+ */
 export function fetchExportActivities(query: ReportQuery, db: CrmDb = crmDb()) {
   const { start, end } = periodBounds(query.from, query.to);
   const dates = ["due_at", "completed_at"].map((c) => between(c, start, end)).join(",");
   return readAll<ActivityRow>((first, last) => {
-    let q = db.from("activities").select(ACTIVITY_COLUMNS, { count: "exact" })
-      .eq("company_id", query.companyId).or(dates);
+    const filters = {
+      p_company_id: query.companyId,
+      ...(query.sourceId ? { p_source_id: query.sourceId } : {}),
+      ...(query.stageId ? { p_stage_id: query.stageId } : {}),
+    };
+    let q = db.rpc("countable_activities", filters, { get: true, count: "exact" }).select(ACTIVITY_COLUMNS).or(dates);
     if (query.ownerId) q = q.eq("owner_id", query.ownerId);
     return q.order("due_at").order("id").range(first, last);
   });
