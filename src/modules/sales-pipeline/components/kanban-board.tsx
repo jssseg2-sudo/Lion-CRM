@@ -5,9 +5,9 @@ import {
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatBRLCompact } from "../domain/pipeline";
-import { STAGE_TONE } from "../domain/labels";
 import type { Opportunity, PipelineStage } from "../types";
 import { DraggableOpportunityCard, OpportunityCardView, type CardContext } from "./opportunity-card";
+import { StageDot } from "./stage-dot";
 
 /**
  * Teclado: Espaço pega o card, setas ←/→ trocam de coluna, Espaço solta,
@@ -99,7 +99,6 @@ const stageName = (stages: PipelineStage[], id: unknown) => stages.find((s) => s
 function KanbanColumn({ stage, items, ctx }: { stage: PipelineStage; items: Opportunity[]; ctx: CardContext }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const total = items.reduce((sum, o) => sum + (o.estimated_value ?? 0), 0);
-  const tone = STAGE_TONE[stage.stage_type];
 
   return (
     <section
@@ -114,7 +113,7 @@ function KanbanColumn({ stage, items, ctx }: { stage: PipelineStage; items: Oppo
     >
       <header className="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tone.dot)} />
+          <StageDot stage={stage} />
           <h3 className="truncate text-sm font-semibold">{stage.name}</h3>
           <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[11px] text-muted-foreground shadow-card">{items.length}</span>
         </div>

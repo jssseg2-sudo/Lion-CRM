@@ -2,31 +2,43 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/components/feedback/toaster";
 import { useCompany } from "@/core/auth/company-context";
-import { DEFAULT_PIPELINE_RULES, type PipelineRules } from "../domain/pipeline";
+import { ALL_PIPELINES } from "@/core/shared/pipelines";
+import { OFFLINE_MESSAGE } from "@/core/shared/network-error";
+import { funnelErrorMessage } from "../domain/funnels";
+import { DEFAULT_PIPELINE_RULES, rulesFromSettings, type PipelineRules } from "../domain/pipeline";
 import * as svc from "../services/pipeline-service";
 import * as settingsSvc from "../services/pipeline-settings-service";
-import type { Opportunity } from "../types";
+import { useUnconfirmedReset } from "./use-unconfirmed-reset";
+import type { Opportunity, Pipeline } from "../types";
 
 /** Intervalo de atualização automática do funil (outras pessoas movendo cards). */
 const AUTO_REFRESH_MS = 30_000;
 
 export const pipelineKeys = {
   all: (companyId: string) => ["crm", "pipeline", companyId] as const,
-  stages: (companyId: string) => ["crm", "pipeline", companyId, "stages"] as const,
+  pipelines: (companyId: string) => ["crm", "pipeline", companyId, "pipelines"] as const,
+  /** Sem funil = "Vendas" ("sales"). */
+  stages: (companyId: string, pipelineId = "sales") => ["crm", "pipeline", companyId, "stages", pipelineId] as const,
   sources: (companyId: string) => ["crm", "pipeline", companyId, "sources"] as const,
   settings: (companyId: string) => ["crm", "pipeline", companyId, "settings"] as const,
   directory: (companyId: string) => ["crm", "pipeline", companyId, "directory"] as const,
-  opportunities: (companyId: string) => ["crm", "pipeline", companyId, "opportunities"] as const,
+  opportunities: (companyId: string, pipelineId = "sales") => ["crm", "pipeline", companyId, "opportunities", pipelineId] as const,
   detail: (companyId: string, id: string) => ["crm", "pipeline", companyId, "detail", id] as const,
 };
 
-function useCompanyId() {
+export function useCompanyId() {
   return useCompany().current.company_id;
 }
 
-export function useStages() {
+/** Colunas ativas de um funil (sem funil = "Vendas"; ALL_PIPELINES = todos). */
+export function useStages(pipelineId?: string, enabled = true) {
   const companyId = useCompanyId();
-  return useQuery({ queryKey: pipelineKeys.stages(companyId), queryFn: () => svc.fetchStages(companyId), staleTime: 5 * 60_000 });
+  return useQuery({
+    queryKey: pipelineKeys.stages(companyId, pipelineId),
+    queryFn: () => svc.fetchStages(companyId, pipelineId),
+    staleTime: 60_000,
+    enabled,
+  });
 }
 
 export function useLeadSources() {
@@ -44,11 +56,11 @@ export function useCompanySettings() {
  * Regras do funil (dias para parada, propostas pendentes). Se não for possível
  * ler, o funil continua com os padrões e `failed` avisa na tela; nunca bloqueia o quadro.
  */
-export function usePipelineRules(): { rules: PipelineRules; loading: boolean; failed: boolean } {
+export function usePipelineRules(pipelineId?: string): { rules: PipelineRules; loading: boolean; failed: boolean } {
   const companyId = useCompanyId();
   const q = useQuery({
-    queryKey: [...pipelineKeys.settings(companyId), "rules"],
-    queryFn: () => settingsSvc.fetchPipelineRules(companyId),
+    queryKey: [...pipelineKeys.settings(companyId), "rules", pipelineId ?? "sales"],
+    queryFn: () => settingsSvc.fetchPipelineRules(companyId, pipelineId),
     staleTime: 60_000,
     retry: 1,
   });
@@ -77,11 +89,23 @@ export function useResetSettings() {
   const qc = useQueryClient();
   const invalidate = useInvalidateSettings();
   return useMutation({
-    mutationFn: () => settingsSvc.resetCompanySettings(companyId),
+    mutationFn: () => {
+      useUnconfirmedReset.getState().set(companyId, null);
+      return settingsSvc.resetCompanySettings(companyId);
+    },
+    // Marcado aqui, e não na tela: vale mesmo que a pessoa saia da tela antes da resposta.
+    onMutate: () => ({ askedAt: Date.now() }),
+    onError: (error, _v, context) => {
+      if (error.message === OFFLINE_MESSAGE && context) useUnconfirmedReset.getState().set(companyId, context.askedAt);
+    },
     onSuccess: () => {
       // O banco já está no padrão: a tela mostra isso mesmo que a releitura falhe (sinal que caiu agora).
       qc.setQueryData(pipelineKeys.settings(companyId), null);
-      qc.setQueryData([...pipelineKeys.settings(companyId), "rules"], DEFAULT_PIPELINE_RULES);
+      const pipelines = qc.getQueryData<Pipeline[]>(pipelineKeys.pipelines(companyId)) ?? [];
+      for (const [key] of qc.getQueriesData({ queryKey: [...pipelineKeys.settings(companyId), "rules"] })) {
+        const own = pipelines.find((p) => (key.at(-1) === "sales" ? p.is_sales : p.id === key.at(-1)));
+        qc.setQueryData(key, rulesFromSettings(null, own));
+      }
       notify.success("Regras voltaram ao padrão");
     },
     onSettled: invalidate,
@@ -93,13 +117,24 @@ export function useDirectory() {
   return useQuery({ queryKey: pipelineKeys.directory(companyId), queryFn: () => svc.fetchDirectory(companyId), staleTime: 5 * 60_000 });
 }
 
-export function useOpportunities() {
+export function useOpportunities(pipelineId?: string, enabled = true) {
   const companyId = useCompanyId();
   return useQuery({
-    queryKey: pipelineKeys.opportunities(companyId),
-    queryFn: () => svc.fetchOpportunities(companyId),
+    queryKey: pipelineKeys.opportunities(companyId, pipelineId),
+    queryFn: () => svc.fetchOpportunities(companyId, pipelineId),
     refetchInterval: AUTO_REFRESH_MS,
     refetchOnWindowFocus: true,
+    enabled,
+  });
+}
+
+/** Cards de todos os funis: só para achar um link que aponta para outro funil. */
+export function useFindOpportunity(id: string | null) {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: pipelineKeys.opportunities(companyId, ALL_PIPELINES),
+    queryFn: () => svc.fetchOpportunities(companyId, ALL_PIPELINES),
+    enabled: Boolean(id),
   });
 }
 
@@ -107,10 +142,10 @@ export function useOpportunities() {
  * Move um card. Atualiza a tela na hora (otimista) e, se o banco recusar,
  * desfaz e explica o motivo; nada é perdido em silêncio.
  */
-export function useMoveOpportunity() {
+export function useMoveOpportunity(pipelineId?: string) {
   const companyId = useCompanyId();
   const qc = useQueryClient();
-  const key = pipelineKeys.opportunities(companyId);
+  const key = pipelineKeys.opportunities(companyId, pipelineId);
 
   return useMutation({
     mutationFn: svc.moveOpportunity,
@@ -128,7 +163,7 @@ export function useMoveOpportunity() {
       // Desfaz só o card afetado (outros movimentos em andamento continuam na tela).
       if (ctx?.previous) qc.setQueryData<Opportunity[]>(key, (list) => list?.map((o) => (o.id === ctx.previous!.id ? ctx.previous! : o)));
       const conflict = error instanceof svc.PipelineError && error.isStageConflict;
-      notify.error(conflict ? "Card já tinha sido movido" : "Não foi possível mover", error.message);
+      notify.error(conflict ? "Card já tinha sido movido" : "Não foi possível mover", funnelErrorMessage(error));
     },
     onSuccess: () => notify.success("Movimentação registrada"),
     onSettled: (_d, _e, input) => {
@@ -149,7 +184,7 @@ export function useCreateOpportunity() {
       // Prefixo comum ["crm"]: a lista e a ficha de clientes também mostram oportunidades.
       qc.invalidateQueries({ queryKey: ["crm"] });
     },
-    onError: (error) => notify.error("Não foi possível criar", error.message),
+    onError: (error) => notify.error("Não foi possível criar", funnelErrorMessage(error)),
   });
 }
 

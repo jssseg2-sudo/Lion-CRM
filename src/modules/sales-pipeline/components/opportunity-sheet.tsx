@@ -1,5 +1,5 @@
 import {
-  Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone, UserRound, UsersRound,
+  Archive, ArrowRightLeft, CalendarPlus, CheckCircle2, Clock3, History, MessageSquarePlus, Pencil, Phone, Send, UserRound, UsersRound,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,7 +23,10 @@ import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telH
 import {
   useAddActivity, useAddNote, useArchiveOpportunity, useCompleteActivity, useOpportunityDetail, useUpdateOpportunity,
 } from "../hooks/use-pipeline";
-import type { Activity, ActivityType, AuditEntry, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage } from "../types";
+import type { Activity, ActivityType, AuditEntry, DirectoryMember, LeadSource, Note, Opportunity, Pipeline, PipelineStage } from "../types";
+import { CardLinks } from "./card-links";
+import { SendToPipelineDialog } from "./send-to-pipeline-dialog";
+import { StageDot } from "./stage-dot";
 
 type Ctx = {
   stages: PipelineStage[];
@@ -33,6 +36,9 @@ type Ctx = {
   sources: LeadSource[];
   now: Date;
   rules: PipelineRules;
+  pipelines: Pipeline[];
+  /** Abre outro card (atalhos "veio de" e "enviado para"). */
+  onOpenCard: (id: string) => void;
 };
 
 const dt = (iso: string) => formatDateTime(iso);
@@ -43,7 +49,7 @@ export function OpportunitySheet({ opp, ctx, onClose, onMove }: {
   return (
     <Sheet open={Boolean(opp)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <SheetContent aria-describedby={undefined}>
-        {opp ? <SheetInner opp={opp} ctx={ctx} onMove={onMove} onClose={onClose} /> : null}
+        {opp ? <SheetInner key={opp.id} opp={opp} ctx={ctx} onMove={onMove} onClose={onClose} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -53,6 +59,8 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
   const stage = ctx.stagesById.get(opp.stage_id);
   const detail = useOpportunityDetail(opp);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [sending, setSending] = useState(false);
+  const canSend = ctx.pipelines.some((p) => p.is_active && p.id !== opp.pipeline_id);
   const archive = useArchiveOpportunity(opp.id);
   const overdue = isOverdue(opp, ctx.stagesById, ctx.now);
   const stalled = isStalled(opp, ctx.stagesById, ctx.now, ctx.rules);
@@ -61,7 +69,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
     <>
       <SheetHeader>
         <div className="flex flex-wrap items-center gap-2">
-          {stage ? <Badge variant={STAGE_TONE[stage.stage_type].badge}><span className={cn("size-1.5 rounded-full", STAGE_TONE[stage.stage_type].dot)} aria-hidden />{stage.name}</Badge> : null}
+          {stage ? <Badge variant={STAGE_TONE[stage.stage_type].badge}><StageDot stage={stage} className="size-1.5" />{stage.name}</Badge> : null}
           {overdue ? <Badge variant="danger">Atividade atrasada</Badge> : null}
           {stalled ? <Badge variant="warning">Parada há {daysSince(opp.last_movement_at, ctx.now)} dias</Badge> : null}
         </div>
@@ -69,6 +77,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
         <SheetDescription>{[opp.title !== opp.client.name ? opp.title : null, opp.project_type !== opp.title ? opp.project_type : null].filter(Boolean).join(" · ") || "Oportunidade"}</SheetDescription>
         <div className="mt-1 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => onMove(opp)}><ArrowRightLeft /> Mover etapa</Button>
+          {canSend ? <Button size="sm" variant="secondary" onClick={() => setSending(true)}><Send /> Enviar para outro funil</Button> : null}
           {(opp.client.whatsapp || opp.client.phone) ? (
             <a href={telHref(opp.client.whatsapp || opp.client.phone)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[0.8rem] font-medium hover:bg-muted">
               <Phone className="size-4" aria-hidden /> Ligar
@@ -79,6 +88,8 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
           </Link>
           <Button size="sm" variant="ghost" onClick={() => setConfirmArchive(true)}><Archive /> Arquivar</Button>
         </div>
+        <CardLinks opp={opp} onOpenCard={ctx.onOpenCard} />
+        {sending ? <SendToPipelineDialog opp={opp} pipelines={ctx.pipelines} members={ctx.members} onClose={() => setSending(false)} /> : null}
       </SheetHeader>
       <SheetBody>
         <Tabs defaultValue="summary">
@@ -422,6 +433,7 @@ function describeEntry(e: AuditEntry, ctx: Ctx, activities: Activity[]) {
         return `Responsável: ${from} → ${to}`;
       }
       case "archived": return "Oportunidade arquivada";
+      case "sent_to_pipeline": return e.description ?? "Enviada para outro funil";
       default: return `Informações alteradas${changedFieldsLabel(ch) ? `: ${changedFieldsLabel(ch)}` : ""}`;
     }
   }

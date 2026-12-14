@@ -11,8 +11,10 @@ export type MoveRequest = { opp: Opportunity; toStageId: string } | null;
  * Confirma uma movimentação. Para "Venda perdida" o motivo é obrigatório
  * (também exigido pelo banco). Observação opcional fica no histórico.
  */
-export function MoveDialog({ request, stages, pending, onCancel, onConfirm }: {
+export function MoveDialog({ request, stages, pending, sales = true, onCancel, onConfirm }: {
   request: MoveRequest;
+  /** Funil "Vendas": a coluna de perda se chama "venda perdida". */
+  sales?: boolean;
   stages: PipelineStage[];
   pending: boolean;
   onCancel: () => void;
@@ -51,7 +53,7 @@ export function MoveDialog({ request, stages, pending, onCancel, onConfirm }: {
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <div className="flex flex-col gap-1">
-            <DialogTitle>{isLost ? "Registrar venda perdida" : "Mover oportunidade"}</DialogTitle>
+            <DialogTitle>{isLost ? (sales ? "Registrar venda perdida" : "Registrar perda") : "Mover oportunidade"}</DialogTitle>
             <DialogDescription>
               {request.opp.client.name} · de <strong>{from?.name ?? "—"}</strong> para <strong>{to?.name ?? "—"}</strong>. A movimentação fica no histórico com data, hora e seu usuário.
             </DialogDescription>

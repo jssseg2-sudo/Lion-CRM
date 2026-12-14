@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { LionWordmark } from "@/components/brand/logo";
 
 const HIGHLIGHTS = [
-  { icon: LineChart, text: "Funil de vendas do primeiro contato ao fechamento" },
+  { icon: LineChart, text: "Funil do primeiro contato ao fechamento" },
   { icon: Users, text: "Carteira de clientes com histórico de contatos" },
   { icon: CalendarDays, text: "Agenda e follow-ups da equipe comercial" },
 ];

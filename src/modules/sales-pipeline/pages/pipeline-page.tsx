@@ -1,4 +1,4 @@
-import { KanbanSquare, Plus, Settings2, SlidersHorizontal } from "lucide-react";
+import { Columns3, KanbanSquare, Plus, Settings2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -15,9 +15,13 @@ import { NewOpportunityDialog } from "../components/new-opportunity-dialog";
 import type { CardContext } from "../components/opportunity-card";
 import { OpportunitySheet } from "../components/opportunity-sheet";
 import { PipelineFiltersBar } from "../components/pipeline-filters";
+import { PipelinePicker } from "../components/pipeline-picker";
 import { PipelineStatsBar } from "../components/pipeline-stats";
 import { EMPTY_FILTERS, computeStats, filterOpportunities, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
-import { pipelineKeys, useDirectory, useLeadSources, useMoveOpportunity, useOpportunities, usePipelineRules, useStages } from "../hooks/use-pipeline";
+import { useSelectedPipeline } from "../hooks/use-funnels";
+import {
+  pipelineKeys, useDirectory, useFindOpportunity, useLeadSources, useMoveOpportunity, useOpportunities, usePipelineRules, useStages,
+} from "../hooks/use-pipeline";
 import { OPPORTUNITY_LIMIT, PipelineError, setupCompanyDefaults } from "../services/pipeline-service";
 import type { Opportunity } from "../types";
 
@@ -34,12 +38,16 @@ function useNow() {
 export function PipelinePage() {
   const { user } = useAuth();
   const { current } = useCompany();
-  const stages = useStages();
+  const funnels = useSelectedPipeline();
+  const funnel = funnels.current;
+  // Sem id = "Vendas": mesma memória usada pela ficha do cliente e pelo calendário.
+  const funnelId = funnel && !funnel.is_sales ? funnel.id : undefined;
+  const stages = useStages(funnelId, Boolean(funnel));
   const sources = useLeadSources();
   const directory = useDirectory();
-  const opportunities = useOpportunities();
-  const move = useMoveOpportunity();
-  const { rules, failed: rulesFailed } = usePipelineRules();
+  const opportunities = useOpportunities(funnelId, Boolean(funnel));
+  const move = useMoveOpportunity(funnelId);
+  const { rules, failed: rulesFailed } = usePipelineRules(funnelId);
   const now = useNow();
 
   const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
@@ -70,14 +78,18 @@ export function PipelinePage() {
   const stats = useMemo(() => computeStats(visible, stageList, now, rules), [visible, stageList, now, rules]);
   const openOpp = openId ? all.find((o) => o.id === openId) ?? null : null;
 
-  // Link externo para uma oportunidade que não está no funil (arquivada ou fora do limite).
+  // Link para um card que não está neste quadro: procura nos outros funis e troca de funil.
+  const searching = Boolean(openId && opportunities.data && !opportunities.isFetching && !openOpp);
+  const finder = useFindOpportunity(searching ? openId : null);
   useEffect(() => {
-    if (openId && opportunities.data && !openOpp) {
-      notify.error("Oportunidade não encontrada no funil", "Ela pode ter sido arquivada.");
-      setOpenId(null);
-    }
+    if (!searching || finder.isFetching || (!finder.data && !finder.error)) return;
+    const found = finder.data?.find((o) => o.id === openId);
+    if (found && found.pipeline_id !== funnel?.id) return funnels.show(found.pipeline_id);
+    if (finder.error) notify.error("Não foi possível abrir a oportunidade", finder.error.message);
+    else notify.error("Oportunidade não encontrada no funil", "Ela pode ter sido arquivada.");
+    setOpenId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, opportunities.data, openOpp]);
+  }, [searching, openId, finder.data, finder.error, finder.isFetching]);
 
   // Arrastar direto: só "Venda perdida" pede confirmação (motivo obrigatório).
   const handleDrop = (o: Opportunity, toStageId: string) => {
@@ -91,40 +103,68 @@ export function PipelinePage() {
     onMoveRequest: (o, toStageId) => setMoveRequest({ opp: o, toStageId }),
   };
 
+  if (funnels.query.isPending) return <PipelineSkeleton />;
+  if (!funnel) {
+    if (funnels.query.error) {
+      return (
+        <ErrorState title="Não foi possível carregar o funil" description={funnels.query.error.message}>
+          <Button variant="secondary" onClick={() => funnels.query.refetch()}>Tentar de novo</Button>
+        </ErrorState>
+      );
+    }
+    return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
+  }
+
+  const picker = <PipelinePicker pipelines={funnels.pipelines} value={funnel.id} onChange={funnels.select} />;
   const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
   const queries = [stages, opportunities, directory, sources];
   // Tela de erro só sem dados; com dados, uma falha na atualização vira faixa e nada se perde.
   const missing = queries.find((q) => q.error && q.data === undefined);
-  const staleError = queries.find((q) => q.error)?.error;
-  const retry = () => queries.forEach((q) => q.refetch());
+  const staleError = queries.find((q) => q.error)?.error ?? funnels.query.error;
+  const retry = () => { queries.forEach((q) => q.refetch()); void funnels.query.refetch(); };
 
-  if (loading) return <PipelineSkeleton />;
+  if (loading) return <div className="flex flex-col gap-4">{picker}<PipelineSkeleton /></div>;
   if (missing) {
     return (
-      <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
-        <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
-      </ErrorState>
+      <div className="flex flex-col gap-4">
+        {picker}
+        <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
+          <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
+        </ErrorState>
+      </div>
     );
   }
-  if (stageList.length === 0) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
+  if (stageList.length === 0 && funnel.is_sales) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
+  const firstOpenName = stageList.find((s) => s.stage_type === "open")?.name;
 
   return (
     <StaleData error={staleError} onRetry={retry}>
     <div className="flex flex-col gap-6">
       <StaleNotice />
       <section className="animate-rise flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        {picker}
+        {!funnel.is_active ? (
+          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
+            Este funil está desativado: dá para consultar, mas não criar nem mover cards.
+          </p>
+        ) : null}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="font-heading text-xl font-semibold">Oportunidades em andamento</h2>
             <p className="text-sm text-muted-foreground">
               {seesAllRecords(current.commercial_role) ? "Negócios de toda a equipe." : "Os seus negócios."} Arraste os cards entre as etapas; tudo fica no histórico.
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row">
             {canConfigureFunnel(current.commercial_role) ? (
-              <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary" })}><SlidersHorizontal /> Regras do funil</Link>
+              <>
+                <Link to="/funil/configuracoes/funis" className={buttonVariants({ variant: "secondary" })}><Columns3 /> Funis e colunas</Link>
+                <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary" })}><SlidersHorizontal /> Regras do funil</Link>
+              </>
             ) : null}
-            <Button variant="accent" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+            {funnel.is_active ? (
+              <Button variant="accent" className="col-span-2 max-sm:h-11" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+            ) : null}
           </div>
         </div>
         {rulesFailed ? (
@@ -138,9 +178,9 @@ export function PipelinePage() {
 
       <section className="animate-rise flex flex-col gap-4 [animation-delay:80ms]">
         <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} rules={rules} />
-        {all.length === 0 ? (
+        {all.length === 0 && funnel.is_active ? (
           <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-8"
-            description="Cadastre a primeira oportunidade para começar a acompanhar o funil. Ela entra em “Lead recebido”.">
+            description={`Cadastre a primeira oportunidade para começar a acompanhar o funil.${firstOpenName ? ` Ela entra em “${firstOpenName}”.` : ""}`}>
             <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
           </EmptyState>
         ) : null}
@@ -152,11 +192,12 @@ export function PipelinePage() {
         <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
       </section>
 
-      <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} />
+      <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} funnelName={funnel.name} />
       <MoveDialog
         request={moveRequest}
         stages={stageList}
         pending={move.isPending}
+        sales={funnel.is_sales}
         onCancel={() => setMoveRequest(null)}
         onConfirm={({ opp, toStageId, lostReason, note }) =>
           move.mutate(
@@ -170,7 +211,7 @@ export function PipelinePage() {
       />
       <OpportunitySheet
         opp={openOpp}
-        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules }}
+        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules, pipelines: funnels.pipelines, onOpenCard: setOpenId }}
         onClose={() => setOpenId(null)}
         onMove={(o) => {
           const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);

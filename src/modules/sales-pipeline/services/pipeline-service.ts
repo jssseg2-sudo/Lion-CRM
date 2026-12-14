@@ -27,6 +27,14 @@ export class PipelineError extends Error {
 
 export type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
 
+/**
+ * Regras do banco têm texto próprio em português. O resto (erro interno do Postgres ou da
+ * API, em inglês técnico) não vai para a tela.
+ */
+const RULE_CODES = ["P0001", "P0002", "PT409", "22023", "23503", "23514"];
+const RAW_DATABASE_TEXT = /violates|constraint|relation|syntax|column "/i;
+export const UNKNOWN_ERROR_MESSAGE = "Não foi possível concluir. Tente de novo; se continuar, avise o administrador.";
+
 export function fail(error: PgError): never {
   if (isNetworkError(error.message)) throw new PipelineError(OFFLINE_MESSAGE, "network");
   const friendly: Record<string, string> = {
@@ -35,7 +43,9 @@ export function fail(error: PgError): never {
   };
   // Regras com texto próprio do banco: documento de cliente de outro vendedor, repasse de negócio e nome repetido.
   const fromDatabase = ["duplicate_document", "transfer_not_allowed", "duplicate_name"].includes(error.hint ?? "");
-  let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? error.message;
+  const isRule = RULE_CODES.includes(error.code ?? "") && !RAW_DATABASE_TEXT.test(error.message);
+  let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? (isRule ? error.message : UNKNOWN_ERROR_MESSAGE);
+  if (error.code === "PGRST301") message = "Sua sessão expirou. Entre de novo.";
   if (error.message.includes("_date_range")) message = DATE_RANGE_MESSAGE; // restrições da migration 015
   throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
