@@ -414,6 +414,48 @@ Arquiteto define entrega e critérios (aqui)
 
 **Custo:** nenhum serviço novo. Banco continua só no dev.
 
+## 6d. Fase 08 Configurações: RASCUNHO, aguardando o José (pedido de 13/12/2026)
+
+**Pedido do José (13/12/2026, noite):** "Depois [dos Relatórios] quero que faça a aba de configuração. Você começa com o que temos e amanhã eu volto para adicionar mais."
+
+- **Status:** rascunho. Nenhuma linha de código antes do José aprovar e completar a lista.
+- **Ordem:** a Homologação passa a ser a Fase 09, e Propostas continua depois dela.
+- **Começa:** depois da 07c (QA dos Relatórios).
+
+**Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
+
+**Com o que já temos (proposta do Arquiteto):**
+
+| Seção | Quem vê | O que faz | Hoje |
+|---|---|---|---|
+| Minha conta | todos | ver nome, e-mail e cargo; trocar a própria senha | só existe a troca obrigatória do 1º acesso (05.1) |
+| Regras do funil | gerente e admin | dias para "parado" e etapas que contam como proposta | já existe em `/funil/configuracoes`; muda para cá e o endereço antigo redireciona |
+| Etapas do funil | admin | renomear, mudar a cor, reordenar, ativar e desativar | tabela `crm.pipeline_stages` já existe; hoje só "Configurar etapas padrão" (item P2 do FUTURE.md) |
+| Origens de lead | gerente e admin | criar, renomear, ativar e desativar (Indicação, Instagram, Site…) | tabela `crm.lead_sources` (com `is_active`) já existe; hoje sem tela |
+| Membros | admin | atalho para `/membros` | já existe; não duplicar |
+
+**Regras de segurança que o QA vai cobrar:**
+- etapa com negócio não pode ser apagada, só desativada;
+- as etapas de "ganho" e "perdido" não mudam de tipo;
+- sempre sobra pelo menos 1 etapa aberta ativa;
+- origem desativada some do cadastro novo, mas continua nos negócios antigos e nos Relatórios;
+- toda mudança vai para o `audit_log`;
+- o vendedor não altera nada da empresa.
+
+**Entregas, depois da aprovação:**
+- **08a (Backend):** funções e RLS para editar etapas e origens, migration 018 só no dev.
+- **08b (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
+- **08c (QA).**
+- **Custo:** nenhum serviço novo.
+
+**Para o José decidir amanhã:**
+1. O que mais entra na lista. Ideias, sem compromisso:
+   - lista fixa de motivos de perda (hoje é texto livre, o que espalha os Relatórios);
+   - dados da empresa no rodapé e nos relatórios;
+   - tipos de atividade do Calendário;
+   - avisos e lembretes.
+2. Quem pode mexer em Etapas: só admin (recomendado) ou também gerente.
+
 ## 7. Decisões pendentes do José
 
 1. ~~Aprovar este plano e a Fase 05 como próxima~~ aprovado em 11/12/2026.
@@ -424,6 +466,7 @@ Arquiteto define entrega e critérios (aqui)
 6. Lion Systems, antes de o CRM ir para produção: conferir e corrigir na produção a leitura aberta de `profiles` e a autoalteração de `is_super_admin` e `is_blocked` (achado do QA na Fase 05.1, pelo `init.sql`). Recomendação do Arquiteto: tratar como bloqueio da Fase 08.
 7. ~~Aprovar a Fase 06 (seção 6b)~~ aprovada em 13/12/2026; no celular abre a Agenda.
 8. ~~Aprovar a Fase 07 Relatórios (seção 6c) e as fórmulas~~ aprovada em 13/12/2026; conversão = ganhos ÷ (ganhos + perdidos) no período.
+9. Fase 08 Configurações (seção 6d): o José completa a lista em 14/12/2026 e aprova antes de qualquer código.
 
 ## Histórico
 
