@@ -537,6 +537,59 @@ Detalhes do modelo atual para o José revisar:
   - **Tarifas e premissas:** tarifa da Cosern, fator de geração (kWh/kWp), reajuste da conta, CDI e Fio B.
   - **Textos fixos da proposta:** o que está incluso, garantias, observações e passos.
 
+### Vários funis com colunas próprias (pedido do José, 14/12/2026)
+
+**Pedido:** "alterar o nome da aba de funil de vendas e deixar apenas funil; lá dentro cada etapa personalizada, que eu possa criar a própria coluna do kanban; e mais de 1 funil: Vendas, SDR, Projetos, Compras, Instalação. Assim fica mais organizado e eu posso desfazer e fazer novamente."
+
+**Decisões do José (14/12/2026):**
+- entra na Fase 08, antes das Propostas;
+- entre funis: botão "Enviar para outro funil";
+- todos veem todos os funis;
+- só admin cria e edita funis e etapas.
+
+**Como fica:**
+- **Menu:** a aba passa a se chamar **"Funil"**. No topo do kanban há um seletor de funil (Vendas, SDR, Projetos, Compras, Instalação…), e a tela lembra o último funil escolhido.
+- **Funis:** o admin cria, renomeia, reordena e desativa funis. Só se apaga um funil vazio.
+  - O funil de hoje vira **"Vendas"**, com as mesmas etapas e todos os negócios.
+  - SDR, Projetos, Compras e Instalação já nascem criados, cada um com 3 colunas iniciais ("A fazer", "Em andamento", "Concluído") e mais "Perdido/Cancelado". São só um ponto de partida: o José renomeia, cria e apaga do jeito dele.
+- **Etapas (colunas):** o admin cria, renomeia, muda a cor, reordena (arrastando ou com setas no celular) e desativa. "Desfazer e fazer de novo":
+  - coluna vazia pode ser apagada;
+  - coluna com cards só pode ser desativada, depois de mover os cards para outra;
+  - coluna desativada pode ser reativada.
+- **Enviar para outro funil:** botão na ficha do negócio.
+  - Cria um card novo no funil escolhido, na 1ª coluna, com o mesmo cliente, o mesmo responsável (dá para trocar) e um link nos dois sentidos ("veio de…" / "enviado para…").
+  - O card original não muda e continua contando nas vendas.
+- **Quem vê:** todos os funis aparecem para todos. A regra de hoje continua: o vendedor vê só os cards dele, e gerente e admin veem tudo.
+- **Relatórios e Calendário** (escolha do Arquiteto):
+  - os Relatórios ganham um filtro de funil, começando em "Vendas", para que valor vendido e conversão não misturem Compras e Instalação;
+  - o Calendário mostra o nome do funil junto da atividade;
+  - o CSV de negócios ganha a coluna "Funil".
+- **Regras do funil:** "dias para parado" passa a ser por funil. "Conta como proposta" continua por etapa.
+
+**Regras que o QA vai cobrar:**
+- todo funil ativo tem pelo menos 1 coluna aberta ativa, 1 de ganho/concluído e 1 de perdido/cancelado; o tipo dessas duas não muda;
+- não se apaga coluna nem funil com cards, só se desativa;
+- o funil "Vendas" não pode ser apagado nem desativado, porque os Relatórios dependem dele;
+- o card só anda entre colunas do mesmo funil; para outro funil, só pelo botão;
+- o nome da coluna é único dentro do funil, e dá para repetir "Concluído" em funis diferentes;
+- vendedor e gerente não alteram funis nem colunas (só admin);
+- toda mudança vai para o `audit_log`;
+- os números de hoje dos Relatórios (funil Vendas) não mudam depois da migração.
+
+**✅ Aprovado pelo José em 14/12/2026.** O Backend começa a 08a em paralelo, numa pasta separada (worktree), sem rodar testes no banco enquanto o QA retesta a 07d.
+
+**Entregas:**
+- **08a (Backend):** migration 019, só no dev.
+  - Tabela `crm.pipelines`, `pipeline_id` nas etapas e nos negócios, ligação de origem entre cards, migração do funil atual para "Vendas" e criação dos outros 4.
+  - Funções de editar funis e etapas e de "enviar para outro funil", com RLS e audit.
+  - Ajuste dos Relatórios, do Calendário e do CSV para o filtro de funil.
+- **08b (Frontend):** nome "Funil", seletor de funil no kanban, tela de funis e colunas em Configurações, botão "Enviar para outro funil", filtro nos Relatórios. Em 360 px e no computador.
+- **08c (QA).**
+- **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
+- **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
+
+### Restante da Fase 08
+
 **Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
 
 **Com o que já temos (proposta do Arquiteto):**
@@ -545,7 +598,7 @@ Detalhes do modelo atual para o José revisar:
 |---|---|---|---|
 | Minha conta | todos | ver nome, e-mail e cargo; trocar a própria senha | só existe a troca obrigatória do 1º acesso (05.1) |
 | Regras do funil | gerente e admin | dias para "parado" e etapas que contam como proposta | já existe em `/funil/configuracoes`; muda para cá e o endereço antigo redireciona |
-| Etapas do funil | admin | renomear, mudar a cor, reordenar, ativar e desativar | tabela `crm.pipeline_stages` já existe; hoje só "Configurar etapas padrão" (item P2 do FUTURE.md) |
+| Funis e etapas | admin | ver "Vários funis com colunas próprias" acima | entra na 08a/08b |
 | Origens de lead | gerente e admin | criar, renomear, ativar e desativar (Indicação, Instagram, Site…) | tabela `crm.lead_sources` (com `is_active`) já existe; hoje sem tela |
 | Membros | admin | atalho para `/membros` | já existe; não duplicar |
 
@@ -558,9 +611,9 @@ Detalhes do modelo atual para o José revisar:
 - o vendedor não altera nada da empresa.
 
 **Entregas, depois da aprovação:**
-- **08a (Backend):** funções e RLS para editar etapas e origens, migration 019 só no dev (a 018 ficou com a 07d).
-- **08b (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
-- **08c (QA).**
+- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 020 só no dev (a 018 ficou com a 07d e a 019 com os funis).
+- **08e (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
+- **08f (QA).**
 - **Custo:** nenhum serviço novo.
 
 **Para o José decidir amanhã:**
@@ -569,7 +622,7 @@ Detalhes do modelo atual para o José revisar:
    - dados da empresa no rodapé e nos relatórios;
    - tipos de atividade do Calendário;
    - avisos e lembretes.
-2. Quem pode mexer em Etapas: só admin (recomendado) ou também gerente.
+2. ~~Quem pode mexer em Etapas~~: só admin (José, 14/12/2026).
 
 ## 7. Decisões pendentes do José
 
