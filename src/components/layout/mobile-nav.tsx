@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { LionWordmark } from "@/components/brand/logo";
 import { useUiStore } from "@/core/shared/ui-store";
 import { SidebarNav } from "./sidebar";
+import { UserMenu } from "./user-menu";
 
 /** Menu lateral em gaveta para celular e tablet. */
 export function MobileNav() {
@@ -22,6 +23,9 @@ export function MobileNav() {
           <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
           <div className="flex-1 overflow-y-auto px-3 py-5">
             <SidebarNav onNavigate={() => setOpen(false)} />
+          </div>
+          <div className="border-t border-white/5 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <UserMenu />
           </div>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>

@@ -12,6 +12,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { adminA, COMPANY_A as A, crm, type Row, type Session } from "./fase051-contas.ts";
+import { botaoFunil } from "./funil-tela.ts";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -108,8 +109,22 @@ after(async () => {
   }
 });
 
-test("celular 360 px: o último funil se alcança rolando o seletor", async (t) => {
+test("celular 360 px: o botão de funil abre a lista, sem rolagem lateral", async () => {
   await withPage("/funil", 360, async (page) => {
+    await botaoFunil(page).click();
+    const menu = page.getByRole("menu");
+    await menu.getByRole("menuitemradio", { name: "Instalação", exact: true }).waitFor();
+    assert.ok(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth), "a lista de funis rola de lado");
+    await shot(page, "08c-seletor-360");
+    await menu.getByRole("menuitemradio", { name: "Instalação", exact: true }).click();
+    await botaoFunil(page, "Instalação").waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await shot(page, "08c-seletor-instalacao-360");
+  });
+});
+
+test("celular 360 px, Funis e colunas: o último funil se alcança rolando o seletor", async (t) => {
+  await withPage("/funil/configuracoes/funis", 360, async (page) => {
     const group = picker(page);
     await group.getByRole("radio", { name: "Instalação", exact: true }).waitFor();
     const [total, visible] = await group.evaluate((el) => [el.scrollWidth, el.clientWidth]);
@@ -117,7 +132,7 @@ test("celular 360 px: o último funil se alcança rolando o seletor", async (t) 
     // B6: o degradê avisa que há mais nomes, e rolar com o dedo não volta sozinho ao funil marcado.
     await page.getByTestId("funnel-more-right").waitFor();
     assert.equal(await page.getByTestId("funnel-more-left").count(), 0);
-    await shot(page, "08c-seletor-360");
+    await shot(page, "08c-seletor-admin-360");
     await group.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     await page.getByTestId("funnel-more-left").waitFor();
     await page.waitForTimeout(500);
@@ -125,7 +140,7 @@ test("celular 360 px: o último funil se alcança rolando o seletor", async (t) 
     await group.getByRole("radio", { name: "Instalação", exact: true }).click();
     await group.getByRole("radio", { name: "Instalação", exact: true, checked: true }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    await shot(page, "08c-seletor-instalacao-360");
+    await shot(page, "08c-seletor-admin-instalacao-360");
   });
 });
 

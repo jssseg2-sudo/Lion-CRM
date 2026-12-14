@@ -1,33 +1,16 @@
-import { Building2, Check, LogOut, Menu as MenuIcon, Monitor, Moon, Sun } from "lucide-react";
+import { Building2, Check, Menu as MenuIcon } from "lucide-react";
 import { useLocation } from "react-router-dom";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { useAuth } from "@/core/auth/auth-provider";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { useCompany } from "@/core/auth/company-context";
-import { useProfile } from "@/core/auth/membership";
 import { moduleForPath } from "@/core/navigation/modules";
-import { useTheme, type ThemePreference } from "@/core/providers/theme-provider";
-import { COMMERCIAL_ROLE_LABEL } from "@/core/shared/roles";
 import { useUiStore } from "@/core/shared/ui-store";
-
-const THEMES: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Claro", icon: Sun },
-  { value: "dark", label: "Escuro", icon: Moon },
-  { value: "system", label: "Automático", icon: Monitor },
-];
 
 export function Header() {
   const { pathname } = useLocation();
   const current = moduleForPath(pathname);
-  const { user, signOut } = useAuth();
-  const profile = useProfile();
   const { memberships, current: company, setCurrentCompanyId } = useCompany();
-  const { theme, setTheme } = useTheme();
   const openMobileNav = useUiStore((s) => s.setMobileNavOpen);
-
-  // O nome do CRM vem primeiro: quem foi criado aqui não depende do cadastro compartilhado.
-  const name = company.full_name || profile.data?.full_name || user?.email || "Usuário";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-md sm:px-6">
@@ -61,31 +44,6 @@ export function Header() {
           <Building2 className="size-3.5" aria-hidden /> {company.company_name}
         </span>
       )}
-
-      <Menu>
-        <MenuTrigger aria-label="Menu do usuário" className="rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-background outline-none transition hover:ring-border focus-visible:ring-ring">
-          <Avatar name={name} src={profile.data?.avatar_url} />
-        </MenuTrigger>
-        <MenuContent className="w-60">
-          <div className="px-2.5 py-2">
-            <p className="truncate text-sm font-medium">{name}</p>
-            <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{COMMERCIAL_ROLE_LABEL[company.commercial_role]}</p>
-          </div>
-          <MenuSeparator />
-          <MenuLabel>Tema</MenuLabel>
-          {THEMES.map((t) => (
-            <MenuItem key={t.value} onClick={() => setTheme(t.value)}>
-              <t.icon /> <span className="flex-1">{t.label}</span>
-              {theme === t.value ? <Check className="!text-foreground" /> : null}
-            </MenuItem>
-          ))}
-          <MenuSeparator />
-          <MenuItem onClick={() => signOut()}>
-            <LogOut /> Sair
-          </MenuItem>
-        </MenuContent>
-      </Menu>
     </header>
   );
 }

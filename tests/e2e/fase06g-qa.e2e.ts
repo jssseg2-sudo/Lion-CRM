@@ -15,6 +15,7 @@ import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { account, adminA, COMPANY_A as A, crm, deactivate, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
+import { abrirResumo } from "./funil-tela.ts";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const SHOTS = process.env.SHOTS ?? "";
@@ -386,6 +387,7 @@ describe("G2: rede lenta na releitura, depois de salvar", () => {
   test("voltar ao Funil antes da releitura terminar mostra a regra nova", async () => {
     await custom(3);
     await withPage("/funil", async (page) => {
+      await abrirResumo(page);
       await page.getByText("3+ dias sem mover").waitFor();
       await page.getByRole("link", { name: "Regras do funil" }).first().click();
       await waitDays(page, "3");

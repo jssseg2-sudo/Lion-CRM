@@ -60,6 +60,7 @@ src/modules/sales-pipeline/
 ├── services/pipeline-settings-service.ts  regras por empresa (company_settings)
 ├── hooks/use-pipeline.ts          React Query (consultas, mutações otimistas, atualização automática, regras)
 ├── components/
+│   ├── funnel-menu.tsx            botão "Funil: …" do quadro, com a lista de funis
 │   ├── kanban-board.tsx           DndContext, colunas, overlay, acessibilidade
 │   ├── opportunity-card.tsx       card e menu "Mover para"
 │   ├── pipeline-stats.tsx         indicadores
@@ -73,6 +74,10 @@ src/modules/sales-pipeline/
 ```
 
 Componentes do design system usados: `Card`, `Badge`, `Button`, `Dialog`, `Sheet`, `Tabs`, `Menu`, `Input/Select/Textarea/FormField`, `Avatar`, `EmptyState/ErrorState/Skeleton`.
+
+## Tela do funil
+
+Barra única com o botão de funil, "Resumo" e "Nova oportunidade"; abaixo, pesquisa e filtros; o quadro ocupa o resto da altura. "Resumo" abre o título "Oportunidades em andamento", os indicadores e os atalhos de configuração; começa fechado e a escolha fica no navegador (`lion-crm-ui`). Com um foco ativo e o resumo fechado, a barra mostra um selo com o nome do foco. Avisos (funil desativado, regras não carregadas, limite de cards, dados desatualizados) ficam sempre visíveis.
 
 ## Rotas
 

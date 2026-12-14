@@ -25,9 +25,9 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
   const extraActive = value.owner !== "all" || value.sourceId !== "all" || Boolean(value.from) || Boolean(value.to);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             type="search"
@@ -38,7 +38,7 @@ export function PipelineFiltersBar({ value, onChange, members, sources, resultCo
             onChange={(e) => set("search", e.currentTarget.value)}
           />
         </div>
-        <div role="radiogroup" aria-label="Foco rápido" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
+        <div role="radiogroup" aria-label="Foco rápido" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 max-xl:order-last max-xl:basis-full">
           {focusOptions(rules).map((f) => (
             <button
               key={f.value}

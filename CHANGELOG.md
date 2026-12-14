@@ -11,6 +11,11 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 - **Fase 08b — telas dos vários funis:** aba "Funil" com seletor de funil, "Enviar para outro funil" com "veio de"/"enviado para", tela "Funis e colunas" (admin; gerente ajusta os dias para parado), nome do funil no Calendário e na ficha do cliente e filtro de funil nos Relatórios. Corrige os achados B1 a B3 do QA da 07d e avisa que atividades em negócios de colegas não entram nos totais filtrados.
 - **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, aplicada só no dev).
 
+### Alterado
+
+- **Funil com o quadro maior:** o quadro ocupa a altura da tela e as colunas rolam por dentro. Uma barra única traz o botão "Funil: …" (lista os funis, marca o atual e os desativados), "Resumo" e "Nova oportunidade". "Oportunidades em andamento", os indicadores e os atalhos de configuração ficam no "Resumo", fechado por padrão e lembrado no navegador.
+- **Menu do usuário** saiu do cabeçalho e foi para o rodapé da barra lateral (no celular, para o rodapé do menu).
+
 ### Corrigido
 
 - **Login em telas baixas de computador:** a logo diminui conforme a altura e o painel compacta; não encosta mais no selo "Gestão comercial" nem cria rolagem em 1024×600, 1280×650 e 1366×657.

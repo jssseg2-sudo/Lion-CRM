@@ -4,6 +4,7 @@ import { LionWordmark } from "@/components/brand/logo";
 import { NAV_MODULES } from "@/core/navigation/modules";
 import { useUiStore } from "@/core/shared/ui-store";
 import { cn } from "@/lib/utils";
+import { UserMenu } from "./user-menu";
 
 export function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const active = NAV_MODULES.filter((m) => m.status !== "planned");
@@ -68,7 +69,8 @@ export function Sidebar() {
       <div className="flex-1 overflow-y-auto px-3 py-5">
         <SidebarNav collapsed={collapsed} />
       </div>
-      <div className="border-t border-white/5 p-3">
+      <div className="flex flex-col gap-1 border-t border-white/5 p-3">
+        <UserMenu collapsed={collapsed} />
         <button
           type="button"
           onClick={toggle}
