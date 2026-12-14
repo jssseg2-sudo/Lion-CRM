@@ -162,7 +162,7 @@ Substitui a cópia de card da Fase 08. Um negócio (um cliente, um título, um v
 | Serviço | Uso |
 |---|---|
 | `fetchOpportunities(empresa, funil)` | Kanban de um funil (lê a visão `crm.card_board`): além dos campos de antes, `passage_id`, `home_pipeline_id`, `responsible_id`, `other_pipeline_ids` |
-| `sendToPipeline(card, funil, responsável?)` | Abre a passagem. O `id` devolvido é o **da passagem**, não o de um card novo |
+| `sendToPipeline(card, funil, responsável?)` | Abre a passagem. O `id` devolvido é o **da passagem**, não o de um card novo. Se o card já está no funil, devolve a passagem que existe e **ignora o responsável informado** (trocar: `setPassageResponsible`) |
 | `card-service.ts`: `fetchCardPassages`, `setPassageResponsible`, `removePassage` | Bloco "Onde está" |
 | `fetchCardRoleTypes`, `fetchCardRoles`, `setCardRole` | Bloco "Responsáveis" |
 | `createCardRole`, `renameCardRole`, `setCardRoleActive`, `setPipelineSectorRole` | Configuração de papéis (admin) |

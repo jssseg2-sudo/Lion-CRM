@@ -33,7 +33,9 @@ const pipelines = async () => ok<Row[]>(await crm(admin).from("pipelines").selec
 const byName = async (name: string) => (await pipelines()).find((p) => p.name === name)!.id as string;
 const stages = async (pipelineId: string) =>
   ok<Row[]>(await crm(admin).from("pipeline_stages").select("id,name,stage_type,stage_key").eq("pipeline_id", pipelineId).order("position"));
-const sentFrom = async (id: string) => ok<Row[]>(await crm(admin).from("opportunities").select("id").eq("origin_opportunity_id", id));
+/** Passagens do negócio no funil (08.1a: enviar não cria outro card). */
+const sentTo = async (id: string, funnel: string) => ok<Row[]>(await crm(admin).from("card_passages").select("id")
+  .eq("opportunity_id", id).eq("pipeline_id", await byName(funnel)).is("removed_at", null));
 
 async function deal(label: string, extra: Row = {}) {
   const made = ok(await crm(admin).rpc("create_opportunity", {
@@ -203,7 +205,7 @@ test("enviar sem resposta: a tela confere que o card chegou e não oferece outro
     const again = await sendDialog(page);
     await again.getByText("Este card já foi enviado para esse funil.").waitFor();
     assert.ok(await again.getByRole("button", { name: "Enviar card" }).isDisabled());
-    assert.equal((await sentFrom(id)).length, 1);
+    assert.equal((await sentTo(id, "Instalação")).length, 1);
   });
 });
 
@@ -220,7 +222,7 @@ test("enviar sem resposta e tentar de novo não cria card repetido", async () =>
     net.blind = false;
     await send.getByRole("button", { name: "Conferir e enviar" }).click();
     await page.getByText(SENT).first().waitFor({ timeout: 40_000 });
-    assert.equal((await sentFrom(id)).length, 1);
+    assert.equal((await sentTo(id, "Instalação")).length, 1);
   });
 });
 
@@ -251,7 +253,7 @@ test("funil só com card arquivado: oferece desativar, não apagar", async () =>
   const funnel = ok(await crm(admin).rpc("create_pipeline", { p_company_id: A, p_name: name })).id as string;
   try {
     await withPage("/funil/configuracoes/funis", 360, async (page) => {
-      await page.route("**/rest/v1/opportunities*", (route) => route.request().url().includes("archived_at=not.is.null")
+      await page.route("**/rest/v1/card_board*", (route) => route.request().url().includes("archived_at.not.is.null")
         ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ stage_id: funnel }]) })
         : route.continue());
       await picker(page).getByRole("radio", { name, exact: true }).click();

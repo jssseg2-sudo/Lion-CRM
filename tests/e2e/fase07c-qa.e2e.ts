@@ -3,7 +3,7 @@
  * CSV (formato, fórmula, RLS, paginação) e telas no celular, no Supabase de DESENVOLVIMENTO.
  *
  * A "conta de conferência" lê as linhas cruas com o administrador e soma aqui, sem usar
- * as funções crm.report_*. Contas "e2e-f051-qa-f07c-*" são desativadas no fim; atividades
+ * as funções crm.report_*. Os negócios de Vendas são as passagens no funil de Vendas (08.1a). Contas "e2e-f051-qa-f07c-*" são desativadas no fim; atividades
  * são apagadas, negócios e clientes "[E2E]" desta execução são arquivados.
  *
  * Com o `npm run dev` aberto:
@@ -92,14 +92,25 @@ async function all(table: string, columns: string) {
 
 type Raw = Awaited<ReturnType<typeof readRaw>>;
 async function readRaw() {
-  const [deals, activities, clients, settings, members] = await Promise.all([
-    all("opportunities", "id, owner_id, client_id, estimated_value, lead_source_id, stage_id, created_at, won_at, lost_at, lost_reason, last_movement_at, archived_at"),
+  const [cards, passages, activities, clients, settings, members] = await Promise.all([
+    all("opportunities", "id, owner_id, client_id, estimated_value, lead_source_id, archived_at"),
+    all("card_passages", "id, opportunity_id, stage_id, responsible_id, entered_at, won_at, lost_at, lost_reason, last_movement_at, removed_at"),
     all("activities", "id, owner_id, opportunity_id, client_id, due_at, completed_at"),
     all("clients", "id, archived_at, created_by"),
     crm(admin).from("company_settings").select("stalled_days, proposal_stage_keys").eq("company_id", A).maybeSingle(),
     listMembers(admin),
   ]);
-  return { deals, activities, clients, settings: settings.data as Row | null, members: members.data };
+  // Negócio de Vendas = passagem em Vendas: etapa, datas e responsável vêm dela.
+  const sales = new Set(stages.map((s) => s.id));
+  const cardOf = new Map(cards.map((c) => [c.id, c]));
+  const deals: Row[] = passages.filter((p) => !p.removed_at && sales.has(p.stage_id)).map((p) => {
+    const card = cardOf.get(p.opportunity_id)!;
+    return {
+      ...card, card_owner_id: card.owner_id, owner_id: p.responsible_id, stage_id: p.stage_id, created_at: p.entered_at,
+      won_at: p.won_at, lost_at: p.lost_at, lost_reason: p.lost_reason, last_movement_at: p.last_movement_at,
+    };
+  });
+  return { cards, deals, activities, clients, settings: settings.data as Row | null, members: members.data };
 }
 
 type Filter = { from: string; to: string; owner?: string; source?: string; stage?: string };
@@ -128,11 +139,11 @@ function check(raw: Raw, f: Filter, viewer: string | null) {
   // Atividades (07d): arquivado vale pelo negócio real, mesmo o que a pessoa não vê; origem e
   // etapa só pelo negócio que o responsável pela atividade enxerga.
   const goneClients = new Set(raw.clients.filter((c) => c.archived_at).map((c) => c.id));
-  const goneDeals = new Set(raw.deals.filter((d) => d.archived_at || goneClients.has(d.client_id)).map((d) => d.id));
+  const goneDeals = new Set(raw.cards.filter((d) => d.archived_at || goneClients.has(d.client_id)).map((d) => d.id));
   const seesEvery = new Set(raw.members.filter((m) => ["admin", "manager", "supervisor"].includes(m.commercial_role as string)).map((m) => m.user_id));
   const matching = (a: Row) => raw.deals.some((d) => d.id === a.opportunity_id
     && (!f.source || d.lead_source_id === f.source) && (!f.stage || d.stage_id === f.stage)
-    && (!a.owner_id || d.owner_id === a.owner_id || seesEvery.has(a.owner_id)));
+    && (!a.owner_id || d.card_owner_id === a.owner_id || seesEvery.has(a.owner_id)));
   const tasks = raw.activities.filter((a) => (!viewer || a.owner_id === viewer)
     && !goneDeals.has(a.opportunity_id) && !goneClients.has(a.client_id)
     && (!f.owner || a.owner_id === f.owner) && ((!f.source && !f.stage) || matching(a)));
