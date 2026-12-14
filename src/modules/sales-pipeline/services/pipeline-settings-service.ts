@@ -22,9 +22,15 @@ export async function fetchCompanySettings(companyId: string): Promise<CompanySe
   return (data as CompanySettings | null) ?? null;
 }
 
-/** Regras prontas para o funil: as da empresa ou, sem linha, as constantes padrão. */
-export async function fetchPipelineRules(companyId: string): Promise<PipelineRules> {
-  return rulesFromSettings(await fetchCompanySettings(companyId));
+/** Regras prontas para um funil (padrão: "Vendas"): os dias do funil valem mais que os da empresa. */
+export async function fetchPipelineRules(companyId: string, pipelineId?: string): Promise<PipelineRules> {
+  const query = crmDb().from("pipelines").select("stalled_days").eq("company_id", companyId);
+  const [settings, pipeline] = await Promise.all([
+    fetchCompanySettings(companyId),
+    (pipelineId ? query.eq("id", pipelineId) : query.eq("is_sales", true)).maybeSingle(),
+  ]);
+  if (pipeline.error) fail(pipeline.error);
+  return rulesFromSettings(settings, pipeline.data as { stalled_days: number | null } | null);
 }
 
 export type SaveSettingsInput = {

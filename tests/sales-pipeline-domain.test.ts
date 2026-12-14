@@ -12,17 +12,17 @@ const day = 86_400_000;
 const ago = (d: number) => new Date(NOW.getTime() - d * day).toISOString();
 
 const stages: PipelineStage[] = [
-  { id: "s1", name: "Lead recebido", position: 1, stage_type: "open", stage_key: "lead_received", color: null, is_active: true },
-  { id: "s6", name: "Proposta enviada", position: 6, stage_type: "open", stage_key: "proposal_sent", color: null, is_active: true },
-  { id: "s8", name: "Venda ganha", position: 8, stage_type: "won", stage_key: "won", color: null, is_active: true },
-  { id: "s9", name: "Venda perdida", position: 9, stage_type: "lost", stage_key: "lost", color: null, is_active: true },
+  { id: "s1", pipeline_id: "p", name: "Lead recebido", position: 1, stage_type: "open", stage_key: "lead_received", color: null, is_active: true },
+  { id: "s6", pipeline_id: "p", name: "Proposta enviada", position: 6, stage_type: "open", stage_key: "proposal_sent", color: null, is_active: true },
+  { id: "s8", pipeline_id: "p", name: "Venda ganha", position: 8, stage_type: "won", stage_key: "won", color: null, is_active: true },
+  { id: "s9", pipeline_id: "p", name: "Venda perdida", position: 9, stage_type: "lost", stage_key: "lost", color: null, is_active: true },
 ];
 
 let seq = 0;
 function opp(over: Partial<Opportunity> = {}): Opportunity {
   seq += 1;
   return {
-    id: `o${seq}`, company_id: "c", client_id: `cl${seq}`, stage_id: "s1", owner_id: "u1",
+    id: `o${seq}`, company_id: "c", client_id: `cl${seq}`, pipeline_id: "p", stage_id: "s1", origin_opportunity_id: null, owner_id: "u1",
     title: `Oportunidade ${seq}`, project_type: null, estimated_value: null, lead_source_id: null,
     expected_close_date: null, next_activity_at: null, last_movement_at: ago(1), won_at: null, lost_at: null,
     lost_reason: null, created_at: ago(1), updated_at: ago(1), archived_at: null,

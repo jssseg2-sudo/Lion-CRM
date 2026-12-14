@@ -39,7 +39,7 @@ const row = (extra: Record<string, unknown> = {}) => ({
   id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-15T12:00:00+00:00", completed_at: null,
   owner_id: "u1", opportunity_id: "o1", client_id: "c1",
   client: { name: "Cliente" },
-  opportunity: { title: "Obra", client: { id: "c1", name: "Cliente" } },
+  opportunity: { title: "Obra", client: { id: "c1", name: "Cliente" }, pipeline: { name: "Vendas" } },
   ...extra,
 });
 const team = { data: [{ user_id: "u1", full_name: "  Bruna  ", email: "x@exemplo.test" }] };
@@ -52,6 +52,7 @@ describe("consulta por período", () => {
     assert.deepEqual(result, [{
       id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-15T12:00:00+00:00", completed_at: null,
       owner_id: "u1", owner_name: "Bruna", opportunity_id: "o1", opportunity_title: "Obra", client_id: "c1", client_name: "Cliente",
+      pipeline_name: "Vendas",
     }]);
     assert.equal(queries.length, 2, "uma consulta de atividades e uma da equipe");
     const activities = queries.find((q) => isList(q))!;

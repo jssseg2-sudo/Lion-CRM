@@ -27,6 +27,7 @@ export type DealRow = {
   lost_reason: string | null;
   stage: { name: string; stage_type: "open" | "won" | "lost" } | null;
   client: { name: string; city: string | null; state: string | null } | null;
+  pipeline: { name: string } | null;
 };
 
 export type ClientRow = {
@@ -105,13 +106,13 @@ export function dealsTable(rows: DealRow[], from: string, to: string, team: Name
       money(d.estimated_value), nameOf(sources, d.lead_source_id, ""), nameOf(team, d.owner_id, "Sem responsável"),
       csvDateTime(d.created_at), type === "won" ? csvDateTime(d.won_at) : "", type === "lost" ? csvDateTime(d.lost_at) : "",
       type === "lost" ? d.lost_reason : "", csvDay(d.expected_close_date), d.client?.city, d.client?.state,
-      yes(isNew), yes(isWon), yes(isLost),
+      yes(isNew), yes(isWon), yes(isLost), d.pipeline?.name,
     ]);
   }
   return {
     headers: ["Negócio", "Cliente", "Tipo de projeto", "Etapa", "Situação", "Valor (R$)", "Origem", "Responsável",
       "Entrada", "Ganho em", "Perdido em", "Motivo da perda", "Previsão de fechamento", "Cidade", "UF",
-      "Novo no período", "Ganho no período", "Perdido no período"],
+      "Novo no período", "Ganho no período", "Perdido no período", "Funil"],
     rows: lines,
   };
 }

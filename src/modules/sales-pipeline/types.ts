@@ -2,8 +2,20 @@
 
 export type StageType = "open" | "won" | "lost";
 
+/** Um funil (quadro kanban). "Vendas" tem is_sales e não pode ser apagado nem desativado. */
+export type Pipeline = {
+  id: string;
+  name: string;
+  position: number;
+  is_active: boolean;
+  is_sales: boolean;
+  /** Dias para "parada" só deste funil; null = o padrão da empresa. */
+  stalled_days: number | null;
+};
+
 export type PipelineStage = {
   id: string;
+  pipeline_id: string;
   name: string;
   position: number;
   stage_type: StageType;
@@ -47,7 +59,10 @@ export type Opportunity = {
   id: string;
   company_id: string;
   client_id: string;
+  pipeline_id: string;
   stage_id: string;
+  /** Card de onde este foi enviado ("veio de"); null = criado direto. */
+  origin_opportunity_id: string | null;
   owner_id: string | null;
   title: string;
   project_type: string | null;

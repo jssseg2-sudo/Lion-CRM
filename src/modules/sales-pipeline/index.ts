@@ -10,6 +10,9 @@ export { addActivity, type NewActivityInput } from "./services/pipeline-service"
 export { fetchDirectory, fetchOpportunities, searchClients } from "./services/pipeline-service";
 /** Etapas e origens para os filtros de outros módulos (Relatórios). */
 export { fetchLeadSources, fetchStages } from "./services/pipeline-service";
+/** Funis para os seletores de outros módulos. */
+export { fetchPipelines } from "./services/pipelines-service";
+export type { Pipeline } from "./types";
 
 /** Link para abrir uma oportunidade no funil (o painel abre direto). */
 export function opportunityHref(opportunityId: string) {

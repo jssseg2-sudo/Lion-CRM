@@ -16,6 +16,8 @@ export type CalendarActivity = {
   opportunity_id: string | null;
   /** Os nomes vêm null quando o banco não deixa esta pessoa ver o cadastro. */
   opportunity_title: string | null;
+  /** Funil do card da atividade; null sem card (ou sem acesso a ele). */
+  pipeline_name: string | null;
   client_id: string | null;
   client_name: string | null;
 };

@@ -51,7 +51,7 @@ const sources = new Map([["s1", "Indicação"]]);
 const deal = (title: string, patch: Partial<DealRow>): DealRow => ({
   title, project_type: "Solar", estimated_value: "15000.5", owner_id: "u1", lead_source_id: "s1", expected_close_date: "2026-12-20",
   created_at: "2026-10-01T12:00:00Z", won_at: null, lost_at: null, lost_reason: null,
-  stage: { name: "Novo lead", stage_type: "open" }, client: { name: "João", city: "Fortaleza", state: "CE" }, ...patch,
+  stage: { name: "Novo lead", stage_type: "open" }, client: { name: "João", city: "Fortaleza", state: "CE" }, pipeline: { name: "Vendas" }, ...patch,
 });
 
 test("negócios do período: só o que entrou, foi ganho ou perdido nos dias de Fortaleza", () => {
@@ -70,6 +70,7 @@ test("negócios do período: só o que entrou, foi ganho ou perdido nos dias de 
   assert.deepEqual(col("Valor (R$)"), ["15000,50", "15000,50", "15000,50"]);
   assert.deepEqual(col("Responsável"), ["Ana Conceição", "Ana Conceição", "Sem responsável"]);
   assert.deepEqual(col("Motivo da perda"), ["", "", "Preço"]);
+  assert.deepEqual(col("Funil"), ["Vendas", "Vendas", "Vendas"]);
 });
 
 test("clientes: documento, telefone, CEP e origem legíveis", () => {
@@ -126,6 +127,7 @@ test("leitura em páginas até acabar, com o período de Fortaleza e os filtros"
     for (const name of ["from", "select", "eq", "is", "or", "order"]) {
       q[name] = (...args: unknown[]) => (calls.push([name, ...args]), q);
     }
+    q.maybeSingle = async () => ({ data: { id: "vendas" }, error: null });
     q.range = async (first: number, last: number) => ({
       data: Array.from({ length: Math.max(0, Math.min(last + 1, total) - first) }, () => ({})), error: null, count: total,
     });
@@ -135,6 +137,13 @@ test("leitura em páginas até acabar, com o período de Fortaleza e os filtros"
   const rows = await fetchExportDeals({ companyId: "c", from: "2026-12-01", to: "2026-12-31", ownerId: "u1" }, db);
   assert.equal(rows.length, total);
   assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "owner_id" && value === "u1"));
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "is_sales" && value === true), "acha o funil Vendas");
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "pipeline_id" && value === "vendas"));
+
+  calls.length = 0;
+  await fetchExportDeals({ companyId: "c", from: "2026-12-01", to: "2026-12-31", pipelineId: "sdr" }, db);
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "pipeline_id" && value === "sdr"));
+  assert.ok(!calls.some(([n, column]) => n === "eq" && column === "is_sales"), "com funil escolhido, não procura Vendas");
   const or = calls.find(([n]) => n === "or")?.[1] as string;
   assert.ok(or.includes('and(won_at.gte."2026-12-01T03:00:00.000Z",won_at.lt."2027-01-01T03:00:00.000Z")'), or);
 });
@@ -144,11 +153,15 @@ test("atividades vêm da função do banco (mesma regra do Calendário), com ori
   const q: Record<string, unknown> = {};
   for (const name of ["select", "eq", "or", "order"]) q[name] = (...args: unknown[]) => (calls.push([name, ...args]), q);
   q.range = async () => ({ data: [], error: null, count: 0 });
-  const db = { rpc: (...args: unknown[]) => (calls.push(["rpc", ...args]), q) } as never;
+  const sales: Record<string, unknown> = {};
+  for (const name of ["select", "eq"]) sales[name] = () => sales;
+  sales.maybeSingle = async () => ({ data: { id: "vendas" }, error: null });
+  const db = { from: () => sales, rpc: (...args: unknown[]) => (calls.push(["rpc", ...args]), q) } as never;
   const period = { companyId: "c", from: "2026-12-01", to: "2026-12-31" };
 
   await fetchExportActivities({ ...period, ownerId: "u1", sourceId: "s1", stageId: "e1" }, db);
-  assert.deepEqual(calls[0], ["rpc", "countable_activities", { p_company_id: "c", p_source_id: "s1", p_stage_id: "e1" },
+  assert.deepEqual(calls[0], ["rpc", "countable_activities",
+    { p_company_id: "c", p_pipeline_id: "vendas", p_source_id: "s1", p_stage_id: "e1" },
     { get: true, count: "exact" }]);
   assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "owner_id" && value === "u1"));
   assert.ok((calls.find(([n]) => n === "or")?.[1] as string).includes('due_at.gte."2026-12-01T03:00:00.000Z"'));
@@ -156,5 +169,6 @@ test("atividades vêm da função do banco (mesma regra do Calendário), com ori
   calls.length = 0;
   await fetchExportActivities(period, db);
   // Sem filtro, o argumento nem vai: numa leitura GET, "null" chegaria ao banco como texto.
-  assert.deepEqual(calls[0][2], { p_company_id: "c" });
+  // O funil vai sempre: sem escolha, "Vendas", como os números da tela.
+  assert.deepEqual(calls[0][2], { p_company_id: "c", p_pipeline_id: "vendas" });
 });
