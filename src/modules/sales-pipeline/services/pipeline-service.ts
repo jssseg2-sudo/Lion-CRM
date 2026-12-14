@@ -47,6 +47,10 @@ export function fail(error: PgError): never {
   let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? (isRule ? error.message : UNKNOWN_ERROR_MESSAGE);
   if (error.code === "PGRST301") message = "Sua sessão expirou. Entre de novo.";
   if (error.message.includes("_date_range")) message = DATE_RANGE_MESSAGE; // restrições da migration 015
+  // Desarquivar quando já há outro card ativo no destino (índice da migration 020). O envio tem frase própria.
+  if (error.message.includes("opportunities_sent_once_key")) {
+    message = "Já existe um card ativo deste negócio nesse funil. Arquive aquele antes de desarquivar este.";
+  }
   throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
 

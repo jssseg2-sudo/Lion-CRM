@@ -14,9 +14,10 @@ import { cn } from "@/lib/utils";
 import { StageDot } from "../components/stage-dot";
 import { MAX_PROPOSAL_KEYS, mergeProposalKeys } from "../domain/funnels";
 import { DEFAULT_PIPELINE_RULES, STALLED_DAYS_MAX, STALLED_DAYS_MIN, rulesFromSettings, validateStalledDays } from "../domain/pipeline";
-import { usePipelines } from "../hooks/use-funnels";
-import { useCompanySettings, useResetSettings, useSaveSettings, useStages } from "../hooks/use-pipeline";
+import { usePipelines, useStagesAdmin } from "../hooks/use-funnels";
+import { useCompanySettings, useResetSettings, useSaveSettings } from "../hooks/use-pipeline";
 import { useUnconfirmedReset } from "../hooks/use-unconfirmed-reset";
+import type { PipelineStage } from "../types";
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 const UNCONFIRMED_MESSAGE = `${OFFLINE_MESSAGE} Os campos mostram o padrão que você pediu, mas não deu para confirmar se foi salvo.`;
@@ -26,7 +27,7 @@ export function PipelineSettingsPage() {
   const { current } = useCompany();
   const canConfigure = canConfigureFunnel(current.commercial_role);
   const settings = useCompanySettings();
-  const stages = useStages(ALL_PIPELINES);
+  const stages = useStagesAdmin(ALL_PIPELINES);
   const pipelines = usePipelines();
   const save = useSaveSettings();
   const reset = useResetSettings();
@@ -35,14 +36,25 @@ export function PipelineSettingsPage() {
   // Uma lista por funil ativo, na ordem dos funis.
   const groups = useMemo(() => (pipelines.data ?? []).filter((p) => p.is_active).map((funnel) => ({
     funnel,
-    stages: (stages.data ?? []).filter((s) => s.pipeline_id === funnel.id && s.stage_type === "open" && s.stage_key),
+    stages: (stages.data ?? []).filter((s) => s.pipeline_id === funnel.id && s.is_active && s.stage_type === "open" && s.stage_key),
   })).filter((g) => g.stages.length > 0), [pipelines.data, stages.data]);
   const options = useMemo(() => groups.flatMap((g) => g.stages), [groups]);
+  // Marcadas em funil ou coluna desativados: contam no limite do banco, então a tela mostra quais são.
+  const hidden = useMemo(() => {
+    const marked = rulesFromSettings(settings.data).proposalStageKeys;
+    return (stages.data ?? [])
+      .filter((s) => s.stage_key && marked.includes(s.stage_key) && !options.some((o) => o.id === s.id))
+      .flatMap((s) => {
+        const funnel = pipelines.data?.find((p) => p.id === s.pipeline_id);
+        return funnel ? [{ stage: s, funnel }] : [];
+      });
+  }, [settings.data, stages.data, pipelines.data, options]);
+  const listed = useMemo(() => [...options, ...hidden.map((h) => h.stage)].map((s) => s.stage_key!), [options, hidden]);
   const saved = useMemo(() => {
     const rules = rulesFromSettings(settings.data);
-    const keys = options.map((s) => s.stage_key!);
-    return { days: rules.stalledDays, keys: rules.proposalStageKeys.filter((k) => keys.includes(k)) };
-  }, [settings.data, options]);
+    return { days: rules.stalledDays, keys: rules.proposalStageKeys.filter((k) => listed.includes(k)) };
+  }, [settings.data, listed]);
+  const [showHidden, setShowHidden] = useState(false);
 
   const [daysText, setDaysText] = useState(String(saved.days));
   const [keys, setKeys] = useState<string[]>(saved.keys);
@@ -88,10 +100,13 @@ export function PipelineSettingsPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (daysError) return setFormError(daysError);
-    // Mantém o que já estava salvo e não aparece aqui (colunas ou funis desativados).
-    const proposalStageKeys = mergeProposalKeys(keys, settings.data?.proposal_stage_keys ?? [], options.map((s) => s.stage_key!));
+    // Mantém o que já estava salvo e não aparece em nenhuma das listas.
+    const proposalStageKeys = mergeProposalKeys(keys, settings.data?.proposal_stage_keys ?? [], listed);
     if (proposalStageKeys.length > MAX_PROPOSAL_KEYS) {
-      return setFormError(`No máximo ${MAX_PROPOSAL_KEYS} colunas podem contar como proposta pendente. Desmarque algumas.`);
+      const off = hidden.filter((h) => keys.includes(h.stage.stage_key!)).length;
+      if (off) setShowHidden(true);
+      return setFormError(`No máximo ${MAX_PROPOSAL_KEYS} colunas podem contar como proposta pendente, e há ${proposalStageKeys.length} marcadas.${
+        off ? ` ${off} ${off === 1 ? "está" : "estão"} em funis ou colunas desativados, na lista acima.` : ""} Desmarque algumas.`);
     }
     setFormError(null);
     save.mutate({ stalledDays: days, proposalStageKeys }, { onError: (err) => setFormError(err.message) });
@@ -111,6 +126,30 @@ export function PipelineSettingsPage() {
       // Sem internet, o aviso é o de "não confirmado" (efeito acima).
       onError: (err) => { if (err.message !== OFFLINE_MESSAGE) setFormError(err.message); },
     });
+  };
+
+  const option = (s: PipelineStage, note?: string) => {
+    const key = s.stage_key!;
+    const checked = keys.includes(key);
+    return (
+      <li key={s.id}>
+        <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border/70 px-4 py-2.5 transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+          checked && "border-primary/40 bg-primary/5 dark:border-accent/40 dark:bg-accent/5")}>
+          <input type="checkbox" className="size-5 shrink-0 accent-primary dark:accent-accent" checked={checked}
+            onChange={(e) => {
+              // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
+              const on = e.currentTarget.checked;
+              setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
+              edited();
+            }} />
+          <StageDot stage={s} />
+          <span className="min-w-0 text-sm font-medium break-words">
+            {s.name}
+            {note ? <span className="block text-xs font-normal text-muted-foreground">{note}</span> : null}
+          </span>
+        </label>
+      </li>
+    );
   };
 
   const back = (
@@ -174,29 +213,22 @@ export function PipelineSettingsPage() {
                 <div key={funnel.id} className="flex flex-col gap-2">
                   {groups.length > 1 ? <h4 className="text-sm font-semibold">Funil {funnel.name}</h4> : null}
                   <ul className="flex flex-col gap-2" aria-label={funnel.is_sales ? "Etapas abertas" : `Etapas abertas do funil ${funnel.name}`}>
-                    {list.map((s) => {
-                      const key = s.stage_key!;
-                      const checked = keys.includes(key);
-                      return (
-                        <li key={s.id}>
-                          <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border/70 px-4 py-2.5 transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                            checked && "border-primary/40 bg-primary/5 dark:border-accent/40 dark:bg-accent/5")}>
-                            <input type="checkbox" className="size-5 shrink-0 accent-primary dark:accent-accent" checked={checked}
-                              onChange={(e) => {
-                                // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
-                                const on = e.currentTarget.checked;
-                                setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
-                                edited();
-                              }} />
-                            <StageDot stage={s} />
-                            <span className="text-sm font-medium">{s.name}</span>
-                          </label>
-                        </li>
-                      );
-                    })}
+                    {list.map((s) => option(s))}
                   </ul>
                 </div>
               ))}
+              {hidden.length > 0 ? (
+                <details open={showHidden} onToggle={(e) => setShowHidden(e.currentTarget.open)}>
+                  <summary className="min-h-11 cursor-pointer rounded-lg py-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    Em funis ou colunas desativados ({hidden.filter((h) => keys.includes(h.stage.stage_key!)).length} marcadas)
+                  </summary>
+                  <p className="pb-2 text-sm text-muted-foreground">Elas também contam no limite de {MAX_PROPOSAL_KEYS}. Desmarque para liberar espaço.</p>
+                  <ul className="flex flex-col gap-2" aria-label="Etapas em funis ou colunas desativados">
+                    {hidden.map(({ stage, funnel }) => option(stage,
+                      `Funil ${funnel.name} (${funnel.is_active ? "coluna desativada" : "funil desativado"})`))}
+                  </ul>
+                </details>
+              ) : null}
               {keys.length === 0 && options.length > 0 ? (
                 <p className="text-xs text-muted-foreground">Nenhuma etapa marcada: o filtro “Propostas pendentes” ficará vazio.</p>
               ) : null}

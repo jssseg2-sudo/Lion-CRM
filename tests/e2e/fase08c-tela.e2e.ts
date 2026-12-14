@@ -1,6 +1,6 @@
 /**
  * Fase 08c (QA): vários funis nas telas, no Supabase de DESENVOLVIMENTO.
- * `todo` = achado aberto (ver docs/relatorios/FASE-08.md).
+ * Achados M1, B3, B4 e B6 (docs/relatorios/FASE-08.md), corrigidos na 08c.1.
  *
  * Com o `npm run dev` aberto:
  *   node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase08c-tela.e2e.ts
@@ -112,6 +112,14 @@ test("celular 360 px: o último funil se alcança rolando o seletor", async (t) 
     await group.getByRole("radio", { name: "Instalação", exact: true }).waitFor();
     const [total, visible] = await group.evaluate((el) => [el.scrollWidth, el.clientWidth]);
     t.diagnostic(`seletor: ${total}px de conteúdo em ${visible}px`);
+    // B6: o degradê avisa que há mais nomes, e rolar com o dedo não volta sozinho ao funil marcado.
+    await page.getByTestId("funnel-more-right").waitFor();
+    assert.equal(await page.getByTestId("funnel-more-left").count(), 0);
+    await shot(page, "08c-seletor-360");
+    await group.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await page.getByTestId("funnel-more-left").waitFor();
+    await page.waitForTimeout(500);
+    assert.ok(await group.evaluate((el) => el.scrollLeft > 0), "a rolagem voltou sozinha");
     await group.getByRole("radio", { name: "Instalação", exact: true }).click();
     await group.getByRole("radio", { name: "Instalação", exact: true, checked: true }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -162,33 +170,61 @@ test("B3 da 07d: o aviso de não confirmado continua ao sair e voltar sem intern
   });
 });
 
-test("enviar sem resposta e tentar de novo não cria card repetido",{ todo: "Médio: ver docs/relatorios/FASE-08.md" }, async (t) => {
+/** A primeira resposta do envio se perde; `blind` também derruba a releitura do "enviado para". */
+async function loseSendResponse(page: Page) {
+  const state = { lost: false, blind: false };
+  await page.route("**/rest/v1/rpc/enviar_para_outro_funil*", async (route) => {
+    if (state.lost || route.request().method() !== "POST") return route.continue();
+    state.lost = true;
+    await route.fetch(); // o banco recebe e grava
+    await route.abort(); // a resposta não chega
+  });
+  await page.route("**/rest/v1/opportunities*", (route) =>
+    state.blind && route.request().url().includes("origin_opportunity_id=eq.") ? route.abort() : route.continue());
+  return state;
+}
+const sendDialog = async (page: Page) => {
+  await page.getByRole("button", { name: "Enviar para outro funil" }).click();
+  const send = page.getByRole("dialog", { name: "Enviar para outro funil" });
+  await send.getByLabel("Funil de destino").selectOption({ label: "Instalação" });
+  return send;
+};
+const SENT = "Card enviado para o funil “Instalação”";
+
+test("enviar sem resposta: a tela confere que o card chegou e não oferece outro envio", async () => {
   const id = await deal("Resposta perdida");
   await withPage(`/funil?oportunidade=${id}`, 360, async (page) => {
-    let lost = false;
-    await page.route("**/rest/v1/rpc/enviar_para_outro_funil*", async (route) => {
-      if (lost || route.request().method() !== "POST") return route.continue();
-      lost = true;
-      await route.fetch(); // o banco recebe e grava
-      await route.abort(); // a resposta não chega
-    });
-    await page.getByRole("button", { name: "Enviar para outro funil" }).click();
-    const send = page.getByRole("dialog", { name: "Enviar para outro funil" });
-    await send.getByLabel("Funil de destino").selectOption({ label: "Instalação" });
+    await loseSendResponse(page);
+    const send = await sendDialog(page);
     await send.getByRole("button", { name: "Enviar card" }).click();
-    await page.getByText(/Sem conexão/).first().waitFor({ timeout: 40_000 });
-    await page.waitForTimeout(3000);
-    await shot(page, "08c-envio-sem-resposta-360");
-    t.diagnostic(`depois da falha: diálogo aberto=${await send.count()} cards criados=${(await sentFrom(id)).length}`);
-    if (!(await send.count())) await page.getByRole("button", { name: "Enviar para outro funil" }).click();
-    await send.getByLabel("Funil de destino").selectOption({ label: "Instalação" });
-    await send.getByRole("button", { name: "Enviar card" }).click();
-    await page.getByText("Card enviado para o funil “Instalação”").first().waitFor();
+    await page.getByText(SENT).first().waitFor({ timeout: 40_000 });
+    await send.waitFor({ state: "detached" });
+    await page.getByRole("list", { name: "Ligações do card" }).getByText("Enviado para").waitFor();
+    const again = await sendDialog(page);
+    await again.getByText("Este card já foi enviado para esse funil.").waitFor();
+    assert.ok(await again.getByRole("button", { name: "Enviar card" }).isDisabled());
     assert.equal((await sentFrom(id)).length, 1);
   });
 });
 
-test("coluna só com card arquivado: a tela não oferece o que o banco vai recusar", { todo: "Baixo: ver docs/relatorios/FASE-08.md" }, async (t) => {
+test("enviar sem resposta e tentar de novo não cria card repetido", async () => {
+  const id = await deal("Sem internet no envio");
+  await withPage(`/funil?oportunidade=${id}`, 360, async (page) => {
+    const net = await loseSendResponse(page);
+    const send = await sendDialog(page);
+    net.blind = true;
+    await send.getByRole("button", { name: "Enviar card" }).click();
+    await send.getByRole("alert").filter({ hasText: "não deu para saber se o card chegou" }).waitFor({ timeout: 40_000 });
+    await page.waitForTimeout(6000); // o aviso flutuante sai da frente
+    await shot(page, "08c-envio-sem-resposta-360");
+    net.blind = false;
+    await send.getByRole("button", { name: "Conferir e enviar" }).click();
+    await page.getByText(SENT).first().waitFor({ timeout: 40_000 });
+    assert.equal((await sentFrom(id)).length, 1);
+  });
+});
+
+test("coluna só com card arquivado: a tela não oferece o que o banco vai recusar", async () => {
   const compras = await byName("Compras");
   const name = `[E2E] QA tela ${RUN}`;
   column = ok(await crm(admin).rpc("create_stage", { p_pipeline_id: compras, p_name: name })).id as string;
@@ -201,42 +237,61 @@ test("coluna só com card arquivado: a tela não oferece o que o banco vai recus
     await page.getByRole("button", { name: `Opções de ${name}` }).click();
     await page.getByRole("menuitem", { name: "Apagar" }).click();
     const dialog = page.getByRole("dialog");
-    const offers = await dialog.getByRole("button", { name: "Apagar coluna" }).count();
-    if (offers) {
-      await dialog.getByRole("button", { name: "Apagar coluna" }).click();
-      const message = page.getByText(/tem cards/).first();
-      await message.waitFor();
-      t.diagnostic(`aviso mostrado: ${await message.innerText()}`);
-      await shot(page, "08c-coluna-so-arquivado-360");
-    }
-    assert.equal(offers, 0, "ofereceu apagar uma coluna com card arquivado");
+    await dialog.getByText("tem card arquivado").waitFor();
+    assert.equal(await dialog.getByRole("button", { name: "Apagar coluna" }).count(), 0, "ofereceu apagar uma coluna com card arquivado");
+    await shot(page, "08c-coluna-so-arquivado-360");
+    await dialog.getByRole("button", { name: "Desativar" }).click();
+    await page.getByText("Coluna desativada").first().waitFor();
   });
 });
 
-test("limite de 20 propostas: o que está em funil desativado não trava quem marca na tela",
-  { todo: "Baixo: ver docs/relatorios/FASE-08.md" }, async (t) => {
-    big = ok(await crm(admin).rpc("create_pipeline", { p_company_id: A, p_name: BIG })).id as string;
-    for (let i = 1; i <= 16; i++) ok(await crm(admin).rpc("create_stage", { p_pipeline_id: big, p_name: `Passo ${i}` }));
-    const keys = (await stages(big)).filter((s) => s.stage_type === "open").map((s) => s.stage_key as string);
-    assert.equal(keys.length, 18);
-    ok(await crm(admin).from("company_settings").upsert(
-      { company_id: A, stalled_days: 7, proposal_stage_keys: [...keys, "proposal_drafting", "proposal_sent"] }, { onConflict: "company_id" }));
-    ok(await crm(admin).rpc("set_pipeline_active", { p_pipeline_id: big, p_active: false }));
-
-    await withPage("/funil/configuracoes", 360, async (page) => {
-      const boxes = page.getByRole("checkbox", { checked: true });
-      await boxes.first().waitFor();
-      await page.getByRole("list", { name: "Etapas abertas", exact: true }).getByText("Negociação").click();
-      const shown = await boxes.count();
-      await page.getByRole("button", { name: "Salvar regras" }).click();
-      await page.waitForTimeout(2500);
-      const alert = page.getByRole("alert").filter({ hasText: "No máximo 20" });
-      const blocked = await alert.count();
-      if (blocked) {
-        await alert.first().scrollIntoViewIfNeeded();
-        await shot(page, "08c-limite-20-360");
-      }
-      t.diagnostic(`marcadas na tela: ${shown}; recusou por "máximo 20": ${blocked > 0}`);
-      assert.equal(blocked, 0, `recusou com só ${shown} marcadas na tela`);
+test("funil só com card arquivado: oferece desativar, não apagar", async () => {
+  // Resposta simulada: um funil com card arquivado de verdade não poderia ser apagado depois do teste.
+  const name = `[E2E] QA funil ${RUN}`;
+  const funnel = ok(await crm(admin).rpc("create_pipeline", { p_company_id: A, p_name: name })).id as string;
+  try {
+    await withPage("/funil/configuracoes/funis", 360, async (page) => {
+      await page.route("**/rest/v1/opportunities*", (route) => route.request().url().includes("archived_at=not.is.null")
+        ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ stage_id: funnel }]) })
+        : route.continue());
+      await picker(page).getByRole("radio", { name, exact: true }).click();
+      await page.getByRole("button", { name: "Apagar funil" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText("tem card arquivado").waitFor();
+      assert.equal(await dialog.getByRole("button", { name: "Apagar funil" }).count(), 0);
+      await dialog.getByRole("button", { name: "Desativar funil" }).waitFor();
     });
+  } finally {
+    ok(await crm(admin).rpc("delete_pipeline", { p_pipeline_id: funnel }));
+  }
+});
+
+test("limite de 20 propostas: a tela mostra o que está marcado em funil desativado e deixa desmarcar", async () => {
+  big = ok(await crm(admin).rpc("create_pipeline", { p_company_id: A, p_name: BIG })).id as string;
+  for (let i = 1; i <= 16; i++) ok(await crm(admin).rpc("create_stage", { p_pipeline_id: big, p_name: `Passo ${i}` }));
+  const keys = (await stages(big)).filter((s) => s.stage_type === "open").map((s) => s.stage_key as string);
+  assert.equal(keys.length, 18);
+  ok(await crm(admin).from("company_settings").upsert(
+    { company_id: A, stalled_days: 7, proposal_stage_keys: [...keys, "proposal_drafting", "proposal_sent"] }, { onConflict: "company_id" }));
+  ok(await crm(admin).rpc("set_pipeline_active", { p_pipeline_id: big, p_active: false }));
+  const added = (await stages(await byName("Vendas"))).find((s) => s.name === "Negociação")!.stage_key as string;
+  const savedKeys = async () => ok<Row[]>(await crm(admin).from("company_settings").select("proposal_stage_keys")
+    .eq("company_id", A))[0].proposal_stage_keys as string[];
+
+  await withPage("/funil/configuracoes", 360, async (page) => {
+    await page.getByRole("checkbox", { checked: true }).first().waitFor();
+    await page.getByRole("list", { name: "Etapas abertas", exact: true }).getByText("Negociação").click();
+    await page.getByRole("button", { name: "Salvar regras" }).click();
+    await page.getByRole("alert").filter({ hasText: "18 estão em funis ou colunas desativados" }).waitFor();
+    const off = page.getByRole("list", { name: "Etapas em funis ou colunas desativados" });
+    assert.equal(await off.getByRole("checkbox").count(), 18);
+    await off.getByText(`Funil ${BIG} (funil desativado)`).first().waitFor();
+    await off.getByRole("checkbox").first().uncheck();
+    await page.getByRole("button", { name: "Salvar regras" }).click();
+    for (let i = 0; i < 40 && !(await savedKeys()).includes(added); i++) await page.waitForTimeout(500);
+    const after = await savedKeys();
+    assert.equal(after.length, 20);
+    assert.ok(after.includes(added));
+    assert.equal(keys.filter((k) => after.includes(k)).length, 17, "apagou chaves que ninguém desmarcou");
   });
+});

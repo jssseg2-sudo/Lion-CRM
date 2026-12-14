@@ -49,3 +49,8 @@ test("erro desconhecido do banco não vai cru para a tela", () => {
   assert.equal(thrown({ code: "PGRST301", message: "JWT expired" }).message, "Sua sessão expirou. Entre de novo.");
   assert.equal(thrown({ code: "23514", message: "Só coluna sem cards", hint: "has_cards" }).hint, "has_cards");
 });
+
+test("desarquivar com outro card ativo no destino diz o que fazer", () => {
+  assert.throws(() => fail({ code: "23505", message: 'duplicate key value violates unique constraint "opportunities_sent_once_key"' }),
+    { message: "Já existe um card ativo deste negócio nesse funil. Arquive aquele antes de desarquivar este." });
+});

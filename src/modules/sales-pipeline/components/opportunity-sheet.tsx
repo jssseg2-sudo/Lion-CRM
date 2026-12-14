@@ -89,7 +89,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
           <Button size="sm" variant="ghost" onClick={() => setConfirmArchive(true)}><Archive /> Arquivar</Button>
         </div>
         <CardLinks opp={opp} onOpenCard={ctx.onOpenCard} />
-        {sending ? <SendToPipelineDialog opp={opp} pipelines={ctx.pipelines} members={ctx.members} onClose={() => setSending(false)} /> : null}
+        {sending ? <SendToPipelineDialog opp={opp} pipelines={ctx.pipelines} members={ctx.members} onOpenCard={ctx.onOpenCard} onClose={() => setSending(false)} /> : null}
       </SheetHeader>
       <SheetBody>
         <Tabs defaultValue="summary">

@@ -78,6 +78,14 @@ export const sendToPipeline = (opportunityId: string, pipelineId: string, ownerI
   call<{ id: string; pipeline_id: string; stage_id: string }>(db, "enviar_para_outro_funil",
     { p_opportunity_id: opportunityId, p_pipeline_id: pipelineId, p_owner_id: ownerId });
 
+/** Colunas do funil com card arquivado (uma linha por card): o banco não deixa apagá-las. */
+export async function fetchArchivedStageIds(companyId: string, pipelineId: string, db: CrmDb = crmDb()): Promise<string[]> {
+  const { data, error } = await db.from("opportunities").select("stage_id")
+    .eq("company_id", companyId).eq("pipeline_id", pipelineId).not("archived_at", "is", null);
+  if (error) fail(error);
+  return ((data ?? []) as { stage_id: string }[]).map((r) => r.stage_id);
+}
+
 export type CardLink = {
   id: string;
   title: string;

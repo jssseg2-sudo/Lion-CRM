@@ -46,6 +46,16 @@ export function useStagesAdmin(pipelineId: string | undefined) {
   });
 }
 
+/** Coluna de cada card arquivado do funil (só para saber o que dá para apagar). */
+export function useArchivedStageIds(pipelineId: string | undefined) {
+  const companyId = useCompanyId();
+  return useQuery({
+    queryKey: [...pipelineKeys.all(companyId), "archived", pipelineId],
+    queryFn: () => svc.fetchArchivedStageIds(companyId, pipelineId!),
+    enabled: Boolean(pipelineId),
+  });
+}
+
 /** "Veio de" e "enviado para" de um card. */
 export function useCardLinks(opp: Opportunity) {
   const companyId = useCompanyId();

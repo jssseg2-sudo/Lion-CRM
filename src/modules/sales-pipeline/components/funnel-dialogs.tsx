@@ -40,8 +40,9 @@ export function NameDialog({ title, description, label, initial = "", submitLabe
 }
 
 /** Confirmação antes de apagar. Sem `onConfirm`, só explica por que não dá. */
-export function ConfirmDialog({ title, children, confirmLabel, pending = false, onConfirm, onClose }: {
-  title: string; children: React.ReactNode; confirmLabel?: string; pending?: boolean; onConfirm?: () => void; onClose: () => void;
+export function ConfirmDialog({ title, children, confirmLabel, pending = false, pendingLabel = "Apagando…", danger = true, onConfirm, onClose }: {
+  title: string; children: React.ReactNode; confirmLabel?: string; pending?: boolean; pendingLabel?: string; danger?: boolean;
+  onConfirm?: () => void; onClose: () => void;
 }) {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -52,7 +53,7 @@ export function ConfirmDialog({ title, children, confirmLabel, pending = false, 
           {onConfirm ? (
             <>
               <Button variant="secondary" className="max-sm:h-11" onClick={onClose}>Cancelar</Button>
-              <Button variant="danger" className="max-sm:h-11" disabled={pending} onClick={onConfirm}>{pending ? "Apagando…" : confirmLabel}</Button>
+              <Button variant={danger ? "danger" : "primary"} className="max-sm:h-11" disabled={pending} onClick={onConfirm}>{pending ? pendingLabel : confirmLabel}</Button>
             </>
           ) : (
             <Button className="max-sm:h-11" onClick={onClose}>Entendi</Button>

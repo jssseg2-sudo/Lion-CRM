@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { moveItem } from "../domain/funnels";
-import { useFunnelMutation, useStagesAdmin } from "../hooks/use-funnels";
+import { useArchivedStageIds, useFunnelMutation, useStagesAdmin } from "../hooks/use-funnels";
 import { useOpportunities } from "../hooks/use-pipeline";
 import { createStage, deleteStage, renameStage, reorderStages, setStageActive, setStageColor } from "../services/pipelines-service";
 import type { Pipeline, PipelineStage, StageType } from "../types";
@@ -26,6 +26,7 @@ const cardsLabel = (n: number) => (n === 0 ? "sem cards" : n === 1 ? "1 card" : 
 export function FunnelColumns({ funnel }: { funnel: Pipeline }) {
   const stages = useStagesAdmin(funnel.id);
   const cards = useOpportunities(funnel.is_sales ? undefined : funnel.id);
+  const archived = useArchivedStageIds(funnel.id);
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
 
@@ -54,6 +55,8 @@ export function FunnelColumns({ funnel }: { funnel: Pipeline }) {
   const dragEnd = (e: DragEndEvent) => {
     if (e.over) move(list.findIndex((s) => s.id === e.active.id), list.findIndex((s) => s.id === e.over!.id));
   };
+  // Só card arquivado: desativar pode, apagar o banco recusa.
+  const hasArchived = (stageId: string) => Boolean(archived.data?.includes(stageId));
   // Com cards, apagar e desativar só explicam o que fazer antes.
   const askDelete = (stage: PipelineStage) => setOpen({ kind: count(stage.id) > 0 ? "blocked" : "delete", stage });
   const toggle = (stage: PipelineStage) => {
@@ -122,8 +125,18 @@ export function FunnelColumns({ funnel }: { funnel: Pipeline }) {
         <ColorDialog name={open.stage.name} value={open.stage.color} onClose={close}
           onPick={(color) => { recolor.mutate({ id: open.stage.id, color }); close(); }} />
       ) : null}
-      {open?.kind === "delete" ? (
-        <ConfirmDialog title={`Apagar a coluna “${open.stage.name}”?`} confirmLabel="Apagar coluna" pending={remove.isPending}
+      {open?.kind === "delete" && hasArchived(open.stage.id) ? (
+        <ConfirmDialog title={`A coluna “${open.stage.name}” tem card arquivado`} onClose={close}
+          confirmLabel="Desativar" pending={activate.isPending} pendingLabel="Desativando…" danger={false}
+          onConfirm={open.stage.is_active ? () => activate.mutate({ id: open.stage.id, active: false }, { onSettled: close }) : undefined}>
+          O card arquivado continua guardado nela, por isso não dá para apagar. {open.stage.is_active
+            ? "Desative a coluna: ela sai do quadro e o card fica guardado."
+            : "Ela já está desativada e pode ficar assim."}
+        </ConfirmDialog>
+      ) : null}
+      {open?.kind === "delete" && !hasArchived(open.stage.id) ? (
+        <ConfirmDialog title={`Apagar a coluna “${open.stage.name}”?`} confirmLabel="Apagar coluna"
+          pending={remove.isPending || archived.isLoading} pendingLabel={archived.isLoading ? "Conferindo…" : undefined}
           onClose={close} onConfirm={() => remove.mutate(open.stage.id, { onSettled: close })}>
           Não dá para desfazer. Se só quiser escondê-la, use “Desativar”.
         </ConfirmDialog>

@@ -15,7 +15,7 @@ import { ConfirmDialog, NameDialog } from "../components/funnel-dialogs";
 import { PipelinePicker } from "../components/pipeline-picker";
 import { moveItem } from "../domain/funnels";
 import { STALLED_DAYS_MAX, STALLED_DAYS_MIN, rulesFromSettings, validateStalledDays } from "../domain/pipeline";
-import { useFunnelMutation, useSelectedPipeline } from "../hooks/use-funnels";
+import { useArchivedStageIds, useFunnelMutation, useSelectedPipeline } from "../hooks/use-funnels";
 import { useCompanySettings, useOpportunities } from "../hooks/use-pipeline";
 import {
   createPipeline, deletePipeline, renamePipeline, reorderPipelines, setPipelineActive, setPipelineStalledDays,
@@ -49,6 +49,8 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const cards = useOpportunities(funnel && !funnel.is_sales ? funnel.id : undefined, Boolean(funnel));
+
+  const archived = useArchivedStageIds(funnel && !funnel.is_sales ? funnel.id : undefined);
 
   const create = useFunnelMutation((name: string) => createPipeline(companyId, name), "Funil criado", "funnel");
   const rename = useFunnelMutation((i: { id: string; name: string }) => renamePipeline(i.id, i.name), "Funil renomeado", "funnel");
@@ -96,6 +98,7 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
   const index = pipelines.findIndex((p) => p.id === funnel.id);
   const move = (to: number) => reorder.mutate(moveItem(pipelines, index, to).map((p) => p.id));
   const total = cards.data?.length ?? 0;
+  const onlyArchived = total === 0 && Boolean(archived.data?.length);
 
   return (
     <StaleData error={query.error} onRetry={() => query.refetch()}>
@@ -154,8 +157,18 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
             Funil com cards não pode ser apagado. Use “Desativar funil”: ele sai do quadro e os cards ficam guardados.
           </ConfirmDialog>
         ) : null}
-        {open === "delete" && total === 0 ? (
-          <ConfirmDialog title={`Apagar o funil ${funnel.name}?`} confirmLabel="Apagar funil" pending={remove.isPending} onClose={close}
+        {open === "delete" && onlyArchived ? (
+          <ConfirmDialog title={`O funil ${funnel.name} tem card arquivado`} onClose={close}
+            confirmLabel="Desativar funil" pending={activate.isPending} pendingLabel="Desativando…" danger={false}
+            onConfirm={funnel.is_active ? () => activate.mutate({ id: funnel.id, active: false }, { onSettled: close }) : undefined}>
+            O card arquivado continua guardado nele, por isso não dá para apagar. {funnel.is_active
+              ? "Desative o funil: ele sai do quadro e o card fica guardado."
+              : "Ele já está desativado e pode ficar assim."}
+          </ConfirmDialog>
+        ) : null}
+        {open === "delete" && total === 0 && !onlyArchived ? (
+          <ConfirmDialog title={`Apagar o funil ${funnel.name}?`} confirmLabel="Apagar funil" onClose={close}
+            pending={remove.isPending || archived.isLoading} pendingLabel={archived.isLoading ? "Conferindo…" : undefined}
             onConfirm={() => remove.mutate(funnel.id, { onSettled: close })}>
             O funil e as colunas dele são apagados. Não dá para desfazer.
           </ConfirmDialog>
