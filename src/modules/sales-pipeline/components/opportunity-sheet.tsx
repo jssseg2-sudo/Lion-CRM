@@ -3,6 +3,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { StaleData, StaleNotice, useStaleData } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Spinner } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -119,9 +120,16 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
 
 type DetailData = { notes: Note[]; activities: Activity[]; history: AuditEntry[] };
 function DetailState({ q, children }: { q: ReturnType<typeof useOpportunityDetail>; children: (d: DetailData) => React.ReactNode }) {
+  // Se a tela atrás já avisou, a faixa do painel basta.
+  const pageStale = useStaleData();
   if (q.isPending) return <div className="flex justify-center py-10"><Spinner /></div>;
-  if (q.isError) return <ErrorState description={q.error.message}><Button variant="secondary" onClick={() => q.refetch()}>Tentar de novo</Button></ErrorState>;
-  return <>{children(q.data)}</>;
+  if (q.data === undefined) return <ErrorState description={q.error?.message}><Button variant="secondary" onClick={() => q.refetch()}>Tentar de novo</Button></ErrorState>;
+  return (
+    <StaleData error={pageStale ? null : q.error} onRetry={() => q.refetch()}>
+      <StaleNotice className="mb-3" />
+      {children(q.data)}
+    </StaleData>
+  );
 }
 
 // --- Resumo ------------------------------------------------------------------

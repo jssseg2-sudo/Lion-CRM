@@ -70,6 +70,7 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 | Tabela | `ui/table.tsx` | Rolagem horizontal no celular; cabeçalho em maiúsculas espaçadas |
 | Badge, Avatar | `ui/badge.tsx`, `ui/avatar.tsx` | Badge não quebra linha. Avatar: iniciais = 1ª letra/número da primeira e da última palavra; palavras sem letra nem número ("(DEV)" vira DEV, "-" e "&" são ignorados) |
 | Carregamento, vazio, erro | `feedback/states.tsx` | Estado vazio com ícone em quadrado amarelo-claro e anel |
+| Falha na atualização com dados na tela | `feedback/stale-data.tsx` | `StaleData` envolve a tela e `StaleNotice` mostra a faixa "Sem conexão"; diálogos e painéis já a trazem. A tela de erro é só para quando não há dados |
 | Toasts | `feedback/toaster.tsx` | `notify.success/error/info` |
 | Sidebar, cabeçalho, menu mobile | `layout/` | |
 | Cabeçalho de seção | `layout/section-header.tsx` | Título h2, descrição e selo/ação real à direita |

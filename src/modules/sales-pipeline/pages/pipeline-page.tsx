@@ -2,6 +2,7 @@ import { KanbanSquare, Plus, Settings2, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { notify } from "@/components/feedback/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -91,20 +92,26 @@ export function PipelinePage() {
   };
 
   const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
-  const error = stages.error ?? opportunities.error ?? directory.error ?? sources.error;
+  const queries = [stages, opportunities, directory, sources];
+  // Tela de erro só sem dados; com dados, uma falha na atualização vira faixa e nada se perde.
+  const missing = queries.find((q) => q.error && q.data === undefined);
+  const staleError = queries.find((q) => q.error)?.error;
+  const retry = () => queries.forEach((q) => q.refetch());
 
   if (loading) return <PipelineSkeleton />;
-  if (error) {
+  if (missing) {
     return (
-      <ErrorState title="Não foi possível carregar o funil" description={error.message}>
-        <Button variant="secondary" onClick={() => { stages.refetch(); opportunities.refetch(); directory.refetch(); sources.refetch(); }}>Tentar de novo</Button>
+      <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
+        <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
       </ErrorState>
     );
   }
   if (stageList.length === 0) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
 
   return (
+    <StaleData error={staleError} onRetry={retry}>
     <div className="flex flex-col gap-6">
+      <StaleNotice />
       <section className="animate-rise flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -171,6 +178,7 @@ export function PipelinePage() {
         }}
       />
     </div>
+    </StaleData>
   );
 }
 
