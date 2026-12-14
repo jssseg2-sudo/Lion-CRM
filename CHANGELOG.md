@@ -6,7 +6,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Adicionado
 
-- **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, ainda não aplicada no dev).
+- **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, aplicada só no dev).
 
 ### Corrigido
 

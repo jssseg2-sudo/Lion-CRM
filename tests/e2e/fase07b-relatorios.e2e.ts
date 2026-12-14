@@ -247,7 +247,7 @@ describe("gerente", () => {
       assert.ok(deals.lines[0].startsWith("Negócio;Cliente;Tipo de projeto;Etapa;Situação;Valor (R$);"));
       assert.equal(mine(deals.lines).length, 3);
       const won = deals.lines.find((l) => l.includes("Usina ganha"))!;
-      assert.ok(won.includes(";Ganho;1234567,89;") && won.endsWith("Sim;Sim;Não"), won);
+      assert.ok(won.includes(";Ganho;1234567,89;") && won.endsWith("Sim;Sim;Não;Vendas"), won); // Fase 08a: coluna "Funil" no fim
       assert.ok(deals.text.includes('"Preço; achou ""caro"" demais"'), "motivo com ; e aspas");
 
       const activities = await exported(page, /^Atividades/);

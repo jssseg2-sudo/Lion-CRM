@@ -126,9 +126,9 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261213150100_crm_done_activity_lock.sql` | Fase 06d: tarefa concluída de um negócio que passou não é alterada pelo antigo responsável (D38) |
 | `20261214090000_crm_reports.sql` | Fase 07a: funções `crm.report_*` dos Relatórios, só leitura, com o RLS de quem chama (D39, D42). Aplicada só no dev |
 | `20261214160000_crm_reports_same_for_everyone.sql` | Fase 07d (R1, D42): `crm.countable_activity_ids`, `crm.countable_activities` e nova `crm.report_tasks`, para o número de uma pessoa ser o mesmo visto por ela e pelo supervisor, no relatório, no Calendário e no CSV. Aplicada só no dev. Precisa estar no banco antes de publicar o app |
-| `20261214200000_crm_pipelines.sql` | Fase 08a: vários funis (`crm.pipelines`), ligação entre cards, funções de administração e de envio, relatórios por funil. **Ainda não aplicada no dev.** Aplicar só quando ninguém mais estiver usando o dev com o código antigo, que passaria a misturar as colunas dos cinco funis. Precisa estar no banco antes de publicar o app |
+| `20261214200000_crm_pipelines.sql` | Fase 08a: vários funis (`crm.pipelines`), ligação entre cards, funções de administração e de envio, relatórios por funil. Aplicada só no dev. Atenção: o código de antes da 08a, ligado a este banco, mistura as colunas dos cinco funis. Precisa estar no banco antes de publicar o app |
 
-Estado no `lion-crm-dev`: migrations 001–018 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 018 em 13 e 14/12/2026, pelo SQL Editor). Produção: nenhuma.
+Estado no `lion-crm-dev`: migrations 001–019 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 019 em 13 e 14/12/2026, pelo SQL Editor). Produção: nenhuma.
 
 A 013 não refaz o passado: tarefas que já tinham ficado com o vendedor antigo e linhas antigas do histórico não foram alteradas.
 
