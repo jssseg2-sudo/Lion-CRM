@@ -54,9 +54,6 @@ const newDeal = (user: User, title: string, extra: Record<string, unknown> = {})
   run<Deal>(user, "select * from crm.create_opportunity($1, null, $2, $3)",
     [A, JSON.stringify({ name: `Cliente ${title}`, client_type: "pf" }), JSON.stringify({ title, ...extra })]);
 
-const send = (user: User, dealId: string, pipelineId: string, owner: string | null = null) =>
-  run<Deal>(user, "select * from crm.enviar_para_outro_funil($1, $2, $3)", [dealId, pipelineId, owner]);
-
 let vendas: Pipeline;
 let projetos: Pipeline;
 
@@ -81,11 +78,11 @@ before(async () => {
 });
 
 describe("funis que já vêm prontos", () => {
-  test("Vendas, SDR, Projetos, Compras e Instalação, nessa ordem", async () => {
+  test("Vendas, SDR, Projetos, Compras, Instalação, Financeiro e Pós-venda, nessa ordem", async () => {
     const list = await rows<Pipeline>("select * from crm.pipelines where company_id = $1 order by position", [A]);
     assert.deepEqual(list.map((p) => [p.name, p.is_sales, p.is_active]), [
       ["Vendas", true, true], ["SDR", false, true], ["Projetos", false, true],
-      ["Compras", false, true], ["Instalação", false, true],
+      ["Compras", false, true], ["Instalação", false, true], ["Financeiro", false, true], ["Pós-venda", false, true],
     ]);
     assert.equal((await stages(vendas.id)).length, 9);
     for (const p of list.slice(1)) {
@@ -97,12 +94,12 @@ describe("funis que já vêm prontos", () => {
 
   test("rodar a configuração de novo não duplica nem recria funil apagado", async () => {
     await run("alice", "select crm.setup_company_defaults($1)", [A]);
-    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [A]), 5);
-    assert.equal(await count("select 1 from crm.pipeline_stages where company_id = $1", [A]), 25);
+    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [A]), 7);
+    assert.equal(await count("select 1 from crm.pipeline_stages where company_id = $1", [A]), 33);
     const sdr = await pipeline("SDR", B);
     await run("carla", "select crm.delete_pipeline($1)", [sdr.id]);
     await run("carla", "select crm.setup_company_defaults($1)", [B]);
-    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [B]), 4);
+    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [B]), 6);
   });
 });
 
@@ -166,7 +163,7 @@ describe("só o administrador mexe em funis e colunas", () => {
 
   test("todos da empresa enxergam os funis; a outra empresa não", async () => {
     for (const user of ["alice", "marta", "sara", "bruno"] as const) {
-      assert.equal(await as(user, () => count("select 1 from crm.pipelines")), 5, user);
+      assert.equal(await as(user, () => count("select 1 from crm.pipelines")), 7, user);
     }
     assert.equal(await as("carla", () => count("select 1 from crm.pipelines where company_id = $1", [A])), 0);
   });
@@ -174,15 +171,15 @@ describe("só o administrador mexe em funis e colunas", () => {
 
 describe("administrador: funis", () => {
   test("cria (já com 4 colunas), renomeia, reordena e registra no histórico", async () => {
-    const created = await run<Pipeline>("alice", "select * from crm.create_pipeline($1, '  Pós-venda ')", [A]);
-    assert.equal(created.name, "Pós-venda");
-    assert.equal(created.position, 6);
+    const created = await run<Pipeline>("alice", "select * from crm.create_pipeline($1, '  Obras ')", [A]);
+    assert.equal(created.name, "Obras");
+    assert.equal(created.position, 8);
     assert.deepEqual(await stageNames(created.id), ["A fazer", "Em andamento", "Concluído", "Perdido/Cancelado"]);
 
     await run("alice", "select crm.rename_pipeline($1, 'Garantia')", [created.id]);
     await run("alice", "select crm.reorder_pipelines($1, $2)", [A, [created.id, vendas.id]]);
     assert.deepEqual((await rows<Pipeline>("select name from crm.pipelines where company_id = $1 order by position", [A])).map((p) => p.name),
-      ["Garantia", "Vendas", "SDR", "Projetos", "Compras", "Instalação"]);
+      ["Garantia", "Vendas", "SDR", "Projetos", "Compras", "Instalação", "Financeiro", "Pós-venda"]);
 
     const log = await rows<{ action: string }>(
       "select action from crm.audit_log where entity_type = 'pipeline' and entity_id = $1", [created.id]);
@@ -200,7 +197,7 @@ describe("administrador: funis", () => {
     assert.match(await denied("alice", "select crm.create_pipeline($1, 'vendas')", [A]), /Já existe um funil/);
     assert.match(await denied("alice", "select crm.rename_pipeline($1, 'SDR')", [projetos.id]), /Já existe um funil/);
     assert.match(await denied("alice", "select crm.create_pipeline($1, '   ')", [A]), /check constraint/);
-    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [A]), 5);
+    assert.equal(await count("select 1 from crm.pipelines where company_id = $1", [A]), 7);
   });
 
   test("desativa e reativa; Vendas não pode ser desativado nem apagado", async () => {
@@ -355,107 +352,89 @@ describe("cards e funis", () => {
   });
 });
 
-describe("enviar para outro funil", () => {
-  test("o vendedor envia o card dele: nasce ligado, na 1ª coluna, e o original não muda", async () => {
-    const origem = await newDeal("bruno", "Usina do João", { estimated_value: "5000", project_type: "Residencial" });
-    const antes = await deal(origem.id);
-    const novo = await send("bruno", origem.id, projetos.id);
+describe("enviar para outro funil: passagem no mesmo card (migration 021)", () => {
+  type Passage = {
+    id: string; opportunity_id: string; pipeline_id: string; stage_id: string;
+    responsible_id: string | null; removed_at: string | null;
+  };
+  const open = (user: User, dealId: string, pipelineId: string, owner: string | null = null) =>
+    run<Passage>(user, "select * from crm.enviar_para_outro_funil($1, $2, $3)", [dealId, pipelineId, owner]);
+  const passages = (dealId: string) =>
+    rows<Passage>("select * from crm.card_passages where opportunity_id = $1 and removed_at is null", [dealId]);
+  const total = () => count("select 1 from crm.opportunities");
 
-    assert.equal(novo.pipeline_id, projetos.id);
-    assert.equal(novo.stage_id, (await stageByName(projetos.id, "A fazer")).id);
-    assert.equal(novo.client_id, origem.client_id);
-    assert.equal(novo.owner_id, U.bruno);
-    assert.equal(novo.title, "Usina do João");
-    assert.equal(novo.origin_opportunity_id, origem.id);
-    assert.equal(Number((await deal(novo.id)).estimated_value), 5000);
-    assert.deepEqual(await deal(origem.id), antes, "o original não muda");
-
-    const log = await one<{ description: string; actor_id: string; changes: { new_opportunity_id: string } }>(
-      "select description, actor_id, changes from crm.audit_log where entity_id = $1 and action = 'sent_to_pipeline'", [origem.id]);
-    assert.equal(log.description, 'Enviado para o funil "Projetos"');
-    assert.equal(log.actor_id, U.bruno);
-    assert.equal(log.changes.new_opportunity_id, novo.id);
-  });
-
-  test("o vendedor não envia card de colega nem troca o responsável", async () => {
-    const doBruno = await newDeal("bruno", "Só do Bruno");
-    const total = () => count("select 1 from crm.opportunities");
+  test("o vendedor envia o card dele: mesmo negócio, 1ª coluna, sem cópia", async () => {
+    const d = await newDeal("bruno", "Usina do João", { estimated_value: "5000" });
     const antes = await total();
-    assert.match(await denied("beto", "select crm.enviar_para_outro_funil($1, $2)", [doBruno.id, projetos.id]), /não encontrada/);
-    assert.match(await denied("bruno", "select crm.enviar_para_outro_funil($1, $2, $3)", [doBruno.id, projetos.id, U.beto]),
-      /passar um negócio para outra pessoa/);
-    assert.match(await denied("carla", "select crm.enviar_para_outro_funil($1, $2)", [doBruno.id, projetos.id]), /não encontrada/);
-    // Nem por escrita direta: ligar um card seu ao card de um colega.
-    assert.match(await denied("beto",
-      `insert into crm.opportunities (company_id, client_id, stage_id, title, origin_opportunity_id)
-       values ($1, $2, $3, 'espiar', $4)`, [A, doBruno.client_id, doBruno.stage_id, doBruno.id]),
-      /não encontrad/);
-    assert.equal(await total(), antes);
+    const antesDoCard = await deal(d.id);
+    const p = await open("bruno", d.id, projetos.id);
+    assert.equal(p.opportunity_id, d.id);
+    assert.equal(p.stage_id, (await stageByName(projetos.id, "A fazer")).id);
+    assert.equal(p.responsible_id, null, "Projetos tem papel do setor vazio: sem responsável");
+    assert.equal(await total(), antes, "nenhum card novo");
+    assert.deepEqual(await deal(d.id), antesDoCard, "o card não muda");
+    const log = await one<{ description: string; actor_id: string }>(
+      "select description, actor_id from crm.audit_log where entity_id = $1 and action = 'passage_opened'", [d.id]);
+    assert.deepEqual([log.description, log.actor_id], ['Aberto no funil "Projetos"', U.bruno]);
   });
 
-  test("gerente, supervisora e administrador podem trocar o responsável", async () => {
-    const origem = await newDeal("bruno", "Passa adiante");
-    // Um card por funil de destino: arquiva o enviado antes de enviar de novo.
-    const sendAndArchive = async (user: User, owner: string | null = null) => {
-      const novo = await send(user, origem.id, projetos.id, owner);
-      await db.query("update crm.opportunities set archived_at = now() where id = $1", [novo.id]);
-      return novo.owner_id;
-    };
+  test("repetir o envio não duplica, nem por outra pessoa; o funil atual devolve a passagem", async () => {
+    const d = await newDeal("bruno", "Sem repetir");
+    const [a, b, c] = [await open("bruno", d.id, projetos.id), await open("bruno", d.id, projetos.id),
+      await open("alice", d.id, projetos.id)];
+    assert.equal(b.id, a.id);
+    assert.equal(c.id, a.id);
+    assert.equal((await open("bruno", d.id, vendas.id)).pipeline_id, vendas.id);
+    assert.equal((await passages(d.id)).length, 2);
+    assert.match(await denied("alice",
+      `insert into crm.card_passages (company_id, opportunity_id, pipeline_id, stage_id) values ($1, $2, $3, $4)`,
+      [A, d.id, projetos.id, a.stage_id]), /permission denied/);
+  });
+
+  test("o vendedor não envia card de colega nem escolhe o responsável de outro setor", async () => {
+    const d = await newDeal("bruno", "Só do Bruno");
+    assert.match(await denied("beto", "select crm.enviar_para_outro_funil($1, $2)", [d.id, projetos.id]), /não encontrada/);
+    assert.match(await denied("carla", "select crm.enviar_para_outro_funil($1, $2)", [d.id, projetos.id]), /não encontrada/);
+    assert.match(await denied("bruno", "select crm.enviar_para_outro_funil($1, $2, $3)", [d.id, projetos.id, U.beto]),
+      /responsável de outro setor/);
+    assert.equal((await passages(d.id)).length, 1);
+  });
+
+  test("gerente, supervisora e administrador escolhem o responsável, que ocupa o papel do setor", async () => {
     for (const user of ["marta", "sara", "alice"] as const) {
-      assert.equal(await sendAndArchive(user, U.beto), U.beto, user);
-      assert.equal(await sendAndArchive(user), U.bruno, `${user} sem informar`);
+      const d = await newDeal("bruno", `Passa adiante ${user}`);
+      assert.equal((await open(user, d.id, projetos.id, U.beto)).responsible_id, U.beto, user);
+      assert.equal(await count(
+        `select 1 from crm.card_roles r join crm.card_role_types t on t.id = r.role_id
+          where r.opportunity_id = $1 and t.name = 'Projetista' and r.user_id = $2`, [d.id, U.beto]), 1);
     }
-    assert.match(await denied("marta", "select crm.enviar_para_outro_funil($1, $2, $3)", [origem.id, projetos.id, U.carla]),
+    const d = await newDeal("bruno", "De fora");
+    assert.match(await denied("marta", "select crm.enviar_para_outro_funil($1, $2, $3)", [d.id, projetos.id, U.carla]),
       /respons/i);
   });
 
   test("recusa destino inválido e card arquivado", async () => {
-    const origem = await newDeal("bruno", "Destinos");
+    const d = await newDeal("bruno", "Destinos");
     const sql = "select crm.enviar_para_outro_funil($1, $2)";
-    assert.match(await denied("bruno", sql, [origem.id, vendas.id]), /diferente do atual/);
-    assert.match(await denied("bruno", sql, [origem.id, (await pipeline("Vendas", B)).id]), /não encontrado ou desativado/);
+    assert.match(await denied("bruno", sql, [d.id, (await pipeline("Vendas", B)).id]), /não encontrado ou desativado/);
     const sdr = await pipeline("SDR");
     await run("alice", "select crm.set_pipeline_active($1, false)", [sdr.id]);
-    assert.match(await denied("bruno", sql, [origem.id, sdr.id]), /não encontrado ou desativado/);
+    assert.match(await denied("bruno", sql, [d.id, sdr.id]), /não encontrado ou desativado/);
     await run("alice", "select crm.set_pipeline_active($1, true)", [sdr.id]);
-    await db.query("update crm.clients set archived_at = now() where id = $1", [origem.client_id]);
-    assert.match(await denied("alice", sql, [origem.id, projetos.id]), /Cliente arquivado/);
-    await db.query("update crm.clients set archived_at = null where id = $1", [origem.client_id]);
-    await db.query("update crm.opportunities set archived_at = now() where id = $1", [origem.id]);
-    assert.match(await denied("alice", sql, [origem.id, projetos.id]), /arquivada/);
+    await db.query("update crm.clients set archived_at = now() where id = $1", [d.client_id]);
+    assert.match(await denied("alice", sql, [d.id, projetos.id]), /Cliente arquivado/);
+    await db.query("update crm.clients set archived_at = null where id = $1", [d.client_id]);
+    await db.query("update crm.opportunities set archived_at = now() where id = $1", [d.id]);
+    assert.match(await denied("alice", sql, [d.id, projetos.id]), /arquivada/);
   });
 
-  test("o mesmo card não vai duas vezes ao mesmo funil, até arquivar o que está lá", async () => {
-    const origem = await newDeal("bruno", "Sem repetir");
-    const sql = "select crm.enviar_para_outro_funil($1, $2)";
-    // Vai para o Beto: o Bruno deixa de ver o card de destino e mesmo assim não repete.
-    const novo = await send("sara", origem.id, projetos.id, U.beto);
-    assert.match(await denied("bruno", sql, [origem.id, projetos.id]), /já foi enviado para esse funil/);
-    assert.match(await denied("alice", sql, [origem.id, projetos.id]), /já foi enviado para esse funil/);
-    // Gravação direta também não passa.
-    assert.match(await denied("alice",
-      `insert into crm.opportunities (company_id, client_id, stage_id, title, origin_opportunity_id)
-       values ($1, $2, $3, 'repetido', $4)`, [A, origem.client_id, novo.stage_id, origem.id]),
-      /opportunities_sent_once_key/);
-    await send("bruno", origem.id, (await pipeline("Compras")).id); // outro funil pode
-    await db.query("update crm.opportunities set archived_at = now() where id = $1", [novo.id]);
-    await send("bruno", origem.id, projetos.id);
-    assert.equal(await count("select 1 from crm.opportunities where origin_opportunity_id = $1 and pipeline_id = $2",
-      [origem.id, projetos.id]), 2, "um arquivado e um novo");
-  });
-
-  test("a ligação entre os cards não pode ser trocada depois", async () => {
-    const origem = await newDeal("bruno", "Ligação");
+  test("a ligação antiga entre cards não pode ser criada nem trocada pela API", async () => {
+    const d = await newDeal("bruno", "Ligação");
     const outro = await newDeal("bruno", "Outro cliente");
-    const novo = await send("bruno", origem.id, projetos.id);
-    assert.match(await denied("alice", "update crm.opportunities set origin_opportunity_id = null where id = $1", [novo.id]),
+    assert.match(await denied("alice", "update crm.opportunities set origin_opportunity_id = $2 where id = $1", [outro.id, d.id]),
       /não pode ser alterada/);
-    assert.match(await denied("alice", "update crm.opportunities set origin_opportunity_id = $2 where id = $1", [outro.id, origem.id]),
+    assert.match(await denied("alice", "update crm.opportunities set merged_into_id = $2 where id = $1", [outro.id, d.id]),
       /não pode ser alterada/);
-    assert.match(await denied("alice",
-      `insert into crm.opportunities (company_id, client_id, stage_id, title, origin_opportunity_id)
-       values ($1, $2, $3, 'outro cliente', $4)`, [A, outro.client_id, outro.stage_id, origem.id]),
-      /mesmo cliente/);
   });
 });
 
@@ -464,8 +443,10 @@ describe("regras e relatórios por funil", () => {
   const overview = (user: User, pipelineId: string | null) => run<{ r: Overview }>(user,
     "select crm.report_overview($1, '2000-01-01', '2100-12-31', p_pipeline_id => $2) as r", [A, pipelineId]).then((x) => x.r);
   const openIn = (pipelineId: string) => count(
-    `select 1 from crm.opportunities o join crm.pipeline_stages s on s.id = o.stage_id
-      where o.pipeline_id = $1 and s.stage_type = 'open' and o.archived_at is null`, [pipelineId]);
+    `select 1 from crm.card_passages t
+      join crm.opportunities o on o.id = t.opportunity_id
+      join crm.pipeline_stages s on s.id = t.stage_id
+      where t.pipeline_id = $1 and t.removed_at is null and s.stage_type = 'open' and o.archived_at is null`, [pipelineId]);
 
   test("cada filtro conta só o seu funil, e o padrão é Vendas", async () => {
     const [v, p] = [await openIn(vendas.id), await openIn(projetos.id)];
@@ -479,6 +460,7 @@ describe("regras e relatórios por funil", () => {
     await db.exec("alter table crm.opportunities disable trigger user");
     await db.exec("update crm.opportunities set last_movement_at = now() - interval '5 days'");
     await db.exec("alter table crm.opportunities enable trigger user");
+    await db.exec("update crm.card_passages set last_movement_at = now() - interval '5 days'");
 
     await run("marta", "select crm.set_pipeline_stalled_days($1, 3)", [projetos.id]); // gerente pode: é regra do funil
     const p = await overview("alice", projetos.id);

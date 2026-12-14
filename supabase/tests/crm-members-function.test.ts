@@ -188,7 +188,7 @@ describe("criar membro", () => {
     assert.equal(r.body.temporaryPassword, undefined);
     assert.equal(passwords.length, used);
     assert.equal((await one<{ p: string }>("select encrypted_password as p from auth.users where id = $1", [U.davi])).p, hash("senha-de-davi"));
-    assert.equal(await rowsSeenBy(U.davi), 25);
+    assert.equal(await rowsSeenBy(U.davi), 33);
   });
 
   test("conta com e-mail nunca confirmado: 409 email_not_confirmed, sem vincular", async () => {
@@ -216,7 +216,7 @@ describe("criar membro", () => {
     // a pessoa troca a senha e libera o acesso
     await db.query("update auth.users set encrypted_password = $2 where id = $1", [created.userId, hash("escolhida-por-ela")]);
     await asUser(db, { sub: created.userId }, () => db.query("select crm.complete_password_change()"));
-    assert.equal(await rowsSeenBy(created.userId!), 25);
+    assert.equal(await rowsSeenBy(created.userId!), 33);
 
     const r = await call("marta", { action: "reset_password", memberId: created.memberId });
     assert.equal(r.http, 200);

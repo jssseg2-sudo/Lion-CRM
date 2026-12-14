@@ -31,10 +31,10 @@ async function readAll<T>(page: (first: number, last: number) => Page): Promise<
 /** "Entre início e fim" para um `or` de mais de uma data. */
 const between = (column: string, start: string, end: string) => `and(${column}.gte."${start}",${column}.lt."${end}")`;
 
+// crm.card_board: a passagem do card no funil. "Responsável" é o desse funil.
 const DEAL_COLUMNS =
-  "title, project_type, estimated_value, owner_id, lead_source_id, expected_close_date, created_at, won_at, lost_at, " +
-  "lost_reason, stage:pipeline_stages!opportunities_stage_fk(name, stage_type), " +
-  "client:clients!opportunities_client_fk(name, city, state), pipeline:pipelines!opportunities_pipeline_fk(name)";
+  "title, project_type, estimated_value, owner_id:responsible_id, lead_source_id, expected_close_date, created_at, won_at, lost_at, " +
+  "lost_reason, stage:board_stage(name, stage_type), client:board_client(name, city, state), pipeline:board_pipeline(name)";
 
 /** O funil do relatório: o escolhido ou "Vendas", o mesmo padrão de report_overview. */
 async function reportPipeline(query: ReportQuery, db: CrmDb) {
@@ -51,9 +51,11 @@ export async function fetchExportDeals(query: ReportQuery, db: CrmDb = crmDb()) 
   const { start, end } = periodBounds(query.from, query.to);
   const dates = ["created_at", "won_at", "lost_at"].map((c) => between(c, start, end)).join(",");
   return readAll<DealRow>((first, last) => {
-    let q = db.from("opportunities").select(DEAL_COLUMNS, { count: "exact" })
-      .eq("company_id", query.companyId).eq("pipeline_id", pipelineId).is("archived_at", null).or(dates);
-    if (query.ownerId) q = q.eq("owner_id", query.ownerId);
+    // counts_for_me: o vendedor baixa o que é dele, como nos números da tela.
+    let q = db.from("card_board").select(DEAL_COLUMNS, { count: "exact" })
+      .eq("company_id", query.companyId).eq("pipeline_id", pipelineId).is("archived_at", null).is("removed_at", null)
+      .eq("counts_for_me", true).or(dates);
+    if (query.ownerId) q = q.eq("responsible_id", query.ownerId);
     if (query.sourceId) q = q.eq("lead_source_id", query.sourceId);
     if (query.stageId) q = q.eq("stage_id", query.stageId);
     return q.order("created_at").order("id").range(first, last);
@@ -78,7 +80,7 @@ export function fetchExportClients(query: Pick<ReportQuery, "companyId" | "sourc
 const ACTIVITY_COLUMNS =
   "id, activity_type, title, description, due_at, completed_at, owner_id, " +
   "client:clients!activities_client_fk(name, archived_at), " +
-  "opportunity:opportunities!activities_opportunity_fk(title, archived_at, lead_source_id, stage_id, " +
+  "opportunity:opportunities!activities_opportunity_fk(title, archived_at, lead_source_id, " +
   "client:clients!opportunities_client_fk(name, archived_at))";
 
 /**

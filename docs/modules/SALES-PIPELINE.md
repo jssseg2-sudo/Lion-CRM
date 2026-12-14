@@ -141,6 +141,39 @@ Histórico: o card de origem ganha a linha `action = 'sent_to_pipeline'`, com a 
 
 Códigos (`PipelineError.hint`): `has_cards`, `sales_pipeline`, `pipeline_columns`, `cross_pipeline`, `pipeline_inactive`, `duplicate_name`, `transfer_not_allowed`.
 
+## Card único em vários funis (Fase 08.1, migration 021)
+
+Substitui a cópia de card da Fase 08. Um negócio (um cliente, um título, um valor, um histórico) tem uma **passagem** por funil, cada uma com a sua etapa, o seu responsável e as suas datas. As telas da 08.1b ainda não usam isto.
+
+### Regras (garantidas no banco)
+
+- No máximo 1 passagem ativa por card e funil; enviar de novo, ou repetir o mesmo ganho, não duplica.
+- O funil em que o card nasceu é o de origem: a passagem dele espelha o card e não pode ser retirada (arquive o card).
+- **Sequência:** chegou à coluna de ganho (ou à coluna escolhida) do funil A, abre nos funis B, C…, na 1ª coluna aberta. Padrão: SDR → Vendas; Vendas → Financeiro, Projetos, Compras e Instalação; Instalação → Pós-venda. Laço e funil desativado são recusados.
+- **Papéis:** 1 pessoa por papel em cada card. Se o funil tem "papel do setor", o responsável da passagem é quem ocupa o papel; papel vazio = passagem sem responsável. Funil sem papel do setor fica com o dono.
+- **Quem vê:** o dono, quem tem papel no card, o responsável de qualquer passagem e a gestão. Quem vê o card vê tudo dele.
+- **Quem move:** o responsável daquela passagem e supervisor para cima.
+- **Quem distribui** papéis e responsáveis: supervisor, gerente e administrador. Sequência, lista de papéis e papel do setor: só administrador.
+- **Números:** cada funil conta as suas passagens. "Vendas" é o padrão dos Relatórios; o vendedor soma só as passagens em que é o responsável.
+- **Cópias antigas:** viraram passagens do card de origem (atividades e observações foram junto). A cópia fica arquivada, com `merged_into_id`.
+
+### Serviços para as telas
+
+| Serviço | Uso |
+|---|---|
+| `fetchOpportunities(empresa, funil)` | Kanban de um funil (lê a visão `crm.card_board`): além dos campos de antes, `passage_id`, `home_pipeline_id`, `responsible_id`, `other_pipeline_ids` |
+| `sendToPipeline(card, funil, responsável?)` | Abre a passagem. O `id` devolvido é o **da passagem**, não o de um card novo |
+| `card-service.ts`: `fetchCardPassages`, `setPassageResponsible`, `removePassage` | Bloco "Onde está" |
+| `fetchCardRoleTypes`, `fetchCardRoles`, `setCardRole` | Bloco "Responsáveis" |
+| `createCardRole`, `renameCardRole`, `setCardRoleActive`, `setPipelineSectorRole` | Configuração de papéis (admin) |
+| `fetchSequenceRules`, `createSequenceRule(de, para, coluna?)`, `updateSequenceRule`, `deleteSequenceRule` | Configuração da sequência (admin) |
+| `fetchCardTimeline(card, { types, pipelineId })` | Linha do tempo com filtros |
+| `addNote(empresa, card, cliente, texto, funil?)`, `addActivity({ ..., pipelineId })` | Sem funil, vale o de origem do card |
+
+`fetchCardLinks` continua só para o que sobrou de cópia não unida; para cards novos devolve vazio.
+
+Erros (`PipelineError.hint`): `not_responsible`, `transfer_not_allowed`, `stage_conflict`, `cross_pipeline`, `not_in_pipeline`, `pipeline_inactive`, `sequence_loop`, `home_passage`, `merged_card`, `role_inactive`, `role_in_use`, `owner_role`, `duplicate_name`, `has_cards`, `sales_pipeline`.
+
 ## Histórico de alterações
 
 | Data | Alteração |

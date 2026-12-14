@@ -77,7 +77,7 @@ before(async () => {
 
 describe("acesso sem public.user_companies", () => {
   test("membro ativo entra mesmo sem vínculo no Lion Systems", async () => {
-    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 25);
+    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 33);
     const me = await as("bruno", () => rows<{ company_name: string; full_name: string; commercial_role: string }>(
       "select company_name, full_name, commercial_role from crm.my_memberships()"));
     assert.deepEqual(me, [{ company_name: "Empresa A", full_name: "bruno", commercial_role: "seller" }]);
@@ -324,7 +324,7 @@ describe("senha provisória", () => {
   test("depois de trocar a senha no Auth, a própria pessoa libera o acesso", async () => {
     await db.query("update auth.users set encrypted_password = 'hash-escolhido' where id = $1", [U.nina]);
     assert.equal((await as("nina", () => one<{ ok: boolean }>("select crm.complete_password_change() as ok"))).ok, true);
-    assert.equal(await as("nina", () => count("select 1 from crm.pipeline_stages")), 25);
+    assert.equal(await as("nina", () => count("select 1 from crm.pipeline_stages")), 33);
     assert.equal((await as("nina", () => one<{ ok: boolean }>("select crm.complete_password_change() as ok"))).ok, false);
   });
 });

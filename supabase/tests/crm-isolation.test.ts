@@ -156,7 +156,7 @@ describe("1. usuário autorizado acessa os dados da própria empresa", () => {
          values ($1, $2, $3, $4, 'Usina 10 kWp', 45000)`, [COMPANY_A, clientA, stageLead, U.bruno]);
       assert.equal(await count("select 1 from crm.clients"), 1);
       assert.equal(await count("select 1 from crm.opportunities"), 1);
-      assert.equal(await count("select 1 from crm.pipeline_stages"), 25);
+      assert.equal(await count("select 1 from crm.pipeline_stages"), 33);
     });
   });
 
@@ -299,7 +299,7 @@ describe("6. usuários inativos não operam no CRM", () => {
   // Fase 05.1: o acesso vale por crm.members; public.user_companies não é mais exigido.
   test("fabio (vínculo inativo no Lion-systems, membro ativo no CRM) entra no CRM", async () => {
     await as("fabio", async () => {
-      assert.equal(await count("select 1 from crm.pipeline_stages"), 25);
+      assert.equal(await count("select 1 from crm.pipeline_stages"), 33);
       assert.equal(await count("select 1 from crm.clients"), 0, "vendedor não vê cliente de outra pessoa");
     });
   });

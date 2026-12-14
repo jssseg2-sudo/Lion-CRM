@@ -39,7 +39,8 @@ const row = (extra: Record<string, unknown> = {}) => ({
   id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-15T12:00:00+00:00", completed_at: null,
   owner_id: "u1", opportunity_id: "o1", client_id: "c1",
   client: { name: "Cliente" },
-  opportunity: { title: "Obra", client: { id: "c1", name: "Cliente" }, pipeline: { name: "Vendas" } },
+  pipeline: { name: "Vendas" },
+  opportunity: { title: "Obra", client: { id: "c1", name: "Cliente" } },
   ...extra,
 });
 const team = { data: [{ user_id: "u1", full_name: "  Bruna  ", email: "x@exemplo.test" }] };

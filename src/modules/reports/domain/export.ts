@@ -61,7 +61,6 @@ export type ActivityRow = {
     title: string;
     archived_at: string | null;
     lead_source_id: string | null;
-    stage_id: string;
     client: ClientRef | null;
   } | null;
 };
@@ -133,14 +132,14 @@ export type ActivityFilter = { sourceId?: string | null; stageId?: string | null
 
 /**
  * Atividades marcadas ou concluídas no período. Seguem a regra dos números:
- * negócio ou cliente arquivado fica de fora e, com filtro de origem ou etapa,
- * atividade sem negócio não entra.
+ * negócio ou cliente arquivado fica de fora e, com filtro de origem, atividade
+ * sem negócio não entra. A etapa é filtrada só no banco: ela é a da passagem do
+ * card no funil, que esta linha não traz.
  */
 export function activitiesTable(rows: ActivityRow[], filter: ActivityFilter, team: Names, now: Date): CsvTable {
   const shown = rows.filter((a) =>
     !a.client?.archived_at && !a.opportunity?.archived_at && !a.opportunity?.client?.archived_at
-    && (!filter.sourceId || a.opportunity?.lead_source_id === filter.sourceId)
-    && (!filter.stageId || a.opportunity?.stage_id === filter.stageId));
+    && (!filter.sourceId || a.opportunity?.lead_source_id === filter.sourceId));
   return {
     headers: ["Atividade", "Tipo", "Marcada para", "Concluída em", "Situação", "Responsável", "Cliente", "Negócio", "Descrição"],
     rows: shown.map((a) => [

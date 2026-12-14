@@ -101,7 +101,8 @@ test("atividades: arquivados de fora, filtro de origem ou etapa exige negócio, 
   assert.deepEqual(all.rows.map((r) => [r[0], r[4]]), [["atrasada", "Atrasada"], ["pendente", "Pendente"], ["feita", "Concluída"]]);
   assert.equal(all.rows[0][1], "Ligação");
   assert.deepEqual(activitiesTable(rows, { sourceId: "s1" }, team, now).rows.map((r) => r[0]), ["pendente", "feita"]);
-  assert.deepEqual(activitiesTable(rows, { stageId: "outra" }, team, now).rows, []);
+  // A etapa é da passagem do card no funil: quem filtra é o banco (countable_activities).
+  assert.equal(activitiesTable(rows, { stageId: "outra" }, team, now).rows.length, all.rows.length);
 });
 
 test("vendedores: conversão em %, valor com vírgula e linha sem responsável", () => {
@@ -136,7 +137,9 @@ test("leitura em páginas até acabar, com o período de Fortaleza e os filtros"
   const db = { from: (table: string) => (builder().from as (t: string) => unknown)(table) } as never;
   const rows = await fetchExportDeals({ companyId: "c", from: "2026-12-01", to: "2026-12-31", ownerId: "u1" }, db);
   assert.equal(rows.length, total);
-  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "owner_id" && value === "u1"));
+  assert.ok(calls.some(([n, column]) => n === "from" && column === "card_board"));
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "responsible_id" && value === "u1"));
+  assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "counts_for_me" && value === true));
   assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "is_sales" && value === true), "acha o funil Vendas");
   assert.ok(calls.some(([n, column, value]) => n === "eq" && column === "pipeline_id" && value === "vendas"));
 

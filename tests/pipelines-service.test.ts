@@ -35,7 +35,7 @@ const sales = (q: Call[]) => (q[0][1] === "pipelines" ? { data: { id: "vendas" }
 test("sem funil informado, colunas e cards são os de Vendas", async () => {
   for (const [table, load] of [
     ["pipeline_stages", (db: Db) => fetchStages("c", undefined, {}, db)],
-    ["opportunities", (db: Db) => fetchOpportunities("c", undefined, db)],
+    ["card_board", (db: Db) => fetchOpportunities("c", undefined, db)],
   ] as const) {
     const { db, queries } = fakeDb(sales);
     await load(db);
