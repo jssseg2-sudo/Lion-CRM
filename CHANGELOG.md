@@ -6,6 +6,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 07d — Relatórios iguais para todos (R1 do QA):** atividade em negócio ou cliente arquivado de um colega deixa de contar também para o responsável por ela, e os filtros de origem e etapa dão o mesmo número ao vendedor e ao supervisor (migration 018, só no dev).
 - **Fase 06g — Nova oportunidade no celular (G1):** nome de cliente longo não faz mais o diálogo rolar para o lado nem cortar campos.
 - **Fase 06g — Regras do funil sem internet (G2):** o aviso de erro sai na hora e "Salvar regras" e "Voltar ao padrão" liberam junto, em vez de ficar em "Salvando…" por cerca de 16 s.
 - **Fase 06f — sinal que cai com a tela aberta (O1 do QA):** se a atualização falha com os dados já na tela (Funil, painel do negócio, Clientes, ficha, Membros, Calendário e Regras do funil), nada some: o que estava sendo digitado continua e aparece a faixa "Sem conexão", também dentro de diálogos e painéis. A tela de erro fica para quando não há dados.

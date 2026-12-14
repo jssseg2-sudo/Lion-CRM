@@ -124,10 +124,10 @@ function check(raw: Raw, f: Filter, viewer: string | null) {
   const lost = (d: Row) => type(d) === "lost" && inside(d.lost_at);
   const open = deals.filter((d) => type(d) === "open");
 
-  const goneClients = new Set(raw.clients.filter((c) => c.archived_at
-    && (!viewer || c.created_by === viewer || seenDeals.some((d) => d.client_id === c.id))).map((c) => c.id));
-  const goneDeals = new Set(seenDeals.filter((d) => d.archived_at || goneClients.has(d.client_id)).map((d) => d.id));
-  const matching = new Set(seenDeals.filter((d) => (!f.source || d.lead_source_id === f.source) && (!f.stage || d.stage_id === f.stage)).map((d) => d.id));
+  // Atividades: arquivado, origem e etapa valem pelo negócio real, mesmo o que a pessoa não vê (07d).
+  const goneClients = new Set(raw.clients.filter((c) => c.archived_at).map((c) => c.id));
+  const goneDeals = new Set(raw.deals.filter((d) => d.archived_at || goneClients.has(d.client_id)).map((d) => d.id));
+  const matching = new Set(raw.deals.filter((d) => (!f.source || d.lead_source_id === f.source) && (!f.stage || d.stage_id === f.stage)).map((d) => d.id));
   const tasks = raw.activities.filter((a) => (!viewer || a.owner_id === viewer)
     && !goneDeals.has(a.opportunity_id) && !goneClients.has(a.client_id)
     && (!f.owner || a.owner_id === f.owner) && ((!f.source && !f.stage) || matching.has(a.opportunity_id)));
@@ -476,7 +476,7 @@ describe("CSV", () => {
 
 /** D42: atividade de negócio arquivado não conta. Vale também quando o dono da atividade não é o do negócio. */
 describe("negócio arquivado de outra pessoa", () => {
-  test("atividade do v1 num negócio arquivado do v2: vendedor e supervisor veem o mesmo número", { todo: "R1 (Baixo): ver docs/relatorios/FASE-07.md" }, async () => {
+  test("atividade do v1 num negócio arquivado do v2: vendedor e supervisor veem o mesmo número", async () => {
     const before1 = (await report(supervisor, { ...month, owner: v1.id })).now.overdue_count;
     await activity(supervisor, v1.id, dV2Gone, "no negocio do v2", new Date(Date.now() - 7_200_000).toISOString());
     const archived = await crm(admin).from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", dV2Gone.id);

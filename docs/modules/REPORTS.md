@@ -27,6 +27,7 @@ Indicadores e exportações com dados reais do banco para controle semanal e men
 - Atrasada = atividade não concluída com data antes de agora
 - Período em dias de Fortaleza; a semana vai de domingo a sábado, como no Calendário
 - Negócio arquivado fica de fora (como no Funil); atividade de negócio ou cliente arquivado também (como no Calendário)
+- **Quem consulta não muda o número (D42, migration 018):** vale o negócio e o cliente reais da atividade, mesmo que o responsável por ela não os enxergue. Atividade em negócio ou cliente arquivado não conta para ninguém (atrasadas e concluídas), e o filtro de origem ou etapa usa o negócio real
 - Novos, ganhos e perdidos contam para o responsável atual do negócio; atividades, para o responsável da atividade
 - O filtro de etapa é a etapa atual do negócio; com filtro de origem ou etapa, atividade sem negócio não entra
 - Vendedor só soma o que é dele (RLS) e recebe só a própria linha na tabela
@@ -35,6 +36,8 @@ Indicadores e exportações com dados reais do banco para controle semanal e men
 ## Estrutura de dados
 
 Funções `crm.report_*` (migration 017), todas `SECURITY INVOKER`. Detalhes em [DATABASE.md](../DATABASE.md).
+
+A migration 018 acrescenta `crm.countable_activity_ids` (`SECURITY DEFINER`), que responde quais atividades contam olhando o negócio real. Só devolve ids de atividades que quem chama já pode ver.
 
 A tela chama uma vez só, pelo serviço `services/report-service.ts`:
 
@@ -93,6 +96,7 @@ Funil, Clientes, Calendário.
 ## Pendências
 
 - 07c: conferência do QA
+- Calendário e CSV de atividades ainda filtram pelo que a pessoa enxerga: o vendedor vê, nessas duas listas, a atividade de negócio ou cliente arquivado de um colega (o supervisor não)
 - Com muitos registros, o relatório custa cerca de 5 vezes o carregamento do Funil (o RLS é conferido linha a linha)
 
 ## Histórico de alterações
@@ -102,3 +106,4 @@ Funil, Clientes, Calendário.
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-13 | Fase 07a: funções de resumo, por vendedor e de motivos de perda (migration 017, só no dev). |
 | 2026-12-14 | Fase 07b: tela `/relatorios`, filtros e 4 planilhas CSV. |
+| 2026-12-14 | Fase 07d (R1): os números de uma pessoa são iguais para ela e para o supervisor (migration 018, só no dev). |

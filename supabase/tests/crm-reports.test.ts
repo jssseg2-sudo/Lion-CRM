@@ -7,7 +7,7 @@
  * As datas de criação, ganho e perda são gravadas com os gatilhos desligados,
  * porque no uso normal quem as preenche é o banco.
  */
-import { before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { PGlite } from "@electric-sql/pglite";
 import type { Report } from "../../src/modules/reports/types.ts";
@@ -291,6 +291,90 @@ describe("filtros, período e configuração", () => {
     } finally {
       await db.query("delete from crm.company_settings where company_id = $1", [A]);
     }
+  });
+});
+
+/**
+ * R1 do QA (07c): o número de uma pessoa é o mesmo visto por ela e por quem vê
+ * tudo, mesmo quando a atividade está num negócio que ela não enxerga (D42).
+ */
+describe("atividade em negócio ou cliente de um colega", () => {
+  const added: string[] = [];
+  const archive = (table: "opportunities" | "clients", id: string, on: boolean) =>
+    db.query(`update crm.${table} set archived_at = ${on ? "now()" : "null"} where id = $1`, [id]);
+  const numbers = async (user: User, f: Filters = {}) => {
+    const r = await overview(user, { owner: U.bruno, ...f });
+    return [r.now.overdue_count, r.in_period.done_count, r.sellers[0]?.overdue_count ?? 0];
+  };
+  /** O mesmo pedido pelos três caminhos: o próprio vendedor, a supervisora e o admin. */
+  const sameForAll = async (expected: number[], f: Filters = {}) => {
+    for (const user of ["bruno", "sara", "alice"] as const) assert.deepEqual(await numbers(user, f), expected, user);
+  };
+
+  test("o caso do QA: a atividade no negócio arquivado do colega não conta para ninguém (antes: 3 contra 2)", async () => {
+    const colega = await deal(U.beto, "negotiation", 10, { archived: true });
+    added.push(colega.id);
+    await triggers("disable");
+    try {
+      await task(U.bruno, colega, "2026-03-03T09:00:00-03:00");
+    } finally {
+      await triggers("enable");
+    }
+    await sameForAll([2, 1, 2]);
+    await db.query("delete from crm.activities where opportunity_id = $1", [colega.id]);
+  });
+
+  test("negócio arquivado, cliente arquivado e filtros: todos veem o mesmo", async () => {
+    // Bruno parte de 2 atrasadas e 1 concluída no período.
+    await sameForAll([2, 1, 2]);
+    const colega = await deal(U.beto, "negotiation", 10, { source: sources.WhatsApp });
+    const soCliente = await deal(U.beto, "negotiation", 10);
+    await triggers("disable");
+    try {
+      await task(U.bruno, colega, "2026-03-01T09:00:00-03:00");                                  // atrasada
+      await task(U.bruno, colega, "2026-11-12T09:00:00-03:00", "2026-11-12T10:00:00-03:00");     // concluída
+      await task(U.bruno, { client: soCliente.client }, "2026-03-02T09:00:00-03:00");            // atrasada, só cliente
+    } finally {
+      await triggers("enable");
+    }
+    added.push(colega.id, soCliente.id);
+
+    // Em aberto: contam para o Bruno, e a origem e a etapa do negócio do colega valem para todos.
+    await sameForAll([4, 2, 4]);
+    await sameForAll([1, 1, 1], { source: sources.WhatsApp });
+    await sameForAll([1, 1, 1], { stage: stages.negotiation });
+
+    // Arquivados: era aqui que dava 3 para o vendedor contra 2 para a supervisora.
+    await triggers("disable");
+    try {
+      await archive("opportunities", colega.id, true);
+      await sameForAll([3, 1, 3]);
+      await archive("clients", soCliente.client, true);
+      await sameForAll([2, 1, 2]);
+    } finally {
+      await triggers("enable");
+    }
+  });
+
+  test("a pergunta nova só devolve atividade que a pessoa já enxerga", async () => {
+    const ids = (user: User, company = A) => as(user, async () =>
+      (await rows<{ id: string }>("select crm.countable_activity_ids($1, null, null) as id", [company])).map((x) => x.id));
+    const owners = async (list: string[]) =>
+      [...new Set((await rows<{ owner_id: string }>("select owner_id from crm.activities where id = any($1)", [list])).map((x) => x.owner_id))];
+    assert.deepEqual(await owners(await ids("bruno")), [U.bruno]);
+    assert.ok((await ids("sara")).length > (await ids("bruno")).length);
+    for (const user of ["carla", "nina"] as const) assert.deepEqual(await ids(user), [], user);
+    const anon = await errorOf(asUser(db, null, () => rows("select crm.countable_activity_ids($1, null, null)", [A]), "anon"));
+    assert.match(anon ?? "", /permission denied/);
+  });
+
+  after(async () => {
+    await triggers("disable");
+    for (const id of added) {
+      await db.query("delete from crm.activities where opportunity_id = $1 or client_id = (select client_id from crm.opportunities where id = $1)", [id]);
+      await db.query("delete from crm.opportunities where id = $1", [id]);
+    }
+    await triggers("enable");
   });
 });
 

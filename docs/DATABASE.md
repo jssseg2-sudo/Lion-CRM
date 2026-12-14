@@ -45,6 +45,7 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.delete_client(cliente)` | Exclui cliente sem oportunidades (e as observações/atividades só dele); recusa com `PT409` se houver oportunidade | admin comercial (INVOKER) |
 | `crm.company_directory(empresa)` | Membros da empresa com nome (de `crm.members`), foto e cargo (inclui inativos, marcados). **E-mail só para admin comercial** (os demais recebem `NULL`) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
 | `crm.report_overview(empresa, de, até, vendedor?, origem?, etapa?)` | Tela de Relatórios numa chamada: números de agora, do período, por vendedor e motivos de perda (junta `report_summary`, `report_sellers` e `report_loss_reasons`) | authenticated membro ativo; soma só o que o RLS deixa ver (INVOKER) |
+| `crm.countable_activity_ids(empresa, origem?, etapa?)` | Ids das atividades que entram nos relatórios, pelo negócio e cliente reais (arquivados ficam de fora); só as que quem chama pode ver | authenticated membro ativo (DEFINER) |
 | `crm.list_company_members(empresa)` | Membros (ativos e inativos): `member_id`, `user_id`, `full_name`, `email`, `commercial_role`, `job_title`, `is_active`, `has_access`, datas, `must_change_password`, `can_manage`, `can_reset_password`. E-mail e flag de senha só para quem pode gerenciar aquele cargo | membro ativo da empresa (DEFINER) |
 | `crm.my_memberships()` | Fase 05.1. Vínculos do usuário logado com nome da empresa. Funciona com troca de senha pendente | authenticated (DEFINER) |
 | `crm.complete_password_change()` | Fase 05.1. A própria pessoa limpa a flag depois de trocar a senha no Auth. `false` se não havia troca pendente; `PT409` `password_unchanged` se a senha é a mesma | authenticated (DEFINER) |
@@ -119,8 +120,9 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261213150000_crm_date_ranges.sql` | Fase 06d: datas de 2000 a 2100 em `activities` (`due_at`, `completed_at`), `opportunities` (`next_activity_at`, `created_at`, `expected_close_date`), `notes.created_at` e `clients` (`created_at`, `updated_at`, `archived_at`); corrige antes o que estiver fora |
 | `20261213150100_crm_done_activity_lock.sql` | Fase 06d: tarefa concluída de um negócio que passou não é alterada pelo antigo responsável (D38) |
 | `20261214090000_crm_reports.sql` | Fase 07a: funções `crm.report_*` dos Relatórios, só leitura, com o RLS de quem chama (D39, D42). Aplicada só no dev |
+| `20261214160000_crm_reports_same_for_everyone.sql` | Fase 07d (R1, D42): `crm.countable_activity_ids` e nova `crm.report_tasks`, para o número de uma pessoa ser o mesmo visto por ela e pelo supervisor. Aplicada só no dev |
 
-Estado no `lion-crm-dev`: migrations 001–013 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026 pelo SQL Editor; `test:remote` 45/45). Produção: nenhuma.
+Estado no `lion-crm-dev`: migrations 001–018 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 018 em 13 e 14/12/2026, pelo SQL Editor). Produção: nenhuma.
 
 A 013 não refaz o passado: tarefas que já tinham ficado com o vendedor antigo e linhas antigas do histórico não foram alteradas.
 
