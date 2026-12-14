@@ -58,7 +58,8 @@ export function usePipelineRules(): { rules: PipelineRules; loading: boolean; fa
 function useInvalidateSettings() {
   const companyId = useCompanyId();
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: pipelineKeys.settings(companyId) });
+  // Não devolve a promessa: sem rede a recarga leva ~16 s e o botão ficaria em "Salvando…".
+  return () => { void qc.invalidateQueries({ queryKey: pipelineKeys.settings(companyId) }); };
 }
 
 export function useSaveSettings() {
