@@ -405,6 +405,10 @@ Arquiteto define entrega e critérios (aqui)
   - Contrato: `fetchReport({companyId, from, to, ownerId, sourceId, stageId})` e `reportPeriod("week"|"month"|"last_month", hoje)`; formato em `src/modules/reports/types.ts` e regras em `docs/modules/REPORTS.md`.
   - O CSV (D40) é desta entrega.
   - No merge, conferir o CHANGELOG.md junto com a 06f.
+  - **Delegada ao Frontend em 14/12/2026**, na pasta principal `C:\Projetos\Lion-CRM`.
+    - A branch já tem a 06f: merge da `main` em 63d8922, npm test 344/344.
+    - Em paralelo, o QA testa a 06g no worktree `C:\Projetos\Lion-CRM-06f`.
+    - Erros de rede usam o helper comum (`network-error.ts`) e a faixa `StaleData`/`StaleNotice` da 06f.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
