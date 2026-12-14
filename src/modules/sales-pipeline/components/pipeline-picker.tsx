@@ -2,13 +2,14 @@ import { cn } from "@/lib/utils";
 import type { Pipeline } from "../types";
 
 /** Seletor de funil: um toque troca o quadro. Rola de lado quando não cabe. */
-export function PipelinePicker({ pipelines, value, onChange }: {
+export function PipelinePicker({ pipelines, value, onChange, showInactive = false }: {
   pipelines: Pipeline[];
+  showInactive?: boolean;
   value: string | undefined;
   onChange: (id: string) => void;
 }) {
   // Desativado só aparece quando é o que está aberto (veio de um link).
-  const shown = pipelines.filter((p) => p.is_active || p.id === value);
+  const shown = pipelines.filter((p) => showInactive || p.is_active || p.id === value);
   return (
     <div role="radiogroup" aria-label="Funil" className="flex gap-1.5 overflow-x-auto pb-1">
       {shown.map((p) => (

@@ -67,6 +67,7 @@ export function useFunnelMutation<T, R = unknown>(
     mutationFn: fn,
     onSuccess: (_result, input) => notify.success(typeof success === "string" ? success : success(input)),
     onError: (error) => notify.error("Não foi possível concluir", funnelErrorMessage(error, subject)),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ["crm"] }); },
+    // Fica "salvando" até a tela reler o que mudou.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["crm"] }),
   });
 }

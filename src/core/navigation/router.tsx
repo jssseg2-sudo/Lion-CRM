@@ -11,6 +11,7 @@ import { ClientDetailPage } from "@/modules/clients/pages/client-detail-page";
 import { ClientsPage } from "@/modules/clients/pages/clients-page";
 import { FirstAccessPage, MembersPage } from "@/modules/members";
 import { ReportsPage } from "@/modules/reports/pages/reports-page";
+import { FunnelsAdminPage } from "@/modules/sales-pipeline/pages/funnels-admin-page";
 import { PipelinePage } from "@/modules/sales-pipeline/pages/pipeline-page";
 import { PipelineSettingsPage } from "@/modules/sales-pipeline/pages/pipeline-settings-page";
 import { NAV_MODULES } from "./modules";
@@ -22,7 +23,7 @@ import { NotFoundPage, RouteErrorPage } from "./system-pages";
  * core → modules). Chave "" = rota raiz do módulo; as demais são sub-rotas.
  */
 const MODULE_PAGES: Record<string, Record<string, ReactElement>> = {
-  "sales-pipeline": { "": <PipelinePage />, configuracoes: <PipelineSettingsPage /> },
+  "sales-pipeline": { "": <PipelinePage />, configuracoes: <PipelineSettingsPage />, "configuracoes/funis": <FunnelsAdminPage /> },
   members: { "": <MembersPage /> },
   clients: { "": <ClientsPage />, ":id": <ClientDetailPage /> },
   calendar: { "": <CalendarPage /> },

@@ -9,24 +9,35 @@ import { FormField, Input } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
 import { canConfigureFunnel } from "@/modules/members";
 import { OFFLINE_MESSAGE } from "@/core/shared/network-error";
+import { ALL_PIPELINES } from "@/core/shared/pipelines";
 import { cn } from "@/lib/utils";
-import { STAGE_TONE } from "../domain/labels";
+import { StageDot } from "../components/stage-dot";
+import { MAX_PROPOSAL_KEYS, mergeProposalKeys } from "../domain/funnels";
 import { DEFAULT_PIPELINE_RULES, STALLED_DAYS_MAX, STALLED_DAYS_MIN, rulesFromSettings, validateStalledDays } from "../domain/pipeline";
+import { usePipelines } from "../hooks/use-funnels";
 import { useCompanySettings, useResetSettings, useSaveSettings, useStages } from "../hooks/use-pipeline";
+import { useUnconfirmedReset } from "../hooks/use-unconfirmed-reset";
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
+const UNCONFIRMED_MESSAGE = `${OFFLINE_MESSAGE} Os campos mostram o padrão que você pediu, mas não deu para confirmar se foi salvo.`;
 
 /** Regras do funil por empresa (gerente e administrador): dias para "parada" e etapas de "propostas pendentes". */
 export function PipelineSettingsPage() {
   const { current } = useCompany();
   const canConfigure = canConfigureFunnel(current.commercial_role);
   const settings = useCompanySettings();
-  const stages = useStages();
+  const stages = useStages(ALL_PIPELINES);
+  const pipelines = usePipelines();
   const save = useSaveSettings();
   const reset = useResetSettings();
 
   // Só etapas abertas com chave podem contar como proposta pendente.
-  const options = useMemo(() => (stages.data ?? []).filter((s) => s.stage_type === "open" && s.stage_key), [stages.data]);
+  // Uma lista por funil ativo, na ordem dos funis.
+  const groups = useMemo(() => (pipelines.data ?? []).filter((p) => p.is_active).map((funnel) => ({
+    funnel,
+    stages: (stages.data ?? []).filter((s) => s.pipeline_id === funnel.id && s.stage_type === "open" && s.stage_key),
+  })).filter((g) => g.stages.length > 0), [pipelines.data, stages.data]);
+  const options = useMemo(() => groups.flatMap((g) => g.stages), [groups]);
   const saved = useMemo(() => {
     const rules = rulesFromSettings(settings.data);
     const keys = options.map((s) => s.stage_key!);
@@ -37,12 +48,14 @@ export function PipelineSettingsPage() {
   const [keys, setKeys] = useState<string[]>(saved.keys);
   const [formError, setFormError] = useState<string | null>(null);
   // Hora do "voltar ao padrão" que ficou sem resposta; enquanto existir, o salvo é desconhecido.
-  const [unconfirmedSince, setUnconfirmedSince] = useState<number | null>(null);
+  const unconfirmedSince = useUnconfirmedReset((s) => s.since[current.company_id] ?? null);
+  const setUnconfirmed = useUnconfirmedReset((s) => s.set);
+  const forgetUnconfirmed = () => setUnconfirmed(current.company_id, null);
   const showDefaults = () => {
     setDaysText(String(DEFAULT_PIPELINE_RULES.stalledDays));
     setKeys(DEFAULT_PIPELINE_RULES.proposalStageKeys.filter((k) => options.some((s) => s.stage_key === k)));
   };
-  const edited = () => { setFormError(null); setUnconfirmedSince(null); };
+  const edited = () => { setFormError(null); forgetUnconfirmed(); };
 
   // Recarrega o formulário quando o que está salvo muda (salvar, voltar ao padrão, outra pessoa editou).
   useEffect(() => {
@@ -50,6 +63,14 @@ export function PipelineSettingsPage() {
     setKeys(saved.keys);
     setFormError(null);
   }, [saved.days, saved.keys.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sem resposta, o pedido pode ou não ter chegado: mostra o que foi pedido, sem dizer que salvou.
+  // Vale também para quem sai desta tela e volta.
+  useEffect(() => {
+    if (unconfirmedSince === null || settings.dataUpdatedAt > unconfirmedSince) return;
+    showDefaults();
+    setFormError(UNCONFIRMED_MESSAGE);
+  }, [unconfirmedSince, saved.keys.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Voltou a ler do banco depois da falha: a tela passa a mostrar o que está salvo de verdade.
   useEffect(() => {
@@ -67,27 +88,28 @@ export function PipelineSettingsPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (daysError) return setFormError(daysError);
+    // Mantém o que já estava salvo e não aparece aqui (colunas ou funis desativados).
+    const proposalStageKeys = mergeProposalKeys(keys, settings.data?.proposal_stage_keys ?? [], options.map((s) => s.stage_key!));
+    if (proposalStageKeys.length > MAX_PROPOSAL_KEYS) {
+      return setFormError(`No máximo ${MAX_PROPOSAL_KEYS} colunas podem contar como proposta pendente. Desmarque algumas.`);
+    }
     setFormError(null);
-    save.mutate({ stalledDays: days, proposalStageKeys: keys }, { onError: (err) => setFormError(err.message) });
+    save.mutate({ stalledDays: days, proposalStageKeys }, { onError: (err) => setFormError(err.message) });
   };
 
-  const missing = (settings.error && settings.data === undefined) || (stages.error && stages.data === undefined);
-  const staleError = missing ? null : settings.error ?? stages.error;
-  const retry = () => { settings.refetch(); stages.refetch(); };
+  const missing = (settings.error && settings.data === undefined) || (stages.error && stages.data === undefined)
+    || (pipelines.error && pipelines.data === undefined);
+  const firstError = settings.error ?? stages.error ?? pipelines.error;
+  const staleError = missing ? null : firstError;
+  const retry = () => { settings.refetch(); stages.refetch(); pipelines.refetch(); };
 
   const resetRules = () => {
-    const askedAt = Date.now();
     edited();
     reset.mutate(undefined, {
       // Também descarta o que foi digitado e não salvo, mesmo que o salvo já fosse igual ao padrão.
       onSuccess: () => { showDefaults(); edited(); },
-      // Sem resposta, o pedido pode ou não ter chegado: mostra o que foi pedido, sem dizer que salvou.
-      onError: (err) => {
-        if (err.message !== OFFLINE_MESSAGE) return setFormError(err.message);
-        showDefaults();
-        setUnconfirmedSince(askedAt);
-        setFormError(`${OFFLINE_MESSAGE} Os campos mostram o padrão que você pediu, mas não deu para confirmar se foi salvo.`);
-      },
+      // Sem internet, o aviso é o de "não confirmado" (efeito acima).
+      onError: (err) => { if (err.message !== OFFLINE_MESSAGE) setFormError(err.message); },
     });
   };
 
@@ -118,13 +140,13 @@ export function PipelineSettingsPage() {
       </section>
 
       <section className="animate-rise [animation-delay:80ms]">
-        {settings.isPending || stages.isPending ? (
+        {settings.isPending || stages.isPending || pipelines.isPending ? (
           <div className="flex flex-col gap-3" aria-busy="true" aria-label="Carregando regras">
             <Skeleton className="h-40 rounded-xl" />
             <Skeleton className="h-56 rounded-xl" />
           </div>
         ) : missing ? (
-          <ErrorState title="Não foi possível carregar as regras" description={(settings.error ?? stages.error)?.message}>
+          <ErrorState title="Não foi possível carregar as regras" description={firstError?.message}>
             <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
           </ErrorState>
         ) : (
@@ -132,7 +154,7 @@ export function PipelineSettingsPage() {
             <Card className="flex flex-col gap-3 p-5">
               <h3 className="font-heading font-semibold">Oportunidade parada</h3>
               <FormField label="Dias sem mudar de etapa" htmlFor="cfg-days" error={daysError}
-                hint={`Uma oportunidade aberta vira “Parada” depois desse número de dias sem mudar de etapa (de ${STALLED_DAYS_MIN} a ${STALLED_DAYS_MAX}).`}>
+                hint={`Uma oportunidade aberta vira “Parada” depois desse número de dias sem mudar de etapa (de ${STALLED_DAYS_MIN} a ${STALLED_DAYS_MAX}). Funil com prazo próprio, definido em “Funis e colunas”, usa o dele.`}>
                 <Input id="cfg-days" type="number" inputMode="numeric" min={STALLED_DAYS_MIN} max={STALLED_DAYS_MAX} step={1}
                   className="w-32" value={daysText} aria-invalid={Boolean(daysError)}
                   onChange={(e) => { setDaysText(e.currentTarget.value); edited(); }} />
@@ -148,30 +170,33 @@ export function PipelineSettingsPage() {
                 <p role="status" className="rounded-xl border border-dashed border-border bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
                   A empresa ainda não tem etapas abertas configuradas. Configure o funil primeiro.
                 </p>
-              ) : (
-                <ul className="flex flex-col gap-2" aria-label="Etapas abertas">
-                  {options.map((s) => {
-                    const key = s.stage_key!;
-                    const checked = keys.includes(key);
-                    return (
-                      <li key={s.id}>
-                        <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border/70 px-4 py-2.5 transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                          checked && "border-primary/40 bg-primary/5 dark:border-accent/40 dark:bg-accent/5")}>
-                          <input type="checkbox" className="size-5 shrink-0 accent-primary dark:accent-accent" checked={checked}
-                            onChange={(e) => {
-                              // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
-                              const on = e.currentTarget.checked;
-                              setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
-                              edited();
-                            }} />
-                          <span className={cn("size-2 shrink-0 rounded-full", STAGE_TONE[s.stage_type].dot)} aria-hidden />
-                          <span className="text-sm font-medium">{s.name}</span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              ) : groups.map(({ funnel, stages: list }) => (
+                <div key={funnel.id} className="flex flex-col gap-2">
+                  {groups.length > 1 ? <h4 className="text-sm font-semibold">Funil {funnel.name}</h4> : null}
+                  <ul className="flex flex-col gap-2" aria-label={funnel.is_sales ? "Etapas abertas" : `Etapas abertas do funil ${funnel.name}`}>
+                    {list.map((s) => {
+                      const key = s.stage_key!;
+                      const checked = keys.includes(key);
+                      return (
+                        <li key={s.id}>
+                          <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border/70 px-4 py-2.5 transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                            checked && "border-primary/40 bg-primary/5 dark:border-accent/40 dark:bg-accent/5")}>
+                            <input type="checkbox" className="size-5 shrink-0 accent-primary dark:accent-accent" checked={checked}
+                              onChange={(e) => {
+                                // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
+                                const on = e.currentTarget.checked;
+                                setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
+                                edited();
+                              }} />
+                            <StageDot stage={s} />
+                            <span className="text-sm font-medium">{s.name}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
               {keys.length === 0 && options.length > 0 ? (
                 <p className="text-xs text-muted-foreground">Nenhuma etapa marcada: o filtro “Propostas pendentes” ficará vazio.</p>
               ) : null}
