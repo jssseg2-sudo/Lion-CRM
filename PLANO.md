@@ -34,7 +34,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
 | 10 Homologação e produção | ○ |
 | Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
-| WhatsApp (chat no CRM ligado a cliente e funil) | Em 14/12/2026 o José pediu um agente só para isso: **agente WhatsApp** criado. Provedor ainda em aberto (Evolution API, uazapi ou API oficial). 1ª entrega: só estudo e desenho, sem código e sem contas, em `C:\Users\Dell\OpenBot\Shared\lion-whatsapp\ESTUDO-WHATSAPP.md`. Não usa o banco de dev até ter especificação aprovada. A posição na fila é decidida com o José depois do estudo |
+| WhatsApp (chat no CRM ligado a cliente e funil) | Em 14/12/2026 o José pediu um agente só para isso: **agente WhatsApp** criado. Estudo entregue em 14/12: `C:\Users\Dell\OpenBot\Shared\lion-whatsapp\ESTUDO-WHATSAPP.md`. **Decisões do José (14/12):** API oficial da Meta (Cloud API), direto e sem intermediário; a W0 (cadastro e verificação na Meta, sem código) começa já; o código (W1 Dados → W2 Servidor → W3 Tela → W4 Ações → W5 QA → W6 Piloto) entra **depois da Fase 09**; a Lion usa um número central e também os celulares dos vendedores. Até a W1, o agente não usa o banco de dev. Próximo: o guia da W0 para o José e o ajuste para os dois tipos de número |
 
 Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Supabase de dev `lion-crm-dev`). Produção: **nenhuma migration aplicada**.
 
