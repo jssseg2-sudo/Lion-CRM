@@ -559,6 +559,7 @@ Detalhes do modelo atual para o José revisar:
 - **Enviar para outro funil:** botão na ficha do negócio.
   - Cria um card novo no funil escolhido, na 1ª coluna, com o mesmo cliente, o mesmo responsável (dá para trocar) e um link nos dois sentidos ("veio de…" / "enviado para…").
   - O card original não muda e continua contando nas vendas.
+  - **Quem usa (Arquiteto, 14/12):** quem enxerga o card. O vendedor envia só os cards dele e não troca o responsável. Supervisor, gerente e admin podem trocar.
 - **Quem vê:** todos os funis aparecem para todos. A regra de hoje continua: o vendedor vê só os cards dele, e gerente e admin veem tudo.
 - **Relatórios e Calendário** (escolha do Arquiteto):
   - os Relatórios ganham um filtro de funil, começando em "Vendas", para que valor vendido e conversão não misturem Compras e Instalação;
