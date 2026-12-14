@@ -5,7 +5,8 @@
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
-- O time lidera e evolui o **Lion CRM** (Lion Engenharia), na pasta `C:\Projetos\Lion-CRM`.
+- O time lidera e evolui o **Lion CRM** (Lion Engenharia), na pasta `/var/lib/openbot/Projetos/Lion-CRM`.
+- **Ambiente (desde 14/12/2026):** o time roda no servidor **vps-lion** (Linux, usuário `openbot`). Cérebro em `/var/lib/openbot/Projetos/Cerebro`, arquivos compartilhados em `/var/lib/openbot/OpenBot/Shared`. Use `npm`/`npx` (não `npm.cmd`). Chaves do banco de dev já estão nos `.env*.local` (fora do Git). O conector do Supabase só aplica mudanças no `lion-crm-dev` (regra 12 do `CLAUDE.md`). A publicação no site de teste usa o navegador do servidor (hPanel) e o passo a passo de `docs/DEPLOY-TESTES.md`.
 - **Não é** o CRM da JSSolar. Vale a regra do `CLAUDE.md`: não misturar dados, clientes ou material da JSSolar. Exceção aprovada pelo José em 14/12/2026: só o **código** do `jssolar-propostas` pode ser trazido para a Fase 09 Propostas (cálculos, fatura e PDF), adaptado à Lion e sem nenhum dado ou marca da JSSolar.
 - Os perfis dos agentes falam em "JSSolar": neste projeto, leia "Lion CRM / Lion Engenharia".
 
@@ -23,7 +24,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 
 Vale para todas as entregas, inclusive as que estão em andamento.
 
-- **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm.cmd test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. Depois de cada entrega, o QA faz uma **conferência rápida**, só do que mudou (uns 15 minutos: ler o código e rodar só as suítes dele), e o Arquiteto revisa.
+- **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. Depois de cada entrega, o QA faz uma **conferência rápida**, só do que mudou (uns 15 minutos: ler o código e rodar só as suítes dele), e o Arquiteto revisa.
 - **Bateria completa (só quando o José disser algo como "pronto, agora vamos testar"):** e2e completo, `test:remote`, repetições dos testes de disputa e a conferência completa do QA. O José costuma mandar à noite ou quando vai sair.
 - **Publicação no site de teste (José, 14/12/2026):** na fase de montagem nada está em uso. Então, com os testes rápidos passando, a conferência rápida do QA e a revisão do Arquiteto, o Arquiteto faz o merge na `main`, envia ao GitHub e publica no site de teste **sem esperar a bateria completa e sem pedir antes**, e depois avisa o José. Migrations entram no banco de dev antes do app. A **produção** continua só quando o José mandar.
 - Continua valendo: uma bateria por vez no banco de dev, e as sobras [E2E] limpas.
@@ -43,8 +44,8 @@ Vale para todas as entregas, inclusive as que estão em andamento.
 | 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
 | 10 Homologação e produção | ○ |
 | Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
-| WhatsApp (chat no CRM ligado a cliente e funil) | Em 14/12/2026 o José pediu um agente só para isso: **agente WhatsApp** criado. Estudo entregue em 14/12: `C:\Users\Dell\OpenBot\Shared\lion-whatsapp\ESTUDO-WHATSAPP.md`. **Decisões do José (14/12):** API oficial da Meta (Cloud API), direto e sem intermediário; a W0 (cadastro e verificação na Meta, sem código) começa já; o código (W1 Dados → W2 Servidor → W3 Tela → W4 Ações → W5 QA → W6 Piloto) entra **depois da Fase 09**; a Lion usa um número central e também os celulares dos vendedores. Até a W1, o agente não usa o banco de dev. ✅ Guia da W0 entregue (`...\lion-whatsapp\W0-GUIA.md`): 7 passos do José, de 2 a 3 h, sem custo; a verificação leva até 14 dias úteis. A 1ª versão usa só o número central; os celulares pessoais ficam fora. A coexistência exige virar Tech Provider: testar com um chip de teste, nunca primeiro com o central. **Com o José:** fazer a W0 e responder as 13 perguntas da Parte 3 antes da W1 |
-| Reúso do DeskcommCRM | O DeskcommCRM é um CRM open source com **licença MIT**: pode copiar, mantendo o aviso de autoria de Rafael Melgaço. Em 14/12/2026 o José decidiu **copiar peças para o Lion CRM, sem trocar de sistema**, olhando o CRM inteiro. Mapas só de estudo, em `C:\Users\Dell\OpenBot\Shared\lion-reuso-deskcomm\`: o Backend faz o `MAPA-CRM.md` e o agente WhatsApp, o `MAPA-WHATSAPP.md`. A stack deles é outra (Next.js, Redis, workers, VPS), então só entra lógica pura, SQL, regras e ideias de tela, adaptadas ao nosso Vite + Supabase. Escopo novo volta ao José.<br>**Direção aprovada pelo José em 14/12** (`PROPOSTA-REUSO.md` na mesma pasta):<br>• 08 restante: motivos de perda em lista + etapa da perda; gravar a data de entrada na etapa.<br>• Curta, depois do merge da 08: travar UPDATE/DELETE/TRUNCATE do `audit_log` + teste de catálogo; atualizações pequenas.<br>• 09: regras de proposta (numeração, revisão, centavos; fuso America/Fortaleza) e sequência de retorno.<br>• W1–W5: parte invisível do WhatsApp.<br>• Antes da produção: importar clientes em CSV **e XLSX** (`fflate` aprovada) e LGPD.<br>• Depois da 09: metas (a Lion tem meta mensal), tempo e perdas por etapa.<br>• IA fora.<br>Cópia MIT: `THIRD_PARTY_NOTICES.md` + cabeçalho por arquivo. Cada fase continua com aprovação própria. **Produção e uso pelos vendedores só quando o José disser**; até lá, montar e testar à vontade. |
+| WhatsApp (chat no CRM ligado a cliente e funil) | Em 14/12/2026 o José pediu um agente só para isso: **agente WhatsApp** criado. Estudo entregue em 14/12: `/var/lib/openbot/OpenBot/Shared/lion-whatsapp\ESTUDO-WHATSAPP.md`. **Decisões do José (14/12):** API oficial da Meta (Cloud API), direto e sem intermediário; a W0 (cadastro e verificação na Meta, sem código) começa já; o código (W1 Dados → W2 Servidor → W3 Tela → W4 Ações → W5 QA → W6 Piloto) entra **depois da Fase 09**; a Lion usa um número central e também os celulares dos vendedores. Até a W1, o agente não usa o banco de dev. ✅ Guia da W0 entregue (`...\lion-whatsapp\W0-GUIA.md`): 7 passos do José, de 2 a 3 h, sem custo; a verificação leva até 14 dias úteis. A 1ª versão usa só o número central; os celulares pessoais ficam fora. A coexistência exige virar Tech Provider: testar com um chip de teste, nunca primeiro com o central. **Com o José:** fazer a W0 e responder as 13 perguntas da Parte 3 antes da W1 |
+| Reúso do DeskcommCRM | O DeskcommCRM é um CRM open source com **licença MIT**: pode copiar, mantendo o aviso de autoria de Rafael Melgaço. Em 14/12/2026 o José decidiu **copiar peças para o Lion CRM, sem trocar de sistema**, olhando o CRM inteiro. Mapas só de estudo, em `/var/lib/openbot/OpenBot/Shared/lion-reuso-deskcomm\`: o Backend faz o `MAPA-CRM.md` e o agente WhatsApp, o `MAPA-WHATSAPP.md`. A stack deles é outra (Next.js, Redis, workers, VPS), então só entra lógica pura, SQL, regras e ideias de tela, adaptadas ao nosso Vite + Supabase. Escopo novo volta ao José.<br>**Direção aprovada pelo José em 14/12** (`PROPOSTA-REUSO.md` na mesma pasta):<br>• 08 restante: motivos de perda em lista + etapa da perda; gravar a data de entrada na etapa.<br>• Curta, depois do merge da 08: travar UPDATE/DELETE/TRUNCATE do `audit_log` + teste de catálogo; atualizações pequenas.<br>• 09: regras de proposta (numeração, revisão, centavos; fuso America/Fortaleza) e sequência de retorno.<br>• W1–W5: parte invisível do WhatsApp.<br>• Antes da produção: importar clientes em CSV **e XLSX** (`fflate` aprovada) e LGPD.<br>• Depois da 09: metas (a Lion tem meta mensal), tempo e perdas por etapa.<br>• IA fora.<br>Cópia MIT: `THIRD_PARTY_NOTICES.md` + cabeçalho por arquivo. Cada fase continua com aprovação própria. **Produção e uso pelos vendedores só quando o José disser**; até lá, montar e testar à vontade. |
 
 Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Supabase de dev `lion-crm-dev`). Produção: **nenhuma migration aplicada**.
 
@@ -59,8 +60,8 @@ Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Su
 | **QA e Segurança** | `tests/`, `tests/e2e/`, relatórios em `docs/relatorios/` | código de produto (relata, não corrige) |
 | **Arquiteto** | `PLANO.md`, docs de decisão, revisão, merge com aval do José | código de produto (só para destravar) |
 | **WhatsApp** | estudo e, depois da Fase 09, a integração W1–W6 (mesmas regras de pasta do Backend e do Frontend) | nada antes da W0 do José |
-| **Analista de Negócios** | análises em `C:\Users\Dell\OpenBot\Shared\lion-analise-negocios\` (processo, prioridades, histórias com critérios de aceite, indicadores) | código, `PLANO.md`, escopo sem o José |
-| **Analista de Tecnologias** | pareceres em `C:\Users\Dell\OpenBot\Shared\lion-analise-tecnologia\` (ferramentas, custos, licenças, dependências, riscos); só comandos de leitura | código, testes no banco de dev, troca de ferramenta sem o José |
+| **Analista de Negócios** | análises em `/var/lib/openbot/OpenBot/Shared/lion-analise-negocios/` (processo, prioridades, histórias com critérios de aceite, indicadores) | código, `PLANO.md`, escopo sem o José |
+| **Analista de Tecnologias** | pareceres em `/var/lib/openbot/OpenBot/Shared/lion-analise-tecnologia/` (ferramentas, custos, licenças, dependências, riscos); só comandos de leitura | código, testes no banco de dev, troca de ferramenta sem o José |
 
 Os dois analistas atendem o projeto inteiro e entregam ao Arquiteto, que leva ao José.
 
@@ -76,10 +77,10 @@ Arquiteto define entrega e critérios (aqui)
 ```
 
 - Um agente por vez na pasta (Backend antes do Frontend) para não haver conflito.
-- Migrations: PGlite (`npm.cmd run test:db`) -> `lion-crm-dev` -> `npm.cmd run test:remote`. **Produção só com autorização expressa do José.**
+- Migrations: PGlite (`npm run test:db`) -> `lion-crm-dev` -> `npm run test:remote`. **Produção só com autorização expressa do José.**
 - Ninguém faz merge na `main`, publica ou aplica nada em produção sem o aval do José.
 - Mudou escopo ou custo: o Arquiteto pergunta ao José antes.
-- **Tudo vai para o Cérebro** (pedido do José em 13/12/2026). O vault fica em `C:\Projetos\Cerebro`; siga o `CLAUDE.md` de lá. Sem senhas, chaves nem dados de clientes.
+- **Tudo vai para o Cérebro** (pedido do José em 13/12/2026). O vault fica em `/var/lib/openbot/Projetos/Cerebro`; siga o `CLAUDE.md` de lá. Sem senhas, chaves nem dados de clientes.
   - O Arquiteto atualiza a nota `Projetos/Lion CRM.md` a cada etapa e registra as decisões do José em `Decisoes/`.
   - Cada agente, ao entregar, informa na resposta o que deve ir para o Cérebro: o que mudou, os números dos testes e o que ficou pendente.
   - Procedimento novo (como publicar, como rodar algo) vai para `Conhecimento/`.
@@ -198,7 +199,7 @@ Arquiteto define entrega e critérios (aqui)
 
 ### Critérios de pronto (QA confere)
 
-- [ ] `npm.cmd test` e `npm.cmd run build` passando, sem teste pulado
+- [ ] `npm test` e `npm run build` passando, sem teste pulado
 - [ ] Migration aplicada no `lion-crm-dev`, `test:remote` passando e a função publicada **só no dev**
 - [ ] E2E com login real dos 4 cargos:
   - admin cria vendedor;
@@ -392,7 +393,7 @@ Arquiteto define entrega e critérios (aqui)
 
 **Decisões do José (14/12/2026):**
 - Hoje a proposta sai de um programa pago. O CRM vai **gerar o PDF** e **substituir esse programa**.
-- **Reaproveitar só o código** do gerador do José (`C:\Projetos\jssolar-propostas`, React/Vite + Cloudflare Worker + Supabase próprio, de 1 usuário):
+- **Reaproveitar só o código** do gerador do José (`C:\Projetos\jssolar-propostas`, só no PC do José e fora do servidor, React/Vite + Cloudflare Worker + Supabase próprio, de 1 usuário):
   - o que vem: cálculos on-grid, leitura da fatura da Cosern, catálogo de kits e PDF;
   - adaptado ao `crm`, com RLS por empresa e cargo, ligado ao cliente e ao negócio;
   - com a marca e o modelo de 10 páginas da Lion;
@@ -468,9 +469,9 @@ Detalhes do modelo atual para o José revisar:
   - Contrato: `fetchReport({companyId, from, to, ownerId, sourceId, stageId})` e `reportPeriod("week"|"month"|"last_month", hoje)`; formato em `src/modules/reports/types.ts` e regras em `docs/modules/REPORTS.md`.
   - O CSV (D40) é desta entrega.
   - No merge, conferir o CHANGELOG.md junto com a 06f.
-  - **Delegada ao Frontend em 14/12/2026**, na pasta principal `C:\Projetos\Lion-CRM`.
+  - **Delegada ao Frontend em 14/12/2026**, na pasta principal `/var/lib/openbot/Projetos/Lion-CRM`.
     - A branch já tem a 06f: merge da `main` em 63d8922, npm test 344/344.
-    - Em paralelo, o QA testa a 06g no worktree `C:\Projetos\Lion-CRM-06f`.
+    - Em paralelo, o QA testa a 06g no worktree `/var/lib/openbot/Projetos/Lion-CRM-06f`.
     - Erros de rede usam o helper comum (`network-error.ts`) e a faixa `StaleData`/`StaleNotice` da 06f.
   - ✅ **Frontend entregou em 14/12/2026 (3f29a43).**
     - Arquiteto conferiu: npm test 355/355, lint e build ok, sem referência à produção.
@@ -620,7 +621,7 @@ Detalhes do modelo atual para o José revisar:
     - **Telas prontas (até e564839):** npm test 403/403, lint e build ok. Faltam o e2e (`fase08b-funis` e o completo) e as imagens.
     - **12h07:** banco de dev liberado para o Frontend; o Backend não roda mais baterias até novo aviso.
     - Limite do banco: "propostas pendentes" aceita no máximo 20 colunas, somando todos os funis.
-    - ✅ **08b pronta: 4a2e0ad** (sobre a 75cff40). npm test 403/403 (conferido pelo Arquiteto), lint e build ok. e2e completo: 341 testes, 339 passam, 0 falham, 2 todo. fase08b-funis 6/6. Dev limpo. Imagens em `C:\Users\Dell\OpenBot\Shared\lion-08b-capturas\`. Para depois: as suítes antigas deixam 2 clientes [E2E] por rodada (a limpeza deve arquivá-los).
+    - ✅ **08b pronta: 4a2e0ad** (sobre a 75cff40). npm test 403/403 (conferido pelo Arquiteto), lint e build ok. e2e completo: 341 testes, 339 passam, 0 falham, 2 todo. fase08b-funis 6/6. Dev limpo. Imagens em `/var/lib/openbot/OpenBot/Shared/lion-08b-capturas\`. Para depois: as suítes antigas deixam 2 clientes [E2E] por rodada (a limpeza deve arquivá-los).
 - **08c (QA):** delegada em 14/12 às ~15h, na worktree `Lion-CRM-08b` (4a2e0ad).
   - ✅ **QA APROVOU (bae2f8c)**, relatório `docs/relatorios/FASE-08.md`: 0 crítico, 0 alto, 1 médio, 6 baixos, sem falha de segurança. npm test 403/403, lint/build ok, audit 0, remote 50/50, e2e 339/341 (0 falhas). B1 a B3 da 07d corrigidos.
   - M1 (médio, corrigir antes de publicar): "Enviar para outro funil" repetido (rede caiu ou 2 chamadas) cria card duplicado.

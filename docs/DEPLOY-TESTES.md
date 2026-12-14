@@ -13,8 +13,8 @@ Ambiente para testar o Lion CRM fora do localhost. **Nunca aponta para produçã
    VITE_SUPABASE_ANON_KEY=<chave publishable do lion-crm-dev>
    ```
    Só chave pública (anon/publishable). Nunca `service_role` / `sb_secret_`.
-2. `npm.cmd run build:teste` → gera `dist/` com `.htaccess` (fallback SPA para `index.html`).
-3. Pacote para upload: `deploy/hostinger/lion-crm-teste.zip` (gerar com `tar.exe -a -c -f deploy/hostinger/lion-crm-teste.zip -C dist .htaccess favicon.svg index.html assets`; o `Compress-Archive` grava caminhos com barra invertida).
+2. `npm run build:teste` → gera `dist/` com `.htaccess` (fallback SPA para `index.html`).
+3. Pacote para upload: `deploy/hostinger/lion-crm-teste.zip` (gerar com `(cd dist && python3 -m zipfile -c ../deploy/hostinger/lion-crm-teste.zip .htaccess favicon.svg index.html assets)`; o `Compress-Archive` grava caminhos com barra invertida).
 
 ## Depois de publicar
 No Supabase `lion-crm-dev` → Authentication → URL Configuration, adicionar em **Redirect URLs**:
@@ -25,6 +25,6 @@ O Site URL pode continuar `http://localhost:3100` enquanto o desenvolvimento loc
 O schema `crm` precisa estar em Data API → Exposed schemas.
 
 ## Como publicar uma nova versão
-1. `npm.cmd run build:teste` e gerar o zip (sem os `.map`, se quiser um pacote menor).
+1. `npm run build:teste` e gerar o zip (sem os `.map`, se quiser um pacote menor).
 2. Enviar o zip para `public_html` do site `crm-teste.lionengenharia.com.br` e extrair (conector Hostinger: deploy de arquivo; ou Gerenciador de Arquivos do hPanel).
 3. Conferir: `/`, `/entrar` e `/redefinir-senha` devem responder 200 e `/.htaccess` deve dar 403.

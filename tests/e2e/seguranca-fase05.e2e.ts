@@ -15,7 +15,7 @@
  *   antes e confere se ficou igual no fim (after).
  * - Credenciais: .env.e2e.local (ignorado pelo Git). Nunca vão para docs/relatórios.
  *
- * Execução: npm.cmd run test:e2e   (ou só este arquivo, ver package.json)
+ * Execução: npm run test:e2e   (ou só este arquivo, ver package.json)
  */
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";

@@ -6,7 +6,7 @@
  * - Recusa rodar se a URL não for a do projeto de dev configurado em
  *   CRM_DEV_PROJECT_REF (proteção contra apontar para produção).
  *
- * Execução (no PC):  npm.cmd run test:remote
+ * Execução:  npm run test:remote
  * Credenciais em .env.test.local (ignorado pelo Git). Ver docs/DEVELOPMENT-RULES.md.
  *
  * Desde a Fase 05.1 o acesso depende só de crm.members: os usuários "sem

@@ -9,12 +9,12 @@ Estado após a Fase 02.1: **apenas Supabase Auth/Postgres**, homologado no proje
 - Requer, no ambiente: schema `crm` exposto na API e `…/redefinir-senha` nas Redirect URLs do Auth.
 - **Desenvolvimento:** projeto `lion-crm-dev` (ref `vddcajnbqomtjsjnibze`). Schema `crm` exposto e Redirect URLs configuradas em 11/12/2026. `.env.local` (local) e `.env.staging` (ambiente de testes) usam a chave **publishable** desse projeto.
 - **Produção:** projeto do Lion Systems (`egwhcudzvuiymgeqxaph`). Nada aplicado; exige autorização expressa e a comparação prévia com o `init.sql`.
-- Homologação remota: `npm.cmd run test:remote` (ver `docs/DATABASE.md`).
+- Homologação remota: `npm run test:remote` (ver `docs/DATABASE.md`).
 
 ## 2. Cloudflare (preparado, sem deploy)
 
 - `wrangler.jsonc` publica `dist/` como SPA (`not_found_handling: single-page-application`).
-- Publicar exige autorização. Comando previsto: `npm.cmd run build` e `npx.cmd wrangler deploy`.
+- Publicar exige autorização. Comando previsto: `npm run build` e `npx wrangler deploy`.
 - Domínio a definir (sugestão: subdomínio próprio, separado de `lionsystems.uk`).
 
 ## Princípio comum das integrações futuras

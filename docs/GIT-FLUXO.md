@@ -8,7 +8,7 @@ Repositório: `github.com/jssseg2-sudo/Lion-CRM` (privado). Branch principal: `m
   - `feat/<assunto>`: funcionalidade nova (ex.: `feat/clientes`)
   - `fix/<assunto>`: correção
   - `docs/<assunto>`, `chore/<assunto>`: documentação, manutenção
-- Cada branch vira um Pull Request no GitHub. Revisou e passou nos testes (`npm.cmd run lint` e `npm.cmd test`), aí faz o merge na `main` e apaga a branch.
+- Cada branch vira um Pull Request no GitHub. Revisou e passou nos testes (`npm run lint` e `npm test`), aí faz o merge na `main` e apaga a branch.
 
 ## Commits
 Formato Conventional Commits, em português: `feat: cadastro de clientes`, `fix: login no Safari`, `docs: fluxo de deploy`.

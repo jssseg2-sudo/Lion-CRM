@@ -22,24 +22,24 @@ As versões são as mesmas do Lion Systems 1.9.0, fixadas sem `^` (detalhes em [
 
 ## Rodar no computador (Windows / PowerShell)
 
-Requisitos: Node.js 22.12 ou superior e Git. No PowerShell, use `npm.cmd` se a política de execução bloquear `npm`.
+Requisitos: Node.js 22.12 ou superior e Git. Ambiente atual: servidor vps-lion (Linux), desde 14/12/2026.
 
 ```powershell
-cd C:\Projetos\Lion-CRM
-npm.cmd ci
+cd /var/lib/openbot/Projetos/Lion-CRM
+npm ci
 Copy-Item .env.example .env.local   # preencha com o projeto Supabase de DESENVOLVIMENTO
-npm.cmd run dev                     # http://localhost:3100
+npm run dev                     # http://localhost:3100
 ```
 
 Sem `.env.local` o app abre uma tela explicando a configuração que falta (não inventa dados).
 
 | Comando | O que faz |
 |---|---|
-| `npm.cmd run dev` | Servidor de desenvolvimento na porta 3100 |
-| `npm.cmd run build` | Verificação de tipos + build de produção em `dist/` |
-| `npm.cmd test` | Todos os testes (unitários + banco/RLS) |
-| `npm.cmd run test:db` | Só os testes do schema `crm` (Postgres local em memória) |
-| `npm.cmd run test:e2e` | E2E Playwright do funil contra o Supabase de **dev** (precisa de `npm run dev` e `.env.e2e.local`) |
+| `npm run dev` | Servidor de desenvolvimento na porta 3100 |
+| `npm run build` | Verificação de tipos + build de produção em `dist/` |
+| `npm test` | Todos os testes (unitários + banco/RLS) |
+| `npm run test:db` | Só os testes do schema `crm` (Postgres local em memória) |
+| `npm run test:e2e` | E2E Playwright do funil contra o Supabase de **dev** (precisa de `npm run dev` e `.env.e2e.local`) |
 
 ## Banco de dados
 
@@ -47,4 +47,4 @@ O CRM usa o **mesmo projeto Supabase** do Lion Systems, com todas as tabelas no 
 
 ## Documentação
 
-Comece por [docs/INDEX.md](docs/INDEX.md). Agentes de IA devem seguir [CLAUDE.md](CLAUDE.md). O estado do projeto também é registrado no Cérebro: `C:\Projetos\Cerebro\Projetos\Lion CRM.md`.
+Comece por [docs/INDEX.md](docs/INDEX.md). Agentes de IA devem seguir [CLAUDE.md](CLAUDE.md). O estado do projeto também é registrado no Cérebro: `/var/lib/openbot/Projetos/Cerebro/Projetos/Lion CRM.md`.
