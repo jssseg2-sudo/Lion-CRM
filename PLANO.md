@@ -515,6 +515,16 @@ Detalhes do modelo atual para o José revisar:
       - Na repetição, sobras de uma rodada cortada (etiqueta qa06t-mxn37qfw) causaram 2 falhas. Foram limpas e a rodada seguinte passou.
       - **Atenção:** salvar um arquivo na pasta durante um e2e recarrega a página e pode derrubar o teste.
   - **QA: reteste da 07d na 9cbf857**, delegado em 14/12. Depois, o José decide o merge, o push e a publicação.
+  - **✅ QA APROVOU a 07d em 14/12 (739e0df).** Nenhum achado alto ou médio.
+    - Números: npm test 360/360, test:db 231/231, test:remote 49/49, e2e 108 + 1 todo (0 falhas), fase07d-qa 13 + 1 todo. Lint e build ok, sem segredos.
+    - 65 filtros testados não revelaram dados de colega. Os efeitos 1 e 2 foram aceitos como baixos (o QA sugere um aviso na tela para o efeito 1).
+    - **Achados baixos, vão para a 08b (Frontend):**
+      - B1: erro desconhecido do banco aparece cru no funil (`fail()` em `pipeline-service.ts`);
+      - B2: "(inativo)" só aparece depois de recarregar;
+      - B3: ao sair e voltar para as regras do funil sem internet, o aviso "não confirmado" se perde.
+    - B4: `npm audit fix` (esbuild, só desenvolvimento), na 08a.
+    - **Antes de publicar:** a migration 018 entra no banco antes do app.
+    - Não testado: produção, Safari, Firefox, aparelho real e grande volume de dados.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
