@@ -642,7 +642,7 @@ Detalhes do modelo atual para o José revisar:
 - O símbolo provisório deu lugar à logo oficial da Lion Engenharia (arquivos do José em `/var/lib/openbot/OpenBot/Shared/lion-logo/`). Ela aparece na barra lateral, no menu do celular, no login, nas telas de senha e no favicon. As cores não mudaram.
 - Frontend: `7a0ae0d`. QA: conferência rápida APROVADA, sem falha de segurança. Na `main` (7a0ae0d), enviada ao GitHub e publicada no site de teste em 14/12. Conferido: páginas 200, `.htaccess` 403, favicon 200, JS igual ao build, sem referência à produção.
 - Pendências:
-  - achado baixo do QA (logo encosta em "Gestão comercial" no login em telas baixas de computador), com o Frontend em `fix/logo-login-tela-baixa`;
+  - ✅ achado baixo do QA (logo encostava em "Gestão comercial" no login em telas baixas): Frontend 41005cb, QA aprovou, merge f57cc5a na `main`, GitHub e site de teste em 14/12;
   - sourcemaps: o build gera `.map` (`sourcemap: true`); a publicação de teste já os apaga, mas é preciso rever antes da produção.
 - Regra do Arquiteto: merge e publicação só na worktree `/var/lib/openbot/Projetos/Lion-CRM-arquiteto`, nunca na pasta principal, que é de quem está trabalhando.
 
