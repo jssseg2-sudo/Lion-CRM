@@ -30,7 +30,7 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
 | 07 Relatórios | ✅ Na `main` (6d01b64) e no site de teste desde 14/12/2026 |
-| 08 Configurações + vários funis | Aprovada pelo José (14/12/2026), seção 6d; 08a ✅ 75cff40, 08b em teste, depois 08c QA |
+| 08 Configurações + vários funis | Aprovada pelo José (14/12/2026), seção 6d; 08a ✅ 75cff40, 08b ✅ 4a2e0ad, 08c com o QA |
 | 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
 | 10 Homologação e produção | ○ |
 | Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
@@ -611,7 +611,8 @@ Detalhes do modelo atual para o José revisar:
     - **Telas prontas (até e564839):** npm test 403/403, lint e build ok. Faltam o e2e (`fase08b-funis` e o completo) e as imagens.
     - **12h07:** banco de dev liberado para o Frontend; o Backend não roda mais baterias até novo aviso.
     - Limite do banco: "propostas pendentes" aceita no máximo 20 colunas, somando todos os funis.
-- **08c (QA).**
+    - ✅ **08b pronta: 4a2e0ad** (sobre a 75cff40). npm test 403/403 (conferido pelo Arquiteto), lint e build ok. e2e completo: 341 testes, 339 passam, 0 falham, 2 todo. fase08b-funis 6/6. Dev limpo. Imagens em `C:\Users\Dell\OpenBot\Shared\lion-08b-capturas\`. Para depois: as suítes antigas deixam 2 clientes [E2E] por rodada (a limpeza deve arquivá-los).
+- **08c (QA):** delegada em 14/12 às ~15h, na worktree `Lion-CRM-08b` (4a2e0ad). O banco de dev agora é do QA.
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
 
