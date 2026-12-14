@@ -14,7 +14,7 @@ Ambiente para testar o Lion CRM fora do localhost. **Nunca aponta para produçã
    ```
    Só chave pública (anon/publishable). Nunca `service_role` / `sb_secret_`.
 2. `npm run build:teste` → gera `dist/` com `.htaccess` (fallback SPA para `index.html`).
-3. Pacote para upload: `deploy/hostinger/lion-crm-teste.zip` (antes, `find dist -type d -exec chmod 755 {} + && find dist -type f -exec chmod 644 {} +`, porque o zip guarda as permissões e arquivo `600` dá erro 403 no site; depois gerar com `(cd dist && python3 -m zipfile -c ../deploy/hostinger/lion-crm-teste.zip .htaccess favicon.svg index.html assets)`; o `Compress-Archive` grava caminhos com barra invertida).
+3. Pacote para upload: `deploy/hostinger/lion-crm-teste.zip` (antes, `find dist -type d -exec chmod 755 {} + && find dist -type f -exec chmod 644 {} +`, porque o zip guarda as permissões e arquivo `600` dá erro 403 no site; depois gerar com `(cd dist && python3 -m zipfile -c ../deploy/hostinger/lion-crm-teste.zip .htaccess favicon.png apple-touch-icon.png index.html assets)`; o `Compress-Archive` grava caminhos com barra invertida).
 
 ## Depois de publicar
 No Supabase `lion-crm-dev` → Authentication → URL Configuration, adicionar em **Redirect URLs**:

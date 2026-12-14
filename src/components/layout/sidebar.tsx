@@ -63,7 +63,7 @@ export function Sidebar() {
       )}
     >
       <div className={cn("flex h-16 items-center border-b border-white/5 px-5", collapsed && "justify-center px-0")}>
-        <LionWordmark inverted compact={collapsed} />
+        <LionWordmark compact={collapsed} />
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-5">
         <SidebarNav collapsed={collapsed} />

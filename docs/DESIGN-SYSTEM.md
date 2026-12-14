@@ -39,6 +39,14 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 - Na barra lateral e no banner, divisórias com `border-white/5`; elementos translúcidos com `bg-white/10`.
 - Formas decorativas (círculo amarelo, anéis) sempre com `aria-hidden`, atrás do conteúdo (`isolate` + `-z-10`) e reduzidas no celular para nunca ficarem sob texto.
 
+## Logo
+
+- Arte oficial da Lion Engenharia (leão com raio), em `src/assets/brand`, usada só por `components/brand/logo.tsx`. Não redesenhar nem mudar proporções.
+- `LionWordmark` (símbolo + "Lion CRM"): barra lateral e menu do celular. Recolhida, fica só o símbolo.
+- `LionLogo` (logo completa + "Lion CRM"): login e telas de senha.
+- Fundo escuro usa a versão clara (leão creme `#FCF8EC`, raio amarelo). Fundo claro usa a versão azul.
+- Ícones em `public/`: `favicon.png` (64 px) e `apple-touch-icon.png` (180 px), símbolo claro sobre azul `#070486`.
+
 ## Tipografia
 
 - Títulos: **Inter Tight** (`font-heading`), `letter-spacing: -0.02em`.

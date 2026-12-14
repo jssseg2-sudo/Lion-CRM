@@ -1,6 +1,6 @@
 import { CalendarDays, LineChart, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { LionWordmark } from "@/components/brand/logo";
+import { LionLogo } from "@/components/brand/logo";
 
 const HIGHLIGHTS = [
   { icon: LineChart, text: "Funil do primeiro contato ao fechamento" },
@@ -15,7 +15,7 @@ export function AuthLayout({ title, description, children }: { title: string; de
         <div aria-hidden className="absolute inset-0 -z-10 bg-grid [mask-image:radial-gradient(80%_70%_at_30%_40%,black,transparent)]" />
         <div aria-hidden className="absolute -right-28 -bottom-28 -z-10 size-96 rounded-full border-[48px] border-white/5" />
         <div aria-hidden className="absolute top-24 right-20 -z-10 size-24 rounded-full bg-lion-accent" />
-        <LionWordmark inverted />
+        <LionLogo inverted className="w-52 self-start" />
         <div className="max-w-md">
           <p className="mb-4 inline-block rounded-full bg-lion-accent px-3 py-1 text-xs font-semibold text-lion-primary">Gestão comercial</p>
           <h1 className="font-heading text-[2.6rem] leading-[1.1] font-semibold">
@@ -34,7 +34,7 @@ export function AuthLayout({ title, description, children }: { title: string; de
       </aside>
       <main className="flex min-w-0 items-center justify-center p-6">
         <div className="animate-rise w-full min-w-0 max-w-sm">
-          <div className="mb-10 lg:hidden"><LionWordmark /></div>
+          <div className="mb-8 flex justify-center lg:hidden"><LionLogo /></div>
           <h2 className="font-heading text-3xl font-semibold">{title}</h2>
           {description ? <p className="mt-2 text-sm text-muted-foreground">{description}</p> : null}
           <div className="mt-8">{children}</div>
