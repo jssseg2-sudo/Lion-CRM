@@ -23,9 +23,9 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 
 Vale para todas as entregas, inclusive as que estão em andamento.
 
-- **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm.cmd test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. O QA **não** confere entrega por entrega durante o dia: o Arquiteto revisa o código e as imagens.
+- **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm.cmd test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. Depois de cada entrega, o QA faz uma **conferência rápida**, só do que mudou (uns 15 minutos: ler o código e rodar só as suítes dele), e o Arquiteto revisa.
 - **Bateria completa (só quando o José disser algo como "pronto, agora vamos testar"):** e2e completo, `test:remote`, repetições dos testes de disputa e a conferência completa do QA. O José costuma mandar à noite ou quando vai sair.
-- **Publicação no site de teste (José, 14/12/2026):** na fase de montagem nada está em uso. Então, com os testes rápidos passando e a revisão do Arquiteto, o Arquiteto faz o merge na `main`, envia ao GitHub e publica no site de teste **sem esperar a bateria completa e sem pedir antes**, e depois avisa o José. Migrations entram no banco de dev antes do app. A **produção** continua só quando o José mandar.
+- **Publicação no site de teste (José, 14/12/2026):** na fase de montagem nada está em uso. Então, com os testes rápidos passando, a conferência rápida do QA e a revisão do Arquiteto, o Arquiteto faz o merge na `main`, envia ao GitHub e publica no site de teste **sem esperar a bateria completa e sem pedir antes**, e depois avisa o José. Migrations entram no banco de dev antes do app. A **produção** continua só quando o José mandar.
 - Continua valendo: uma bateria por vez no banco de dev, e as sobras [E2E] limpas.
 
 ## 4. Onde estamos (11/12/2026)
@@ -630,7 +630,7 @@ Detalhes do modelo atual para o José revisar:
     - Efeito novo: desarquivar card antigo com outro ativo no destino é recusado (mensagem genérica; a tela trata na parte do Frontend).
     - Para depois (visto no código): desarquivar card cuja coluna foi desativada o deixa nessa coluna.
   - **Frontend** (delegada em 14/12, worktree `Lion-CRM-08b`, branch `feat/fase-08c1-front` a partir da 6e3df86; o banco de dev é do Frontend): M1 na tela (reler os links depois de erro de rede, mostrar a frase do banco), frase clara ao desarquivar recusado, B3 (coluna só com card arquivado: explicar e oferecer só "desativar"), B4 (limite de 20 sem contar funis desativados, ou dizer onde estão), B6 (indicar rolagem no seletor em 360 px). Testes focados: fase08c-tela, fase08c-qa, fase08b-funis.
-  - **Depois:** revisão do Arquiteto, merge na `main` e publicação no site de teste, com aviso ao José (as migrations 019 e 020 já estão no dev). O QA confere tudo na próxima bateria completa.
+  - **Depois:** conferência rápida do QA (só o que mudou, uns 15 minutos), revisão do Arquiteto, merge na `main` e publicação no site de teste, com aviso ao José (as migrations 019 e 020 já estão no dev). A conferência completa vem na próxima bateria.
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
 
