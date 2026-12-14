@@ -97,9 +97,10 @@ async function deal(owner: string | null, stage: string, value: number | null, e
   const stageId = (await one<{ id: string }>(
     "select id from crm.pipeline_stages where company_id = $1 and stage_key = $2", [company, stage])).id;
   const id = (await one<{ id: string }>(
-    `insert into crm.opportunities (company_id, client_id, stage_id, owner_id, title, estimated_value, lead_source_id,
+    `insert into crm.opportunities (company_id, client_id, pipeline_id, stage_id, owner_id, title, estimated_value, lead_source_id,
        created_at, won_at, lost_at, lost_reason, last_movement_at, archived_at)
-     values ($1, $2, $3, $4, 'Obra', $5, $6, $7, $8, $9, $10, now() - $11::interval, $12) returning id`,
+     values ($1, $2, (select pipeline_id from crm.pipeline_stages where id = $3), $3, $4, 'Obra', $5, $6, $7, $8, $9, $10,
+       now() - $11::interval, $12) returning id`,
     [company, client, stageId, owner, value, extra.source ?? null, extra.created ?? "2026-10-05T12:00:00-03:00",
       extra.won ?? null, extra.lost ?? null, extra.reason ?? null, extra.idle ?? "1 hour",
       extra.archived ? "2026-12-01T12:00:00Z" : null])).id;

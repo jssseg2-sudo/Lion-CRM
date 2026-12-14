@@ -85,7 +85,7 @@ before(async () => {
   await as("carla", () => db.query("select crm.setup_company_defaults($1)", [COMPANY_B]));
 
   const stages = await db.query<{ id: string; name: string }>(
-    "select id, name from crm.pipeline_stages where company_id = $1 order by position", [COMPANY_A]);
+    "select id, name from crm.pipeline_stages where company_id = $1 and pipeline_id = (select id from crm.pipelines where company_id = $1 and is_sales) order by position", [COMPANY_A]);
   stageLead = stages.rows[0].id;
   stageNegotiation = stages.rows.find((s) => s.name === "Negociação")!.id;
 });
@@ -156,7 +156,7 @@ describe("1. usuário autorizado acessa os dados da própria empresa", () => {
          values ($1, $2, $3, $4, 'Usina 10 kWp', 45000)`, [COMPANY_A, clientA, stageLead, U.bruno]);
       assert.equal(await count("select 1 from crm.clients"), 1);
       assert.equal(await count("select 1 from crm.opportunities"), 1);
-      assert.equal(await count("select 1 from crm.pipeline_stages"), 9);
+      assert.equal(await count("select 1 from crm.pipeline_stages"), 25);
     });
   });
 
@@ -299,7 +299,7 @@ describe("6. usuários inativos não operam no CRM", () => {
   // Fase 05.1: o acesso vale por crm.members; public.user_companies não é mais exigido.
   test("fabio (vínculo inativo no Lion-systems, membro ativo no CRM) entra no CRM", async () => {
     await as("fabio", async () => {
-      assert.equal(await count("select 1 from crm.pipeline_stages"), 9);
+      assert.equal(await count("select 1 from crm.pipeline_stages"), 25);
       assert.equal(await count("select 1 from crm.clients"), 0, "vendedor não vê cliente de outra pessoa");
     });
   });
@@ -326,7 +326,7 @@ describe("histórico registra movimentações", () => {
 
   test("ganho preenche won_at", async () => {
     const won = (await db.query<{ id: string }>(
-      "select id from crm.pipeline_stages where company_id = $1 and stage_type = 'won'", [COMPANY_A])).rows[0].id;
+      "select id from crm.pipeline_stages where company_id = $1 and stage_type = 'won' and pipeline_id = (select id from crm.pipelines where company_id = $1 and is_sales)", [COMPANY_A])).rows[0].id;
     await as("alice", () => db.query("update crm.opportunities set stage_id = $1 where client_id = $2", [won, clientA]));
     assert.equal(await count("select 1 from crm.opportunities where client_id = $1 and won_at is not null and lost_at is null", [clientA]), 1);
   });

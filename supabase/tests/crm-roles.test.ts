@@ -77,7 +77,7 @@ before(async () => {
 
 describe("acesso sem public.user_companies", () => {
   test("membro ativo entra mesmo sem vínculo no Lion Systems", async () => {
-    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 9);
+    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 25);
     const me = await as("bruno", () => rows<{ company_name: string; full_name: string; commercial_role: string }>(
       "select company_name, full_name, commercial_role from crm.my_memberships()"));
     assert.deepEqual(me, [{ company_name: "Empresa A", full_name: "bruno", commercial_role: "seller" }]);
@@ -261,14 +261,14 @@ describe("gerente: só vendedor e supervisor", () => {
     }
   });
 
-  test("gerencia vendedor e supervisor e configura o funil", async () => {
+  test("gerencia vendedor e supervisor e muda as regras do funil, mas não as colunas", async () => {
     await as("marta", async () => {
       await db.query("select crm.update_member($1, $2, 'supervisor')", [A, U.beto]);
       await db.query("select crm.update_member($1, $2, 'seller')", [A, U.beto]);
       await db.query("select crm.set_member_active($1, $2, false)", [A, U.beto]);
       await db.query("select crm.set_member_active($1, $2, true)", [A, U.beto]);
       await db.query("insert into crm.company_settings (company_id, stalled_days) values ($1, 5)", [A]);
-      assert.equal(await affected("update crm.pipeline_stages set color = '#123456' where company_id = $1", [A]), 9);
+      assert.equal(await affected("update crm.pipeline_stages set color = '#123456' where company_id = $1", [A]), 0);
       assert.equal(await count("select 1 from crm.opportunities"), 2);
     });
   });
@@ -297,7 +297,7 @@ describe("senha provisória", () => {
 
   test("com a troca pendente o banco nega tudo, mesmo para administrador", async () => {
     await as("nina", async () => {
-      for (const table of ["clients", "opportunities", "activities", "notes", "pipeline_stages", "lead_sources", "members", "company_settings", "audit_log"]) {
+      for (const table of ["clients", "opportunities", "activities", "notes", "pipelines", "pipeline_stages", "lead_sources", "members", "company_settings", "audit_log"]) {
         assert.equal(await count(`select 1 from crm.${table}`), 0, table);
       }
       for (const fn of ["list_company_members", "company_directory"]) {
@@ -324,7 +324,7 @@ describe("senha provisória", () => {
   test("depois de trocar a senha no Auth, a própria pessoa libera o acesso", async () => {
     await db.query("update auth.users set encrypted_password = 'hash-escolhido' where id = $1", [U.nina]);
     assert.equal((await as("nina", () => one<{ ok: boolean }>("select crm.complete_password_change() as ok"))).ok, true);
-    assert.equal(await as("nina", () => count("select 1 from crm.pipeline_stages")), 9);
+    assert.equal(await as("nina", () => count("select 1 from crm.pipeline_stages")), 25);
     assert.equal((await as("nina", () => one<{ ok: boolean }>("select crm.complete_password_change() as ok"))).ok, false);
   });
 });

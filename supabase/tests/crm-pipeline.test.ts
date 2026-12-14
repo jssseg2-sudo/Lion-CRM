@@ -72,7 +72,7 @@ before(async () => {
 describe("etapas padrão", () => {
   test("as 9 etapas recebem chave estável na ordem do funil", async () => {
     const r = await db.query<{ stage_key: string }>(
-      "select stage_key from crm.pipeline_stages where company_id = $1 order by position", [A]);
+      "select stage_key from crm.pipeline_stages where company_id = $1 and pipeline_id = (select id from crm.pipelines where company_id = $1 and is_sales) order by position", [A]);
     assert.deepEqual(r.rows.map((x) => x.stage_key), [
       "lead_received", "first_contact", "qualification", "technical_visit",
       "proposal_drafting", "proposal_sent", "negotiation", "won", "lost",
