@@ -6,6 +6,8 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Fase 06g — Nova oportunidade no celular (G1):** nome de cliente longo não faz mais o diálogo rolar para o lado nem cortar campos.
+- **Fase 06g — Regras do funil sem internet (G2):** o aviso de erro sai na hora e "Salvar regras" e "Voltar ao padrão" liberam junto, em vez de ficar em "Salvando…" por cerca de 16 s.
 - **Fase 06f — sinal que cai com a tela aberta (O1 do QA):** se a atualização falha com os dados já na tela (Funil, painel do negócio, Clientes, ficha, Membros, Calendário e Regras do funil), nada some: o que estava sendo digitado continua e aparece a faixa "Sem conexão", também dentro de diálogos e painéis. A tela de erro fica para quando não há dados.
 - **Fase 06f — Calendário (O2 do QA):** sem internet, o botão de "Mudar data" e "Editar" libera junto com o aviso, em vez de ficar em "Salvando…" por cerca de 15 s.
 - **Fase 06e — modo avião (R3 do QA):** sem internet, as telas mostram o aviso em português em vez de carregar sem fim; o que não foi salvo falha na hora e não é enviado sozinho (nem em dobro) quando a internet volta.

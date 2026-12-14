@@ -108,7 +108,8 @@ before(async () => {
   empty = await account(admin, "f06t-vazio", "QA Vendedor Vazio F06T", "seller");
   deal1 = await deal(v1, "d1");
   deal2 = await deal(v2, "d2");
-  await task(v1, { ...onDeal(deal1), title: `hoje ${RUN}`, due_at: at(TODAY, "23:30") });
+  // 23:59, para a tarefa de hoje não virar atrasada quando o teste roda à noite.
+  await task(v1, { ...onDeal(deal1), title: `hoje ${RUN}`, due_at: at(TODAY, "23:59") });
   await task(v1, { ...onDeal(deal1), title: LONG, due_at: at(TODAY, "09:00") });
   for (let i = 0; i < 5; i++) await task(v1, { ...onDeal(deal1), title: `cheio ${i} ${RUN}`, due_at: at(TODAY, `1${i}:00`) });
   await task(v1, { ...onDeal(deal1), title: `atrasada ${RUN}`, due_at: at(addDays(TODAY, -3), "10:00") });
@@ -315,7 +316,7 @@ describe("fuso, atrasadas, arrastar, texto malicioso e URL torta", () => {
   test("navegador em Tóquio mostra o dia e a hora de Fortaleza; atrasada em vermelho no topo", async () => {
     const { page, errors } = await open(v1, 360, { tz: "Asia/Tokyo", touch: true });
     await go(page, `?visao=dia&dia=${TODAY}`);
-    assert.match(await cards(page, `hoje ${RUN}`).innerText(), /23:30/);
+    assert.match(await cards(page, `hoje ${RUN}`).innerText(), /23:59/);
     await go(page, "?visao=agenda");
     const block = page.locator('section[aria-labelledby="atrasadas"]');
     await block.getByText(`atrasada ${RUN}`).waitFor();

@@ -85,7 +85,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
             <DialogDescription>Entra no funil e fica registrada no histórico com data, hora e seu usuário.</DialogDescription>
           </div>
 
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="flex min-w-0 flex-col gap-3">
             <legend className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Cliente</legend>
             {picked ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-highlight/50 p-3 dark:border-accent/30">
@@ -148,7 +148,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
             )}
           </fieldset>
 
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="flex min-w-0 flex-col gap-3">
             <legend className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Oportunidade</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField label="Tipo de projeto" htmlFor="no-project">

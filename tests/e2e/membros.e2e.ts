@@ -517,6 +517,8 @@ describe("4. regras do funil e cards parados", () => {
     await admin.goto(`${BASE}/funil/configuracoes`);
     await admin.getByRole("heading", { name: "Regras do funil" }).waitFor();
     assert.equal(await admin.getByLabel("Dias sem mudar de etapa").inputValue(), "7");
+    // As caixas nascem desmarcadas e são marcadas logo em seguida, quando as etapas chegam.
+    await admin.getByRole("checkbox", { name: "Proposta em elaboração", checked: true }).waitFor();
     assert.equal(await admin.getByRole("checkbox", { name: "Proposta em elaboração" }).isChecked(), true);
     assert.equal(await admin.getByRole("checkbox", { name: "Proposta enviada" }).isChecked(), true);
     assert.equal(await admin.getByRole("checkbox", { name: "Negociação" }).isChecked(), false);
@@ -583,6 +585,8 @@ describe("4. regras do funil e cards parados", () => {
     await admin.getByText("Esta empresa usa regras próprias").waitFor();
     assert.equal((await settingsRow())[0].stalled_days, 3);
     await admin.reload();
+    // O campo nasce com o padrão e só depois recebe o valor salvo: espera antes de conferir.
+    await admin.waitForFunction(() => (document.querySelector("#cfg-days") as HTMLInputElement | null)?.value === "3");
     assert.equal(await admin.getByLabel("Dias sem mudar de etapa").inputValue(), "3");
 
     aging.ageDays = 3;
