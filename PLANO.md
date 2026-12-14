@@ -595,6 +595,15 @@ Detalhes do modelo atual para o José revisar:
   - Funções de editar funis e etapas e de "enviar para outro funil", com RLS e audit.
   - Ajuste dos Relatórios, do Calendário e do CSV para o filtro de funil.
 - **08b (Frontend):** nome "Funil", seletor de funil no kanban, tela de funis e colunas em Configurações, botão "Enviar para outro funil", filtro nos Relatórios. Em 360 px e no computador.
+- **Andamento (14/12):**
+  - **08a:** commits b8840bd a 15f7c88 na worktree `Lion-CRM-08a`.
+    - Migration 019 aplicada no dev; com o filtro em Vendas, os números dos relatórios não mudaram.
+    - npm test 398/398, test:db 262/262, test:remote 50/50, audit 0 (B4).
+    - e2e completo: 2 falhas esperadas (o Calendário traz o nome do funil; o CSV de negócios ganhou a coluna "Funil"). Os testes foram ajustados e passaram (25/25 e 7/7), e o resto também. O bloco lento rodou de novo e terminou às 12h07. Falta o commit dos ajustes e o relatório final.
+  - **08b:** delegada ao Frontend em 14/12, na worktree `Lion-CRM-08b`, a partir da 15f7c88. Inclui B1 a B3 e o aviso do efeito 1. O e2e só roda depois que o Backend liberar o banco.
+    - **Telas prontas (até e564839):** npm test 403/403, lint e build ok. Faltam o e2e (`fase08b-funis` e o completo) e as imagens.
+    - **12h07:** banco de dev liberado para o Frontend; o Backend não roda mais baterias até novo aviso.
+    - Limite do banco: "propostas pendentes" aceita no máximo 20 colunas, somando todos os funis.
 - **08c (QA).**
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
