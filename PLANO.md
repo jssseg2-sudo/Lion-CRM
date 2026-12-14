@@ -646,6 +646,17 @@ Detalhes do modelo atual para o José revisar:
   - sourcemaps: o build gera `.map` (`sourcemap: true`); a publicação de teste já os apaga, mas é preciso rever antes da produção.
 - Regra do Arquiteto: merge e publicação só na worktree `/var/lib/openbot/Projetos/Lion-CRM-arquiteto`, nunca na pasta principal, que é de quem está trabalhando.
 
+### Funil amplo (pedido do José, 14/12/2026)
+
+- **Pedido:** botão que mostra em qual funil (fluxo) a pessoa está e deixa trocar; o bloco "Oportunidades em andamento" fica oculto, com um botão para abrir; o menu do usuário vai para o canto inferior esquerdo, junto do "Recolher"; o kanban fica maior e à vista.
+- **Como fica (escolhas do Arquiteto):**
+  - uma barra única no topo com "Funil: X ▾", "Nova oportunidade" e "Resumo"; o resumo começa fechado e a escolha fica salva no navegador;
+  - quando um indicador está em foco, aparece um selo na barra;
+  - o quadro ocupa o resto da tela, com rolagem dentro das colunas;
+  - o menu do usuário fica no rodapé da barra lateral (só o avatar quando recolhida) e no rodapé do menu do celular;
+  - os avisos importantes continuam visíveis.
+- **Entrega:** Frontend em `feat/funil-amplo`, a partir da `2c957dd`. Depois, conferência rápida do QA e site de teste. Vem antes da 08.1b, que vai mexer no mesmo kanban.
+
 ### Fase 08.1: card único em vários funis (pedido do José, 14/12/2026)
 
 **Pedido:** "fazer o card ser ligado a todos os funis; saber em qual funil e qual etapa está (se vendi, dispara para financeiro, instalação, compras e projetos, cada um com um fluxo diferente, porém o mesmo card); histórico ligado ao card inicial; observação ligada a todos; ver quem é responsável (dono vendedor, SDR que mandou, técnico, projetista, instalador, pós-venda); acessar a oportunidade de todos; menu de atividades como atividade geral do card, com filtro por tipo (ex.: nota)".
