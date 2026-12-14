@@ -24,7 +24,8 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 Vale para todas as entregas, inclusive as que estão em andamento.
 
 - **Modo rápido (o padrão, enquanto o José está no PC):** cada entrega roda `npm.cmd test`, `lint` e `build`. Quando mexe no banco, roda também `test:remote`. No e2e, roda **só** as suítes das telas ou funções que mudaram (a nova e as diretamente afetadas). Nada de e2e completo nem de repetir os testes de disputa várias vezes. O QA confere lendo o código e rodando testes focados.
-- **Bateria completa (só quando o José disser algo como "pronto, agora vamos testar"):** e2e completo, `test:remote`, repetições dos testes de disputa e a conferência completa do QA. O José costuma mandar à noite ou quando vai sair. O merge na `main` e a publicação no site de teste esperam essa bateria passar.
+- **Bateria completa (só quando o José disser algo como "pronto, agora vamos testar"):** e2e completo, `test:remote`, repetições dos testes de disputa e a conferência completa do QA. O José costuma mandar à noite ou quando vai sair.
+- **Publicação no site de teste (José, 14/12/2026):** na fase de montagem nada está em uso. Então, com os testes rápidos passando e o QA aprovando, o Arquiteto faz o merge na `main`, envia ao GitHub e publica no site de teste **sem esperar a bateria completa e sem pedir antes**, e depois avisa o José. Migrations entram no banco de dev antes do app. A **produção** continua só quando o José mandar.
 - Continua valendo: uma bateria por vez no banco de dev, e as sobras [E2E] limpas.
 
 ## 4. Onde estamos (11/12/2026)
