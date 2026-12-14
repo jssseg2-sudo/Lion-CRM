@@ -252,6 +252,16 @@ Arquiteto define entrega e critérios (aqui)
       - Conferido pelo Arquiteto: npm test 326/326, lint ok, sem migration e sem referência à produção.
       - Fora do escopo: o salvar de Membros e de Regras do funil também espera a recarga.
       - **QA delegado (13/12/2026).**
+    - **✅ QA APROVOU a 06f (8a88423, `docs/relatorios/FASE-06.md`).**
+      - O1 foi confirmado com sinal ruim e em modo avião: 14 formulários, mais de 75 s sem rede. O texto fica, nada é gravado offline e salvar de novo grava 1 vez.
+      - O2 foi confirmado.
+      - Números: npm test 326/326, test:db 211/211, test:remote 48/48, e2e 108 + 1 todo, fase06f-qa 38/38, audit 0.
+      - "Voltar ao padrão" era corrida do teste, já corrigida.
+      - **Aguardando o José aprovar o merge.**
+  - **06g (Frontend), achados anteriores à 06f, que o QA viu no teste:**
+    - **G1 (médio):** em 360 px, com nome de cliente longo, "Nova oportunidade" (aberta pela ficha) rola para o lado e corta campos, mesmo com internet. Falta `min-w-0` nos `fieldset` de `new-opportunity-dialog.tsx` (linhas ~88 e ~151).
+    - **G2 (baixo):** sem rede, o salvar de Regras do funil fica ~16 s em "Salvando…". Não esperar a recarga em `useInvalidateSettings` (`use-pipeline.ts`), como foi feito no Calendário. Membros não precisa.
+    - **Para depois (baixo, sem dono ainda):** pedido pendurado não tem tempo limite. "Salvando…" seguiu por mais de 90 s em Novo cliente, com risco de duplicar se a pessoa repetir. Pede desenho próprio, então não entra na 06g.
   - **Regra nova (QA, 13/12/2026):** todo teste "sem internet" cobre os dois casos, sinal ruim e modo avião.
 - **Achados baixos da 06 (resolvidos na 06e):**
   - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
