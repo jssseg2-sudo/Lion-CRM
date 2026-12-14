@@ -22,7 +22,10 @@ Responda e documente sempre em **português do Brasil**. Fuso America/Fortaleza.
 ## Limites permanentes
 
 - Não altere o Lion Systems (`C:\Projetos\Lion-systems`), seu `init.sql` nem tabelas do schema `public`.
-- Não misture dados, clientes ou material da JSSolar. Não reaproveite o `jssolar-propostas`.
+- Não misture dados, clientes ou material da JSSolar.
+- Exceção aprovada pelo José em 14/12/2026: o **código** do `jssolar-propostas` (cálculos, leitura da fatura e montagem do PDF) pode ser trazido para o módulo de Propostas, adaptado à Lion.
+  - Não entram clientes, propostas, logo, textos de marca, banco nem configurações da JSSolar.
+  - O repositório `jssolar-propostas` só pode ser lido. Nada é alterado nele.
 - Nada de dados fictícios, indicadores simulados ou botões sem ação.
 - Interface pronta não é funcionalidade concluída: precisa estar integrada ao banco, validada e testada.
 - Nenhuma chave `service_role` no frontend.

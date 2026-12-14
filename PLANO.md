@@ -6,7 +6,7 @@
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
 - O time lidera e evolui o **Lion CRM** (Lion Engenharia), na pasta `C:\Projetos\Lion-CRM`.
-- **Não é** o CRM da JSSolar. Vale a regra do `CLAUDE.md`: não misturar dados, clientes ou material da JSSolar, nem reaproveitar o `jssolar-propostas`.
+- **Não é** o CRM da JSSolar. Vale a regra do `CLAUDE.md`: não misturar dados, clientes ou material da JSSolar. Exceção aprovada pelo José em 14/12/2026: só o **código** do `jssolar-propostas` pode ser trazido para a Fase 09 Propostas (cálculos, fatura e PDF), adaptado à Lion e sem nenhum dado ou marca da JSSolar.
 - Os perfis dos agentes falam em "JSSolar": neste projeto, leia "Lion CRM / Lion Engenharia".
 
 ## 2. Fontes oficiais (não duplicar aqui)
@@ -30,8 +30,10 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
 | 07 Relatórios | Aprovada pelo José (13/12/2026), seção 6c; começa depois da 06e |
-| 08 Homologação e produção | ○ |
-| Depois da 08 | Propostas, WhatsApp, planilhas, PWA (FUTURE, P3) |
+| 08 Configurações | rascunho (seção 6d), aguarda a lista e o ok do José |
+| 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
+| 10 Homologação e produção | ○ |
+| Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
 
 Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Supabase de dev `lion-crm-dev`). Produção: **nenhuma migration aplicada**.
 
@@ -350,6 +352,43 @@ Arquiteto define entrega e critérios (aqui)
 
 **Ordem confirmada pelo José em 13/12/2026:** a 07 é Relatórios, como no roteiro. Propostas continua depois da 08. Para quando chegar a vez dela: hoje a Lion monta proposta em planilha ou Word/PDF.
 
+**Insumo para a fase de Propostas (14/12/2026).** O José mandou um PDF de proposta real, de 10 páginas. O arquivo não fica no repositório porque tem dados de cliente. Estrutura:
+1. **Capa:** potência (kWp), cliente, consultor, número e data.
+2. **Páginas fixas:**
+   - como funciona a energia solar;
+   - missão, visão e valores;
+   - projetos executados;
+   - o que a proposta inclui;
+   - garantias: instalação 12 meses, módulos 12 anos, inversor 10 anos, desempenho de cerca de 25 anos.
+3. **Projeto:**
+   - cidade, consumo médio, tipo de conexão e tipo de telhado;
+   - potência, geração estimada (kWh/mês) e área útil;
+   - economia mensal e anual;
+   - gráfico de geração contra consumo, mês a mês.
+4. **Equipamentos:** módulos e inversor (modelo e quantidade), os 5 passos e os números de CO², árvores e carros.
+5. **Condições comerciais:** preço à vista, o que está incluso e as observações 1 a 4.
+6. **Análise financeira:**
+   - payback, VPL e TIR;
+   - comparação com poupança e renda fixa (110% do CDI);
+   - Fio B, pela Lei 14.300;
+   - fluxo de caixa de 25 anos.
+7. **Fecho:** contrato à parte, CNPJ e contatos, QR codes e validade de 7 dias.
+
+**Decisões do José (14/12/2026):**
+- Hoje a proposta sai de um programa pago. O CRM vai **gerar o PDF** e **substituir esse programa**.
+- **Reaproveitar só o código** do gerador do José (`C:\Projetos\jssolar-propostas`, React/Vite + Cloudflare Worker + Supabase próprio, de 1 usuário):
+  - o que vem: cálculos on-grid, leitura da fatura da Cosern, catálogo de kits e PDF;
+  - adaptado ao `crm`, com RLS por empresa e cargo, ligado ao cliente e ao negócio;
+  - com a marca e o modelo de 10 páginas da Lion;
+  - sem dados, kits, logo ou banco da JSSolar.
+- **Ordem:** 08 Configurações (com os cadastros que a proposta usa), 09 Propostas, 10 Homologação e produção.
+
+Detalhes do modelo atual para o José revisar:
+- o texto da validade está sobreposto na última página;
+- erros de digitação: "Concessinária" e "FUNC IONA";
+- a visão fala em "até 2025";
+- na tabela de fluxo de caixa, os títulos das colunas parecem trocados.
+
 **Branch:** `feat/fase-07-relatorios`, criada da `main` depois que a 06e entrar. Fonte: `docs/modules/REPORTS.md` e linha 07 do `ROADMAP.md`.
 
 **Objetivo:** o José e os gestores veem, toda semana e todo mês, quanto o time vendeu, o que está parado e quem está atrasado. Os números são reais, do banco, e batem com uma conta feita direto no SQL.
@@ -474,8 +513,13 @@ Arquiteto define entrega e critérios (aqui)
 **Pedido do José (13/12/2026, noite):** "Depois [dos Relatórios] quero que faça a aba de configuração. Você começa com o que temos e amanhã eu volto para adicionar mais."
 
 - **Status:** rascunho. Nenhuma linha de código antes do José aprovar e completar a lista.
-- **Ordem:** a Homologação passa a ser a Fase 09, e Propostas continua depois dela.
-- **Começa:** depois da 07c (QA dos Relatórios).
+- **Ordem (José, 14/12/2026):** 08 Configurações, depois 09 Propostas, depois 10 Homologação e produção.
+- **Começa:** depois da 07d.
+- **Para preparar a 09 (proposta do Arquiteto, depende do ok do José):** as seções abaixo seriam cadastros que a Proposta usa.
+  - **Dados da empresa:** razão social, CNPJ, endereço, contatos, redes e validade padrão da proposta.
+  - **Kits e equipamentos:** catálogo da Lion com módulos, inversores e preço. Os kits da JSSolar não entram.
+  - **Tarifas e premissas:** tarifa da Cosern, fator de geração (kWh/kWp), reajuste da conta, CDI e Fio B.
+  - **Textos fixos da proposta:** o que está incluso, garantias, observações e passos.
 
 **Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
 
