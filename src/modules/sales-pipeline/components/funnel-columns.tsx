@@ -1,6 +1,6 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, MoreHorizontal, Palette, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ErrorState, Skeleton } from "@/components/feedback/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -158,7 +158,10 @@ function ColumnRow({ stage, cards, children }: { stage: PipelineStage; cards: nu
       </span>
       <StageDot stage={stage} className="size-3" />
       <div className={cn("min-w-0 flex-1 pl-2", !stage.is_active && "opacity-60")}>
-        <p className="truncate text-sm font-medium">{stage.name}</p>
+        <p className="text-sm font-medium break-words">
+          {/* Quebra depois da barra ("Perdido/Cancelado"), não no meio da palavra. */}
+          {stage.name.split("/").map((part, i) => <Fragment key={i}>{i ? <>/<wbr /></> : null}{part}</Fragment>)}
+        </p>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{STAGE_TYPE_LABEL[stage.stage_type]}</span>
           {cards !== null ? <span>{cardsLabel(cards)}</span> : null}

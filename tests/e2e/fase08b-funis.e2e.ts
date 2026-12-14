@@ -32,6 +32,7 @@ type Who = { email: string; password: string };
 let browser: Browser;
 let admin: Session;
 let seller: Account, manager: Account;
+const activities: string[] = [];
 
 async function withPage(who: Who, size: Size, run: (page: Page) => Promise<void>) {
   const context = await browser.newContext({
@@ -107,6 +108,7 @@ before(async () => {
 after(async () => {
   await browser?.close();
   if (!admin) return;
+  for (const id of activities) await crm(admin).from("activities").delete().eq("id", id);
   const now = new Date().toISOString();
   const clients = (await crm(admin).from("clients").select("id").eq("company_id", A).like("name", `%${RUN}%`)).data as Row[] | null;
   for (const { id } of clients ?? []) {
@@ -173,6 +175,8 @@ test("admin cria funil e coluna, renomeia, reordena e apaga a coluna vazia", asy
     await columnRows(page, RENAMED).nth(3).waitFor();
     await fitsWidth(page);
     await shot(page, "08b-colunas-360");
+    await page.getByRole("list", { name: `Colunas do funil ${RENAMED}` }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await shot(page, "08b-colunas-lista-360");
 
     await page.getByRole("button", { name: "Apagar funil" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Apagar funil" }).click();
@@ -226,6 +230,8 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
     await openKanban(page);
     await fitsWidth(page);
     await shot(page, "08b-kanban-seletor-360");
+    await page.locator('[data-testid="kanban-column"]').first().evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await shot(page, "08b-kanban-quadro-360");
 
     await page.goto(`${BASE}/funil?oportunidade=${id}`);
     await page.getByRole("button", { name: "Enviar para outro funil" }).click();
@@ -242,6 +248,7 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
     await page.getByText('Enviado para o funil "Instalação"').waitFor();
     await links.getByRole("button", { name: /^Instalação/ }).click();
     await links.getByText("Veio de:").waitFor();
+    await shot(page, "08b-veio-de-360");
 
     // O funil escolhido é lembrado.
     await page.goto(`${BASE}/funil`);
@@ -264,13 +271,70 @@ test("gerente ajusta o prazo, mas não edita funis nem colunas", async () => {
 });
 
 test("Relatórios começam no funil Vendas e trocam de funil", async () => {
-  await withPage(adminUser(), "celular", async (page) => {
-    await page.goto(`${BASE}/relatorios`);
-    const funnel = page.getByLabel("Funil", { exact: true });
-    await funnel.waitFor();
-    assert.equal(await funnel.inputValue(), "");
-    await funnel.selectOption({ label: "Instalação" });
-    await page.getByRole("region", { name: "Números do período" }).waitFor();
-    await fitsWidth(page);
+  for (const size of ["celular", "computador"] as const) {
+    await withPage(adminUser(), size, async (page) => {
+      await page.goto(`${BASE}/relatorios`);
+      const funnel = page.getByLabel("Funil", { exact: true });
+      await funnel.waitFor();
+      assert.equal(await funnel.inputValue(), "");
+      await funnel.selectOption({ label: "Instalação" });
+      await page.getByRole("region", { name: "Números do período" }).waitFor();
+      if (size === "celular") await page.getByRole("button", { name: /^Filtros/ }).click();
+      await page.getByLabel("Origem").selectOption({ label: "Indicação" });
+      await page.getByText("Atividades em negócios de colegas não entram nos totais filtrados.").waitFor();
+      await page.getByRole("region", { name: "Números do período" }).waitFor();
+      await fitsWidth(page);
+      await shot(page, `08b-relatorios-${size === "celular" ? "360" : "computador"}`);
+    });
+  }
+});
+
+test("Calendário, ficha, regras e link mostram o card de outro funil", async () => {
+  const funnel = await crm(admin).from("pipelines").select("id").eq("company_id", A).eq("name", "Instalação").single();
+  assert.equal(funnel.error, null, funnel.error?.message);
+  const title = `[E2E] Obra em campo ${RUN}`;
+  const made = await crm(admin).rpc("create_opportunity", {
+    p_company_id: A, p_client_id: null,
+    p_client: { name: title, client_type: "pf", phone: "85988887777" },
+    p_opportunity: { title, estimated_value: "100", owner_id: admin.id, pipeline_id: (funnel.data as Row).id },
   });
+  assert.equal(made.error, null, made.error?.message);
+  const opp = made.data as Row;
+  const task = await crm(admin).from("activities").insert({
+    company_id: A, activity_type: "call", owner_id: admin.id, opportunity_id: opp.id, client_id: opp.client_id,
+    title: `[E2E] Ligar para a obra ${RUN}`, due_at: new Date().toISOString(),
+  }).select("id").single();
+  assert.equal(task.error, null, task.error?.message);
+  activities.push((task.data as Row).id as string);
+
+  for (const size of ["celular", "computador"] as const) {
+    const suffix = size === "celular" ? "360" : "computador";
+    await withPage(adminUser(), size, async (page) => {
+      await page.goto(`${BASE}/clientes/${opp.client_id as string}`);
+      await page.getByRole("tab", { name: /^Oportunidades/ }).click();
+      const inFunnel = page.getByText(/Funil Instalação/).first();
+      await inFunnel.waitFor();
+      await inFunnel.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await fitsWidth(page);
+      await shot(page, `08b-ficha-${suffix}`);
+
+      await page.goto(`${BASE}/calendario?visao=agenda`);
+      const inCalendar = page.getByText("Funil Instalação", { exact: true }).first();
+      await inCalendar.waitFor();
+      if (size === "celular") await inCalendar.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await fitsWidth(page);
+      await shot(page, `08b-calendario-${suffix}`);
+
+      // Card de outro funil aberto pelo endereço.
+      await page.goto(`${BASE}/funil?oportunidade=${opp.id as string}`);
+      await page.getByRole("dialog").getByRole("heading", { name: title }).waitFor();
+
+      await page.goto(`${BASE}/funil/configuracoes`);
+      await page.getByRole("heading", { name: "Regras do funil" }).waitFor();
+      await page.getByText("Funil Instalação").first().waitFor();
+      await page.getByText("Funil Instalação").first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await fitsWidth(page);
+      await shot(page, `08b-regras-${suffix}`);
+    });
+  }
 });

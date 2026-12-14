@@ -136,9 +136,9 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
           </Card>
         ) : null}
 
-        <StalledDays key={`${funnel.id}:${funnel.stalled_days}`} funnel={funnel} />
-
         {isAdmin ? <FunnelColumns key={funnel.id} funnel={funnel} /> : null}
+
+        <StalledDays key={`${funnel.id}:${funnel.stalled_days}`} funnel={funnel} />
 
         {open === "new" ? (
           <NameDialog title="Novo funil" label="Nome do funil" submitLabel="Criar funil" pending={create.isPending} onClose={close}
