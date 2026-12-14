@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { arquivarDaExecucao } from "./limpeza";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -61,6 +62,8 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
+  // Arquiva o cliente e o card desta execução, mesmo que um teste tenha falhado.
+  await arquivarDaExecucao(RUN);
 });
 
 test("funil abre com as 9 etapas na ordem e indicadores reais", async () => {

@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { arquivarDaExecucao } from "./limpeza";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -79,6 +80,8 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
+  // Todo nome criado aqui leva a TAG: arquiva o que sobrar, mesmo que um teste tenha falhado.
+  await arquivarDaExecucao(TAG);
 });
 
 test("lista de clientes abre pela barra lateral", async () => {
@@ -132,7 +135,7 @@ test("mesmo CPF bloqueia e mesmo telefone avisa duplicidade", async () => {
   await page.goto(`${BASE}/clientes`);
   await page.getByRole("button", { name: "Novo cliente" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nome completo").fill("[E2E] Tentativa duplicada");
+  await dialog.getByLabel("Nome completo").fill(`[E2E] Tentativa duplicada ${TAG}`);
   await dialog.getByLabel("Telefone principal").fill(PHONE);
   const warning = dialog.getByRole("region", { name: "Possíveis duplicidades" });
   await warning.getByText(RUN).waitFor();
@@ -249,7 +252,7 @@ test("admin: não exclui cliente com oportunidade e exclui cliente sem oportunid
   await admin.getByText("Arquivado", { exact: true }).first().waitFor();
 
   // Sem oportunidade: exclui de verdade.
-  const temp = `[E2E] Excluir ${Math.random().toString(36).slice(2, 6)}`;
+  const temp = `[E2E] Excluir ${TAG}`;
   await admin.goto(`${BASE}/clientes`);
   await admin.getByRole("button", { name: "Novo cliente" }).click();
   await admin.getByRole("dialog").getByLabel("Nome completo").fill(temp);
