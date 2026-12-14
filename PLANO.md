@@ -637,6 +637,38 @@ Detalhes do modelo atual para o José revisar:
 - **Depois:** as outras seções de Configurações (Minha conta, Regras do funil, Origens de lead, atalho de Membros) como 08d/08e. Os cadastros que a Proposta usa (empresa, kits, tarifas, textos) entram no começo da Fase 09.
 - **Custo:** nenhum serviço novo. Leva mais tempo que o previsto para a Fase 08, e as Propostas ficam um pouco mais para frente.
 
+### Fase 08.1: card único em vários funis (pedido do José, 14/12/2026)
+
+**Pedido:** "fazer o card ser ligado a todos os funis; saber em qual funil e qual etapa está (se vendi, dispara para financeiro, instalação, compras e projetos, cada um com um fluxo diferente, porém o mesmo card); histórico ligado ao card inicial; observação ligada a todos; ver quem é responsável (dono vendedor, SDR que mandou, técnico, projetista, instalador, pós-venda); acessar a oportunidade de todos; menu de atividades como atividade geral do card, com filtro por tipo (ex.: nota)".
+
+**Decisões do José (14/12/2026):** tudo configurável pelo admin; quem estiver em qualquer papel no card vê o card inteiro (todos os funis, atividades e histórico). Gerente e admin continuam vendo todos.
+
+**Como fica (troca o modelo da 08: sai a cópia do card, entra 1 card com várias passagens):**
+- **Passagem (trilha):** o mesmo negócio pode estar em vários funis ao mesmo tempo. Em cada funil ele tem a sua etapa, o seu responsável e as suas datas (entrou, concluiu). No máximo 1 passagem ativa por funil.
+- **Sequência entre funis (configurável, Configurações > Funis):** o admin define "quando o card chegar à coluna de concluído/ganho do funil A (ou a uma coluna escolhida), abrir nos funis B, C…", na 1ª coluna de cada um. Ponto de partida, editável: SDR → Vendas; Vendas → Financeiro, Projetos, Compras e Instalação (juntos); Instalação → Pós-venda. Os funis **Financeiro** e **Pós-venda** passam a nascer criados (cada um com as colunas iniciais da 08).
+- **Abrir em outro funil (manual):** o botão "Enviar para outro funil" passa a abrir uma passagem no mesmo card, em vez de criar cópia.
+- **Papéis (configurável):** o admin cria, renomeia e desativa os papéis. Ponto de partida: Vendedor (dono), SDR, Técnico, Projetista, Instalador, Pós-venda, Financeiro, Compras. Cada card tem 1 pessoa por papel (ou vazio). Cada funil pode ter um "papel do setor" (ex.: Projetos → Projetista): quem está nesse papel é o responsável da passagem; vazio = "sem responsável", e o gerente distribui.
+- **Quem vê:** o dono, qualquer pessoa em um papel do card e o responsável de qualquer passagem veem o card inteiro. Gerente e admin veem todos. Quem move o card num funil: o responsável daquela passagem, gerente e admin.
+- **Ficha do card:** bloco "Onde está" com cada funil, a etapa atual e o responsável (clicar leva ao card naquele funil); bloco "Responsáveis" com os papéis. A mesma ficha abre a partir de qualquer funil.
+- **Atividades = linha do tempo geral do card:** atividades, observações (como tipo "Nota") e mudanças de etapa num lugar só, cada item com funil/setor de origem, autor e data. Filtros por tipo (Nota, Ligação, WhatsApp, Reunião, Visita técnica, Entrega de proposta, Negociação, Retorno, Outro, Movimentação) e por funil.
+- **Kanban:** cada funil mostra as passagens dele; o card mostra discretamente em quais outros funis também está.
+- **Relatórios:** valor vendido e conversão continuam vindo da passagem no funil Vendas; os números de hoje não mudam.
+
+**Regras que o QA vai cobrar:**
+- 1 card = 1 cliente, 1 título, 1 valor, 1 histórico; nada de cópia;
+- no máximo 1 passagem ativa por funil; repetir o disparo (rede caiu, 2 cliques) não duplica;
+- a sequência não entra em laço (A → B → A) nem abre em funil desativado;
+- vendedor sem papel no card continua sem ver o card; quem perde o papel deixa de ver;
+- só admin muda sequência, papéis e "papel do setor"; vendedor não troca responsável de outro setor;
+- tudo vai para o `audit_log`; Relatórios de Vendas iguais antes e depois.
+
+**Entregas:**
+- **08.1a (Backend):** migration 021 só no dev (a 08d passa a usar a 022). Passagens, sequência configurável, papéis, RLS por papel, linha do tempo e conversão das cópias que existem no dev para passagens do card de origem (atividades e observações das cópias vão para o card de origem).
+- **08.1b (Frontend):** ficha com "Onde está" e "Responsáveis", linha do tempo com filtros, kanban por passagem, telas de sequência e papéis em Configurações. 360 px e computador.
+- **08.1c (QA):** conferência rápida do que mudou; o completo fica para a bateria noturna.
+- Depois volta a 08d/08e (outras seções de Configurações).
+- **Custo:** nenhum serviço novo.
+
 ### Restante da Fase 08
 
 **Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
@@ -660,7 +692,7 @@ Detalhes do modelo atual para o José revisar:
 - o vendedor não altera nada da empresa.
 
 **Entregas, depois da aprovação:**
-- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 021 só no dev (a 018 ficou com a 07d, a 019 com os funis e a 020 com as correções da 08c.1).
+- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 022 só no dev (a 018 ficou com a 07d, a 019 com os funis, a 020 com as correções da 08c.1 e a 021 com a 08.1).
 - **08e (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
 - **08f (QA).**
 - **Custo:** nenhum serviço novo.
