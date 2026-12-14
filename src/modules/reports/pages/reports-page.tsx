@@ -14,6 +14,7 @@ import { LossReasons } from "../components/loss-reasons";
 import { ReportFilters, type PeriodChoice } from "../components/report-filters";
 import { SellerPerformance } from "../components/seller-performance";
 import { StatCard } from "../components/stat-card";
+import { inactiveIds } from "../domain/export";
 import { customPeriodError, formatRate, reportPeriod } from "../domain/report";
 import { NO_FILTERS, useExport, useFilterOptions, useReport } from "../hooks/use-reports";
 
@@ -47,7 +48,7 @@ export function ReportsPage() {
   const query = { companyId, ...range, ...filters };
   const report = useReport(query);
   const options = useFilterOptions(seesTeam);
-  const exporter = useExport(query, today);
+  const exporter = useExport(query, today, seesTeam);
 
   const data = report.data;
   const retry = () => {
@@ -104,7 +105,7 @@ export function ReportsPage() {
             {seesTeam ? (
               <section aria-label="Vendedores" className="animate-rise [animation-delay:240ms]">
                 <SectionHeader title="Desempenho por vendedor" description="Novos, ganhos e conversão no período; atrasadas até hoje." />
-                <SellerPerformance sellers={data.sellers} />
+                <SellerPerformance sellers={data.sellers} inactive={inactiveIds(options.team)} />
               </section>
             ) : null}
 

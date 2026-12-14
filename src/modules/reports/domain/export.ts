@@ -151,18 +151,24 @@ export function activitiesTable(rows: ActivityRow[], filter: ActivityFilter, tea
   };
 }
 
-/** Nome na tabela por vendedor. `user_id` nulo = negócios e atividades sem responsável. */
-export function sellerName(seller: Pick<ReportSeller, "user_id" | "full_name">) {
-  if (!seller.user_id) return "Sem responsável";
-  return seller.full_name?.trim() || "Membro";
+/** Quem está desativado, para marcar "(inativo)" na tabela e na planilha de desempenho. */
+export function inactiveIds(team: { user_id: string; is_active: boolean }[]) {
+  return new Set(team.filter((m) => !m.is_active).map((m) => m.user_id));
 }
 
-export function sellersTable(sellers: ReportSeller[], from: string, to: string): CsvTable {
+/** Nome na tabela por vendedor. `user_id` nulo = negócios e atividades sem responsável. */
+export function sellerName(seller: Pick<ReportSeller, "user_id" | "full_name">, inactive?: ReadonlySet<string>) {
+  if (!seller.user_id) return "Sem responsável";
+  const name = seller.full_name?.trim() || "Membro";
+  return inactive?.has(seller.user_id) ? `${name} (inativo)` : name;
+}
+
+export function sellersTable(sellers: ReportSeller[], from: string, to: string, inactive?: ReadonlySet<string>): CsvTable {
   return {
     headers: ["Vendedor", "Período de", "Período até", "Novos", "Ganhos", "Valor vendido (R$)", "Perdidos",
       "Conversão", "Atividades atrasadas (hoje)"],
     rows: sellers.map((s) => [
-      sellerName(s), csvDay(from), csvDay(to), Number(s.new_count), Number(s.won_count), money(s.won_value),
+      sellerName(s, inactive), csvDay(from), csvDay(to), Number(s.new_count), Number(s.won_count), money(s.won_value),
       Number(s.lost_count), percent(s.conversion_rate === null ? null : Number(s.conversion_rate)), Number(s.overdue_count),
     ]),
   };

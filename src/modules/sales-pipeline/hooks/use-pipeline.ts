@@ -74,10 +74,16 @@ export function useSaveSettings() {
 
 export function useResetSettings() {
   const companyId = useCompanyId();
+  const qc = useQueryClient();
   const invalidate = useInvalidateSettings();
   return useMutation({
     mutationFn: () => settingsSvc.resetCompanySettings(companyId),
-    onSuccess: () => notify.success("Regras voltaram ao padrão"),
+    onSuccess: () => {
+      // O banco já está no padrão: a tela mostra isso mesmo que a releitura falhe (sinal que caiu agora).
+      qc.setQueryData(pipelineKeys.settings(companyId), null);
+      qc.setQueryData([...pipelineKeys.settings(companyId), "rules"], DEFAULT_PIPELINE_RULES);
+      notify.success("Regras voltaram ao padrão");
+    },
     onSettled: invalidate,
   });
 }

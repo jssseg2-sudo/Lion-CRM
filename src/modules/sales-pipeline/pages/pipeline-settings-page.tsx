@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { FormField, Input } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
 import { canConfigureFunnel } from "@/modules/members";
+import { OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { cn } from "@/lib/utils";
 import { STAGE_TONE } from "../domain/labels";
 import { DEFAULT_PIPELINE_RULES, STALLED_DAYS_MAX, STALLED_DAYS_MIN, rulesFromSettings, validateStalledDays } from "../domain/pipeline";
@@ -35,6 +36,13 @@ export function PipelineSettingsPage() {
   const [daysText, setDaysText] = useState(String(saved.days));
   const [keys, setKeys] = useState<string[]>(saved.keys);
   const [formError, setFormError] = useState<string | null>(null);
+  // Hora do "voltar ao padrão" que ficou sem resposta; enquanto existir, o salvo é desconhecido.
+  const [unconfirmedSince, setUnconfirmedSince] = useState<number | null>(null);
+  const showDefaults = () => {
+    setDaysText(String(DEFAULT_PIPELINE_RULES.stalledDays));
+    setKeys(DEFAULT_PIPELINE_RULES.proposalStageKeys.filter((k) => options.some((s) => s.stage_key === k)));
+  };
+  const edited = () => { setFormError(null); setUnconfirmedSince(null); };
 
   // Recarrega o formulário quando o que está salvo muda (salvar, voltar ao padrão, outra pessoa editou).
   useEffect(() => {
@@ -42,6 +50,14 @@ export function PipelineSettingsPage() {
     setKeys(saved.keys);
     setFormError(null);
   }, [saved.days, saved.keys.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voltou a ler do banco depois da falha: a tela passa a mostrar o que está salvo de verdade.
+  useEffect(() => {
+    if (unconfirmedSince === null || settings.dataUpdatedAt <= unconfirmedSince) return;
+    setDaysText(String(saved.days));
+    setKeys(saved.keys);
+    edited();
+  }, [unconfirmedSince, settings.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const days = daysText.trim() === "" ? Number.NaN : Number(daysText);
   const daysError = validateStalledDays(days);
@@ -58,6 +74,22 @@ export function PipelineSettingsPage() {
   const missing = (settings.error && settings.data === undefined) || (stages.error && stages.data === undefined);
   const staleError = missing ? null : settings.error ?? stages.error;
   const retry = () => { settings.refetch(); stages.refetch(); };
+
+  const resetRules = () => {
+    const askedAt = Date.now();
+    edited();
+    reset.mutate(undefined, {
+      // Também descarta o que foi digitado e não salvo, mesmo que o salvo já fosse igual ao padrão.
+      onSuccess: () => { showDefaults(); edited(); },
+      // Sem resposta, o pedido pode ou não ter chegado: mostra o que foi pedido, sem dizer que salvou.
+      onError: (err) => {
+        if (err.message !== OFFLINE_MESSAGE) return setFormError(err.message);
+        showDefaults();
+        setUnconfirmedSince(askedAt);
+        setFormError(`${OFFLINE_MESSAGE} Os campos mostram o padrão que você pediu, mas não deu para confirmar se foi salvo.`);
+      },
+    });
+  };
 
   const back = (
     <Link to="/funil" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "self-start")}><ArrowLeft /> Voltar ao funil</Link>
@@ -103,7 +135,7 @@ export function PipelineSettingsPage() {
                 hint={`Uma oportunidade aberta vira “Parada” depois desse número de dias sem mudar de etapa (de ${STALLED_DAYS_MIN} a ${STALLED_DAYS_MAX}).`}>
                 <Input id="cfg-days" type="number" inputMode="numeric" min={STALLED_DAYS_MIN} max={STALLED_DAYS_MAX} step={1}
                   className="w-32" value={daysText} aria-invalid={Boolean(daysError)}
-                  onChange={(e) => { setDaysText(e.currentTarget.value); setFormError(null); }} />
+                  onChange={(e) => { setDaysText(e.currentTarget.value); edited(); }} />
               </FormField>
             </Card>
 
@@ -130,7 +162,7 @@ export function PipelineSettingsPage() {
                               // Lê o valor antes do updater: o React o executa depois e o currentTarget já é nulo.
                               const on = e.currentTarget.checked;
                               setKeys((cur) => on ? (cur.includes(key) ? cur : [...cur, key]) : cur.filter((k) => k !== key));
-                              setFormError(null);
+                              edited();
                             }} />
                           <span className={cn("size-2 shrink-0 rounded-full", STAGE_TONE[s.stage_type].dot)} aria-hidden />
                           <span className="text-sm font-medium">{s.name}</span>
@@ -149,16 +181,17 @@ export function PipelineSettingsPage() {
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
               <Button type="button" variant="ghost" disabled={!isCustom || reset.isPending || save.isPending}
-                onClick={() => reset.mutate(undefined, { onError: (err) => setFormError(err.message) })}>
+                onClick={resetRules}>
                 <RotateCcw /> {reset.isPending ? "Voltando…" : "Voltar ao padrão"}
               </Button>
-              <Button type="submit" disabled={!dirty || save.isPending || reset.isPending || Boolean(daysError)}>
+              <Button type="submit" disabled={!dirty || unconfirmedSince !== null || save.isPending || reset.isPending || Boolean(daysError)}>
                 {save.isPending ? "Salvando…" : "Salvar regras"}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
               Padrão do Lion CRM: {DEFAULT_PIPELINE_RULES.stalledDays} dias e etapas “Proposta em elaboração” e “Proposta enviada”.
-              {isCustom ? " Esta empresa usa regras próprias." : " Esta empresa usa o padrão."}
+              {unconfirmedSince !== null ? " Ainda sem confirmação de qual regra a empresa está usando."
+                : isCustom ? " Esta empresa usa regras próprias." : " Esta empresa usa o padrão."}
             </p>
           </form>
         )}

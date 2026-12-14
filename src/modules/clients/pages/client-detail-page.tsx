@@ -125,7 +125,7 @@ function ClientDetail({ client, opportunities, notes, history, names }: {
             ) : null}
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           {!archived ? <Button variant="accent" onClick={() => setCreatingOpp(true)}><Plus /> Nova oportunidade</Button> : null}
           <Button variant="secondary" onClick={() => setEditing(true)}><Pencil /> Editar</Button>
           <Menu>
