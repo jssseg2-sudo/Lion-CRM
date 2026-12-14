@@ -303,7 +303,8 @@ describe("vendedor A x vendedor B", () => {
     nothing(await a.from("opportunities").insert({ company_id: A, client_id: opp.client_id, stage_id: opp.stage_id, title: "[E2E] intrusa" }).select(), "abriu negócio no cliente do B");
     const via = await a.rpc("create_opportunity", { p_company_id: A, p_client_id: opp.client_id, p_client: null, p_opportunity: { title: "[E2E] intrusa" } });
     assert.ok(via.error, "create_opportunity no cliente do B");
-    const stages = rows(await a.from("pipeline_stages").select("id,position").eq("company_id", A).order("position"));
+    const stages = rows(await a.from("pipeline_stages").select("id,position,pipelines!inner(is_sales)")
+      .eq("company_id", A).eq("pipelines.is_sales", true).order("position"));
     refused(await a.rpc("move_opportunity", { p_opportunity_id: opp.id, p_to_stage_id: stages[1].id, p_expected_stage_id: opp.stage_id }), "moveu negócio do B");
   });
 

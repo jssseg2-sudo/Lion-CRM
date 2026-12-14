@@ -94,7 +94,8 @@ export async function fetchClientOpportunities(companyId: string, clientId: stri
   const { data, error } = await crmDb()
     .from("opportunities")
     .select("id, title, stage_id, owner_id, estimated_value, created_at, last_movement_at, won_at, lost_at, lost_reason, archived_at, " +
-      "stage:pipeline_stages!opportunities_stage_fk(id, name, stage_type, color)")
+      "stage:pipeline_stages!opportunities_stage_fk(id, name, stage_type, color), " +
+      "pipeline_id, pipeline:pipelines!opportunities_pipeline_fk(name)")
     .eq("company_id", companyId)
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });

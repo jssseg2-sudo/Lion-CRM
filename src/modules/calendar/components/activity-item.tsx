@@ -57,7 +57,9 @@ export function ActivityCard({ activity: a, ctx, day }: {
           {done ? <Badge variant="success"><Check className="size-3" aria-hidden /> Concluída</Badge> : null}
         </span>
         <span className={cn("text-sm font-semibold break-words", done && "line-through")}>{a.title}</span>
-        <span className="truncate text-xs text-muted-foreground">{contextLine(a)}</span>
+        <span className="truncate text-xs text-muted-foreground">{contextLine({ ...a, pipeline_name: null })}</span>
+        {/* Linha própria: no celular o nome do funil sumia no corte do texto acima. */}
+        {a.pipeline_name ? <span className="text-xs break-words text-muted-foreground">Funil {a.pipeline_name}</span> : null}
         {ctx.seesTeam ? (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Avatar name={ownerLabel(a)} className="size-5 text-[10px]" /> <span className="truncate">{ownerLabel(a)}</span>

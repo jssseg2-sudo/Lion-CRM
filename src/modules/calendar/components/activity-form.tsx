@@ -147,7 +147,7 @@ function TargetSearch({ kind, query, onQuery, onPick, error }: {
     ? (opportunities.data ?? [])
       .filter((o) => !text || `${o.title} ${o.client.name}`.toLocaleLowerCase("pt-BR").includes(text))
       .slice(0, RESULT_LIMIT)
-      .map((o) => ({ kind, id: o.id, label: o.title, detail: o.client.name, ownerId: o.owner_id }))
+      .map((o) => ({ kind, id: o.id, label: o.title, detail: [o.client.name, o.pipeline_name ? `Funil ${o.pipeline_name}` : null].filter(Boolean).join(" · "), ownerId: o.owner_id }))
     : text.length >= 2
       ? (clients.data ?? []).map((c) => ({ kind, id: c.id, label: c.name, detail: [c.city, c.phone].filter(Boolean).join(" · ") || "Sem telefone" }))
       : [];

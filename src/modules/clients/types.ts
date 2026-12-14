@@ -50,6 +50,8 @@ export type ClientOpportunity = {
   lost_reason: string | null;
   archived_at: string | null;
   stage: { id: string; name: string; stage_type: "open" | "won" | "lost"; color: string | null } | null;
+  pipeline_id: string;
+  pipeline: { name: string } | null;
 };
 
 export type ClientNote = {

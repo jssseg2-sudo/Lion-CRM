@@ -47,12 +47,13 @@ function fail(error: DbError): never {
 const COLUMNS =
   "id, activity_type, title, description, due_at, completed_at, owner_id, opportunity_id, client_id, " +
   "client:clients!activities_client_fk(name), " +
-  "opportunity:opportunities!activities_opportunity_fk(title, client:clients!opportunities_client_fk(id, name))";
+  "opportunity:opportunities!activities_opportunity_fk(title, client:clients!opportunities_client_fk(id, name), " +
+  "pipeline:pipelines!opportunities_pipeline_fk(name))";
 
 type ClientRef = { id?: string; name: string };
-type Row = Omit<CalendarActivity, "owner_name" | "opportunity_title" | "client_name"> & {
+type Row = Omit<CalendarActivity, "owner_name" | "opportunity_title" | "client_name" | "pipeline_name"> & {
   client: ClientRef | null;
-  opportunity: { title: string; client: ClientRef | null } | null;
+  opportunity: { title: string; client: ClientRef | null; pipeline: { name: string } | null } | null;
 };
 
 /** A API do Supabase devolve no máximo 1000 linhas por vez; um mês do time pode passar disso. */
@@ -90,6 +91,7 @@ async function toActivities(companyId: string, rowsPromise: Promise<Row[]>, db: 
     ...activity,
     owner_name: activity.owner_id ? names.get(activity.owner_id) ?? null : null,
     opportunity_title: opportunity?.title ?? null,
+    pipeline_name: opportunity?.pipeline?.name ?? null,
     client_id: activity.client_id ?? opportunity?.client?.id ?? null,
     client_name: client?.name ?? opportunity?.client?.name ?? null,
   }));

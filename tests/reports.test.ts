@@ -21,7 +21,7 @@ test("filtro vazio vai como nulo, numa chamada só", async () => {
   const seen: unknown[] = [];
   await fetchReport(query, fake({ data: {}, error: null }, seen));
   assert.deepEqual(seen, [["report_overview", {
-    p_company_id: "c", p_from: "2026-11-01", p_to: "2026-11-30", p_owner_id: null, p_source_id: null, p_stage_id: null,
+    p_company_id: "c", p_from: "2026-11-01", p_to: "2026-11-30", p_owner_id: null, p_source_id: null, p_stage_id: null, p_pipeline_id: null,
   }]]);
 });
 

@@ -28,9 +28,10 @@ const emptyForm = (ownerId: string, stageId: string): Form => ({
  * o cadastro completo fica no módulo Clientes. `initialClient` abre o
  * diálogo com o cliente já escolhido (atalho da ficha do cliente).
  */
-export function NewOpportunityDialog({ open, onOpenChange, stages, sources, members, initialClient = null, onCreated }: {
+export function NewOpportunityDialog({ open, onOpenChange, stages, sources, members, funnelName = "Vendas", initialClient = null, onCreated }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   stages: PipelineStage[]; sources: LeadSource[]; members: DirectoryMember[];
+  funnelName?: string;
   initialClient?: ClientMatch | null;
   onCreated?: (opportunityId: string) => void;
 }) {
@@ -71,6 +72,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
       opportunity: {
         title: values.title, project_type: form.projectType.trim() || null, estimated_value: values.value,
         lead_source_id: form.sourceId || null, owner_id: (seesAll ? form.ownerId : user?.id) || null, stage_id: form.stageId || null,
+        pipeline_id: stages.find((s) => s.id === form.stageId)?.pipeline_id,
         expected_close_date: form.expectedClose || null,
       },
     }).then((created) => { onOpenChange(false); onCreated?.(created.id); }).catch(() => undefined);
@@ -82,7 +84,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
         <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
           <div className="flex flex-col gap-1">
             <DialogTitle>Nova oportunidade</DialogTitle>
-            <DialogDescription>Entra no funil e fica registrada no histórico com data, hora e seu usuário.</DialogDescription>
+            <DialogDescription>Entra no funil {funnelName} e fica registrada no histórico com data, hora e seu usuário.</DialogDescription>
           </div>
 
           <fieldset className="flex min-w-0 flex-col gap-3">

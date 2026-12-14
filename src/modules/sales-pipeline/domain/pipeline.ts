@@ -30,8 +30,19 @@ export const DEFAULT_PIPELINE_RULES: PipelineRules = {
   proposalStageKeys: PROPOSAL_STAGE_KEYS,
 };
 
-/** Converte a linha de company_settings (ou null) nas regras usadas pelo funil. */
-export function rulesFromSettings(settings: CompanySettings | null | undefined): PipelineRules {
+/**
+ * Regras usadas por um funil: as da empresa (company_settings ou o padrão do app) e,
+ * se o funil tiver os próprios "dias para parada", esses dias.
+ */
+export function rulesFromSettings(
+  settings: CompanySettings | null | undefined, pipeline?: { stalled_days: number | null } | null,
+): PipelineRules {
+  const company = companyRules(settings);
+  const own = Number(pipeline?.stalled_days);
+  return Number.isInteger(own) && own >= 1 ? { ...company, stalledDays: own } : company;
+}
+
+function companyRules(settings: CompanySettings | null | undefined): PipelineRules {
   if (!settings) return DEFAULT_PIPELINE_RULES;
   const days = Number(settings.stalled_days);
   return {

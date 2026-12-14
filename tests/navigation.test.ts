@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 test("barra lateral na ordem aprovada", () => {
   assert.deepEqual(NAV_MODULES.map((m) => m.label),
-    ["Visão geral", "Funil de vendas", "Clientes", "Calendário", "Membros", "Relatórios"]);
+    ["Visão geral", "Funil", "Clientes", "Calendário", "Membros", "Relatórios"]);
 });
 
 test("rotas únicas e documentação existente para cada módulo", () => {

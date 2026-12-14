@@ -107,7 +107,9 @@ before(async () => {
   v1 = await account(admin, "f07dq-v1", "[E2E] QA Vendedor A 07DQ", "seller");
   v2 = await account(admin, "f07dq-v2", "[E2E] QA Vendedor B 07DQ", "seller");
   sources = (await crm(admin).from("lead_sources").select("id, name").eq("company_id", A)).data as Row[];
-  stages = (await crm(admin).from("pipeline_stages").select("id, name, stage_type").eq("company_id", A)).data as Row[];
+  // Fase 08a: cada funil tem as próprias etapas; este teste trabalha no Vendas.
+  stages = (await crm(admin).from("pipeline_stages").select("id, name, stage_type, pipelines!inner(is_sales)")
+    .eq("company_id", A).eq("pipelines.is_sales", true)).data as Row[];
   original = ((await crm(admin).from("company_settings").select("*").eq("company_id", A)).data as Row[])[0] ?? null;
   browser = await chromium.launch();
 });

@@ -1,5 +1,5 @@
 import { useDraggable } from "@dnd-kit/core";
-import { AlertTriangle, CalendarClock, Hourglass, MapPin, MoreHorizontal, Phone, ArrowRightLeft } from "lucide-react";
+import { AlertTriangle, CalendarClock, CornerUpLeft, Hourglass, MapPin, MoreHorizontal, Phone, ArrowRightLeft } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -84,6 +84,7 @@ export function OpportunityCardView({ opp, ctx, dragging = false, overlay = fals
       ) : null}
 
       <div className="flex flex-wrap gap-1.5">
+        {opp.origin_opportunity_id ? <Badge><CornerUpLeft className="size-3" aria-hidden /> Veio de outro funil</Badge> : null}
         {overdue ? <Badge variant="danger"><AlertTriangle className="size-3" aria-hidden /> Atividade atrasada</Badge> : null}
         {stalled ? <Badge variant="warning"><Hourglass className="size-3" aria-hidden /> Parada {relativeDays(opp.last_movement_at, ctx.now).replace("há ", "")}</Badge> : null}
       </div>

@@ -253,7 +253,8 @@ before(async () => {
   pending = await signIn("e2e-f051-qa-f07c-pend@example.com", temp.temp);
   pendingId = temp.userId;
 
-  const st = await crm(admin).from("pipeline_stages").select("id, stage_type, stage_key, name").eq("company_id", A);
+  const st = await crm(admin).from("pipeline_stages").select("id, stage_type, stage_key, name, pipelines!inner(is_sales)")
+    .eq("company_id", A).eq("pipelines.is_sales", true);
   assert.equal(st.error, null, st.error?.message);
   stages = st.data as Row[];
   const so = await crm(admin).from("lead_sources").select("id, name").eq("company_id", A).order("name");

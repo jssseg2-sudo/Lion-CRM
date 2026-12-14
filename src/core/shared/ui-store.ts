@@ -7,6 +7,9 @@ type UiState = {
   mobileNavOpen: boolean;
   toggleSidebar: () => void;
   setMobileNavOpen: (open: boolean) => void;
+  /** Último funil escolhido em cada empresa. */
+  lastPipeline: Record<string, string>;
+  setLastPipeline: (companyId: string, pipelineId: string) => void;
 };
 
 export const useUiStore = create<UiState>()(
@@ -16,7 +19,9 @@ export const useUiStore = create<UiState>()(
       mobileNavOpen: false,
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
+      lastPipeline: {},
+      setLastPipeline: (companyId, pipelineId) => set((s) => ({ lastPipeline: { ...s.lastPipeline, [companyId]: pipelineId } })),
     }),
-    { name: "lion-crm-ui", partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed }) },
+    { name: "lion-crm-ui", partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, lastPipeline: s.lastPipeline }) },
   ),
 );

@@ -291,7 +291,7 @@ describe("dados do cliente e entrada direta pela API", () => {
     assert.ok(list.length > 0);
     const keys = Object.keys(list[0]).sort();
     assert.deepEqual(keys, ["activity_type", "client_id", "client_name", "completed_at", "description", "due_at", "id",
-      "opportunity_id", "opportunity_title", "owner_id", "owner_name", "title"]);
+      "opportunity_id", "opportunity_title", "owner_id", "owner_name", "pipeline_name", "title"]);
     assert.equal(JSON.stringify(list).includes("85999990000"), false);
   });
 

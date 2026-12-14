@@ -47,7 +47,7 @@ async function deal(owner: Account, title: string, value: string, end?: "won" | 
   assert.equal(made.error, null, made.error?.message);
   const o = made.data as Row;
   if (end) {
-    const stage = await crm(owner).from("pipeline_stages").select("id").eq("company_id", A).eq("stage_type", end).limit(1).single();
+    const stage = await crm(owner).from("pipeline_stages").select("id").eq("pipeline_id", o.pipeline_id as string).eq("stage_type", end).limit(1).single();
     assert.equal(stage.error, null, stage.error?.message);
     const moved = await crm(owner).rpc("move_opportunity", {
       p_opportunity_id: o.id, p_to_stage_id: (stage.data as Row).id, p_expected_stage_id: o.stage_id,
@@ -247,7 +247,7 @@ describe("gerente", () => {
       assert.ok(deals.lines[0].startsWith("Negócio;Cliente;Tipo de projeto;Etapa;Situação;Valor (R$);"));
       assert.equal(mine(deals.lines).length, 3);
       const won = deals.lines.find((l) => l.includes("Usina ganha"))!;
-      assert.ok(won.includes(";Ganho;1234567,89;") && won.endsWith("Sim;Sim;Não"), won);
+      assert.ok(won.includes(";Ganho;1234567,89;") && won.endsWith("Sim;Sim;Não;Vendas"), won); // Fase 08a: coluna "Funil" no fim
       assert.ok(deals.text.includes('"Preço; achou ""caro"" demais"'), "motivo com ; e aspas");
 
       const activities = await exported(page, /^Atividades/);

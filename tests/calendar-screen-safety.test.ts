@@ -18,7 +18,7 @@ import type { CalendarActivity } from "../src/modules/calendar/types.ts";
 const activity = (over: Partial<CalendarActivity> = {}): CalendarActivity => ({
   id: "a1", activity_type: "call", title: "Ligar", description: null, due_at: "2026-12-10T12:00:00Z", completed_at: null,
   owner_id: "u1", owner_name: "Vendedor", opportunity_id: "o1", opportunity_title: "Usina", client_id: "c1", client_name: "Cliente",
-  ...over,
+  pipeline_name: "Vendas", ...over,
 });
 
 test("A1: data impossível não derruba agrupamento, hora nem arrastar, e aparece como \"Data inválida\"", () => {

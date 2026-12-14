@@ -22,8 +22,10 @@ import {
 } from "../../../src/modules/calendar/services/calendar-service.ts";
 import { fortalezaDay, isActivityOverdue, periodBounds } from "../../../src/modules/calendar/domain/calendar.ts";
 import { reportPeriod } from "../../../src/modules/reports/domain/report.ts";
-import { fetchExportActivities } from "../../../src/modules/reports/services/export-service.ts";
+import { fetchExportActivities, fetchExportDeals } from "../../../src/modules/reports/services/export-service.ts";
 import { fetchReport, ReportError } from "../../../src/modules/reports/services/report-service.ts";
+import { fetchOpportunities, fetchStages } from "../../../src/modules/sales-pipeline/services/pipeline-service.ts";
+import { fetchCardLinks, fetchPipelines, sendToPipeline } from "../../../src/modules/sales-pipeline/services/pipelines-service.ts";
 
 const env = process.env;
 const URL = env.VITE_SUPABASE_URL ?? "";
@@ -50,6 +52,8 @@ const mk = () => createClient(URL, KEY, { auth: { persistSession: false, autoRef
 const db = (u: U) => u.c!.schema("crm");
 const RUN = `rt-${Date.now()}`; // marca os registros criados nesta execução
 const reactivate: string[] = [];
+// Id do funil "Vendas" de cada empresa: desde a migration 019 há outros funis, com posições repetidas.
+const sales: Record<string, string> = {};
 
 // CPF e CNPJ novos a cada execução: sobra de uma rodada interrompida não atrapalha a próxima.
 const digits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10));
@@ -95,6 +99,11 @@ before(async () => {
     const { data, error } = await u.c.auth.signInWithPassword({ email: u.email, password: u.password });
     if (error) throw new Error(`login falhou para ${u.email}: ${error.message}`);
     u.id = data.user!.id;
+  }
+  for (const [u, company] of [[users.adminA, A], [users.adminB, B]] as const) {
+    const found = await db(u).from("pipelines").select("id").eq("company_id", company).eq("is_sales", true).single();
+    assert.equal(found.error, null, found.error?.message);
+    sales[company] = found.data!.id;
   }
   const list = await db(users.adminA).rpc("list_company_members", { p_company_id: A });
   assert.equal(list.error, null, list.error?.message);
@@ -162,10 +171,10 @@ test("membros: vendedor não cria membro", async () => {
 
 // ---------------- Catálogos ----------------
 test("etapas: adminA vê 9 etapas da A; adminB vê 9 da B", async () => {
-  const a = await db(users.adminA).from("pipeline_stages").select("company_id");
-  const b = await db(users.adminB).from("pipeline_stages").select("company_id");
-  assert.equal(a.data!.length, 9); assert.ok(a.data!.every((s) => s.company_id === A));
-  assert.equal(b.data!.length, 9); assert.ok(b.data!.every((s) => s.company_id === B));
+  const a = await db(users.adminA).from("pipeline_stages").select("company_id, pipeline_id");
+  const b = await db(users.adminB).from("pipeline_stages").select("company_id, pipeline_id");
+  assert.equal(a.data!.filter((s) => s.pipeline_id === sales[A]).length, 9); assert.ok(a.data!.every((s) => s.company_id === A));
+  assert.equal(b.data!.filter((s) => s.pipeline_id === sales[B]).length, 9); assert.ok(b.data!.every((s) => s.company_id === B));
 });
 test("etapas: vendedor não altera o funil", async () => {
   const { data } = await db(users.sellerA).from("pipeline_stages").update({ name: "Alterada" }).eq("company_id", A).eq("position", 3).select();
@@ -239,14 +248,14 @@ test("clientes: sem associação e inativo não veem nem inserem", async () => {
 // ---------------- Oportunidades, etapas e histórico ----------------
 let oA = "";
 test("oportunidades: vendedorA cria oportunidade associada ao cliente", async () => {
-  const st = await db(users.sellerA).from("pipeline_stages").select("id,position").eq("position", 1).single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id,position").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const { data, error } = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, owner_id: users.sellerA.id, title: `Usina 10 kWp ${RUN}`, estimated_value: 45000 })
     .select().single();
   assert.equal(error, null, error?.message); oA = data!.id;
 });
 test("oportunidades: cliente de outra empresa é recusado (FK composta)", async () => {
-  const st = await db(users.adminA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const st = await db(users.adminA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const { error } = await db(users.adminA).from("opportunities").insert({ company_id: A, client_id: cB, stage_id: st.data!.id, title: `Cruzada ${RUN}` });
   assert.equal(error?.code, "23503");
 });
@@ -257,7 +266,7 @@ test("oportunidades: responsável de outra empresa ou inativo é recusado", asyn
   }
 });
 test("oportunidades: mover de etapa grava histórico com autor e descrição", async () => {
-  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 2).single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 2).single();
   const up = await db(users.sellerA).from("opportunities").update({ stage_id: st.data!.id }).eq("id", oA);
   assert.equal(up.error, null);
   const { data } = await db(users.sellerA).from("audit_log").select("action,description,actor_id")
@@ -266,12 +275,12 @@ test("oportunidades: mover de etapa grava histórico com autor e descrição", a
   assert.equal(data!.actor_id, users.sellerA.id);
 });
 test("oportunidades: etapa de ganho preenche won_at", async () => {
-  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("stage_type", "won").single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("stage_type", "won").single();
   const { data } = await db(users.sellerA).from("opportunities").update({ stage_id: st.data!.id }).eq("id", oA).select().single();
   assert.ok(data!.won_at); assert.equal(data!.lost_at, null);
 });
 test("oportunidades: etapa de outra empresa é recusada", async () => {
-  const stB = await db(users.adminB).from("pipeline_stages").select("id").eq("position", 1).single();
+  const stB = await db(users.adminB).from("pipeline_stages").select("id").eq("pipeline_id", sales[B]).eq("position", 1).single();
   const { error } = await db(users.sellerA).from("opportunities").update({ stage_id: stB.data!.id }).eq("id", oA);
   // 23514 = validação do gatilho (etapa de outra empresa); 23503 = FK composta. Ambos recusam.
   assert.ok(error && ["23503", "23514"].includes(error.code), `esperado 23503/23514, veio ${error?.code}`);
@@ -465,7 +474,7 @@ test("fase051: vendedor não vê cliente de outra pessoa e o CPF repetido não e
   assert.ok(!dup.error?.details, "sem detalhes do outro cadastro");
 });
 test("fase051: vendedor não passa negócio; admin passa e o vendedor deixa de ver", async () => {
-  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const opp = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Transferência ${RUN}` }).select("id,owner_id").single();
   assert.equal(opp.error, null, opp.error?.message);
@@ -508,7 +517,7 @@ test("fase051 função crm-members: recusa sem sessão, vendedor, dados inválid
   assert.deepEqual(await call(users.adminA.c!, { action: "reset_password", memberId: member.data!.id }), [409, "reset_not_allowed"]);
 });
 test("fase051 QA: tarefas acompanham o negócio, sem INSERT direto e marca de senha escondida", async () => {
-  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const opp = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: cA, stage_id: st.data!.id, title: `Duas etapas ${RUN}` }).select("id").single();
   assert.equal(opp.error, null, opp.error?.message);
@@ -542,7 +551,7 @@ test("fase051 QA: tarefas acompanham o negócio, sem INSERT direto e marca de se
 // ---------------- Fase 06a: dados do calendário (usa o mesmo serviço da tela) ----------------
 test("fase06a calendário: período em Fortaleza, visão por papel e ações", async () => {
   const cal = (u: U) => db(u) as NonNullable<Parameters<typeof fetchCalendarActivities>[1]>;
-  const st = await db(users.adminA).from("pipeline_stages").select("id").eq("company_id", A).eq("position", 1).single();
+  const st = await db(users.adminA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const make = async (u: U, who: string, dueAt: string) => {
     const client = await db(u).from("clients").insert({ company_id: A, name: `Agenda ${who} ${RUN}`, client_type: "pf" }).select("id").single();
     assert.equal(client.error, null, client.error?.message);
@@ -632,7 +641,7 @@ test("fase06a.1: atividade só com cliente, atrasadas antigas e reabrir depois d
   assert.deepEqual(await overdue(users.adminB, "2019-05-03"), []);
   await assert.rejects(createCalendarActivity({ ...base, clientId, title: `Invasão ${RUN}` }, cal(users.adminB)));
 
-  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("position", 1).single();
+  const st = await db(users.sellerA).from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const opp = await db(users.sellerA).from("opportunities")
     .insert({ company_id: A, client_id: clientId, stage_id: st.data!.id, title: `Passagem ${RUN}` }).select("id").single();
   assert.equal(opp.error, null, opp.error?.message);
@@ -659,7 +668,7 @@ test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negó
   const client = await seller.from("clients").insert({ company_id: A, name: `Datas ${RUN}`, client_type: "pf" }).select("id").single();
   assert.equal(client.error, null, client.error?.message);
   const clientId = client.data!.id as string;
-  const st = await seller.from("pipeline_stages").select("id").eq("position", 1).single();
+  const st = await seller.from("pipeline_stages").select("id").eq("pipeline_id", sales[A]).eq("position", 1).single();
   const opp = await seller.from("opportunities")
     .insert({ company_id: A, client_id: clientId, stage_id: st.data!.id, title: `Datas ${RUN}` }).select("id").single();
   assert.equal(opp.error, null, opp.error?.message);
@@ -704,18 +713,22 @@ test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negó
 async function handCount(u: U, company: string, from: string, to: string) {
   const { start, end } = periodBounds(from, to);
   const inPeriod = (at: string | null) => at !== null && Date.parse(at) >= Date.parse(start) && Date.parse(at) < Date.parse(end);
+  // A API entrega no máximo 1000 linhas por vez, e o dev acumula cards arquivados de teste.
   const all = async <T,>(table: string, columns: string) => {
-    const r = await db(u).from(table).select(columns).eq("company_id", company).order("id").range(0, 999);
-    assert.equal(r.error, null, r.error?.message);
-    assert.ok(r.data!.length < 1000, `${table}: passou de 1000 linhas, a conferência precisa paginar`);
-    return r.data as unknown as T[];
+    const rows: T[] = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await db(u).from(table).select(columns).eq("company_id", company).order("id").range(from, from + 999);
+      assert.equal(r.error, null, r.error?.message);
+      rows.push(...(r.data as unknown as T[]));
+      if (r.data!.length < 1000) return rows;
+    }
   };
   type Deal = {
-    id: string; client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
+    id: string; pipeline_id: string; client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
     won_at: string | null; lost_at: string | null; last_movement_at: string; archived_at: string | null;
   };
   const deals = await all<Deal>("opportunities",
-    "id, client_id, stage_id, estimated_value, created_at, won_at, lost_at, last_movement_at, archived_at");
+    "id, pipeline_id, client_id, stage_id, estimated_value, created_at, won_at, lost_at, last_movement_at, archived_at");
   const stages = new Map((await all<{ id: string; stage_type: string; stage_key: string | null }>(
     "pipeline_stages", "id, stage_type, stage_key")).map((x) => [x.id, x]));
   const tasks = await all<{ opportunity_id: string | null; client_id: string | null; due_at: string; completed_at: string | null }>(
@@ -728,7 +741,9 @@ async function handCount(u: U, company: string, from: string, to: string) {
   const days = settings.data?.stalled_days ?? 7;
   const keys: string[] = settings.data?.proposal_stage_keys ?? ["proposal_drafting", "proposal_sent"];
 
-  const live = deals.filter((d) => !d.archived_at);
+  const live = deals.filter((d) => !d.archived_at && d.pipeline_id === sales[company]);
+  // Tarefa de card de outro funil não entra nos números de "Vendas".
+  for (const d of deals) if (d.pipeline_id !== sales[company]) hidden.add(d.id);
   const type = (d: Deal) => stages.get(d.stage_id)!.stage_type;
   const open = live.filter((d) => type(d) === "open");
   const won = live.filter((d) => type(d) === "won" && inPeriod(d.won_at));
@@ -764,7 +779,7 @@ test("fase07a: relatório bate com a conferência e o vendedor só soma o que é
   const beforeAdmin = await report(users.adminA);
 
   // O vendedor ganha um negócio, perde outro e deixa uma tarefa atrasada; o admin ganha um que não é dele.
-  const stages = await db(users.sellerA).from("pipeline_stages").select("id, stage_type, position").eq("company_id", A).order("position");
+  const stages = await db(users.sellerA).from("pipeline_stages").select("id, stage_type, position").eq("pipeline_id", sales[A]).order("position");
   assert.equal(stages.error, null, stages.error?.message);
   const stageOf = (type: string) => stages.data!.find((x) => x.stage_type === type)!.id as string;
   const newDeal = async (u: U, title: string, value: number, to: "won" | "lost") => {
@@ -818,4 +833,49 @@ test("fase07a: relatório bate com a conferência e o vendedor só soma o que é
   assert.ok(anon.error, "anon não pode consultar");
   await assert.rejects(fetchReport({ companyId: A, from: month.to, to: month.from }, api(users.adminA)),
     (e) => e instanceof ReportError && /anterior ao início/.test(e.message));
+});
+
+/** Fase 08a: os serviços de vários funis contra a API de verdade (nomes dos relacionamentos incluídos). */
+test("fase08a: enviar para outro funil, ligação entre os cards, filtros e nome do funil", async () => {
+  const api = (u: U) => db(u) as NonNullable<Parameters<typeof fetchReport>[1]>;
+  const seller = api(users.sellerA);
+  const pipelines = await fetchPipelines(A, seller);
+  const vendas = pipelines.find((p) => p.is_sales)!;
+  const sdr = pipelines.find((p) => p.name === "SDR")!;
+  assert.equal(vendas.id, sales[A]);
+  assert.ok(sdr, "o funil SDR deveria existir (se foi renomeado no dev, ajuste o teste)");
+  assert.equal((await fetchStages(A, undefined, {}, seller)).length, 9);
+  assert.ok((await fetchStages(A, sdr.id, {}, seller)).every((s) => s.pipeline_id === sdr.id));
+
+  const made = await db(users.sellerA).rpc("create_opportunity", {
+    p_company_id: A, p_client_id: null, p_client: { name: `Funis ${RUN}`, client_type: "pf" },
+    p_opportunity: { title: `Funis ${RUN}` },
+  });
+  assert.equal(made.error, null, made.error?.message);
+  const original = made.data as { id: string; company_id: string; origin_opportunity_id: string | null };
+  const sent = await sendToPipeline(original.id, sdr.id, null, seller);
+  await assert.rejects(sendToPipeline(original.id, sdr.id, users.adminA.id, seller), /passar um negócio para outra pessoa/);
+
+  const links = await fetchCardLinks(original, seller);
+  assert.deepEqual([links.origin, links.sent.map((c) => c.id), links.sent[0].pipeline?.name], [null, [sent.id], "SDR"]);
+  const back = await fetchCardLinks({ ...original, id: sent.id, origin_opportunity_id: original.id }, seller);
+  assert.equal(back.origin?.pipeline?.name, vendas.name);
+  assert.ok((await fetchOpportunities(A, undefined, seller)).every((o) => o.pipeline_id === vendas.id));
+  assert.ok((await fetchOpportunities(A, sdr.id, seller)).some((o) => o.id === sent.id));
+
+  const today = fortalezaDay(new Date().toISOString());
+  const query = { companyId: A, from: today, to: today };
+  const deals = await fetchExportDeals({ ...query, pipelineId: sdr.id }, seller);
+  assert.ok(deals.some((d) => d.title === `Funis ${RUN}` && d.pipeline?.name === "SDR"));
+  assert.ok((await fetchReport({ ...query, pipelineId: sdr.id }, seller)).now.open_count >= 1);
+
+  const added = await db(users.sellerA).from("activities").insert({
+    company_id: A, opportunity_id: sent.id, client_id: (made.data as { client_id: string }).client_id,
+    activity_type: "call", title: `No SDR ${RUN}`, due_at: new Date().toISOString(),
+  });
+  assert.equal(added.error, null, added.error?.message);
+  const calendar = await fetchCalendarActivities(query, seller);
+  assert.equal(calendar.find((a) => a.title === `No SDR ${RUN}`)?.pipeline_name, "SDR");
+  assert.ok((await fetchExportActivities({ ...query, pipelineId: sdr.id }, seller)).some((a) => a.title === `No SDR ${RUN}`));
+  assert.ok(!(await fetchExportActivities(query, seller)).some((a) => a.title === `No SDR ${RUN}`));
 });

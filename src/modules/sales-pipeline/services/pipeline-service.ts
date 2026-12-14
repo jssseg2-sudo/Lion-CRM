@@ -3,6 +3,7 @@
  * sempre filtrando pela empresa ativa; o RLS do banco é a garantia final.
  */
 import { crmDb } from "@/core/database/supabase";
+import { ALL_PIPELINES, salesPipelineQuery } from "@/core/shared/pipelines";
 import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { DATE_RANGE_MESSAGE, isDateInRange } from "@/lib/datetime";
 import type {
@@ -10,7 +11,7 @@ import type {
 } from "../types";
 
 const OPPORTUNITY_COLUMNS =
-  "id, company_id, client_id, stage_id, owner_id, title, project_type, estimated_value, lead_source_id, " +
+  "id, company_id, client_id, pipeline_id, stage_id, origin_opportunity_id, owner_id, title, project_type, estimated_value, lead_source_id, " +
   "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, created_at, updated_at, archived_at, " +
   "client:clients!opportunities_client_fk(id, name, phone, whatsapp, city, state, client_type)";
 
@@ -26,16 +27,30 @@ export class PipelineError extends Error {
 
 export type PgError = { message: string; code?: string; hint?: string | null; details?: string | null };
 
+/**
+ * Regras do banco têm texto próprio em português. O resto (erro interno do Postgres ou da
+ * API, em inglês técnico) não vai para a tela.
+ */
+const RULE_CODES = ["P0001", "P0002", "PT409", "22023", "23503", "23514"];
+const RAW_DATABASE_TEXT = /violates|constraint|relation|syntax|column "/i;
+export const UNKNOWN_ERROR_MESSAGE = "Não foi possível concluir. Tente de novo; se continuar, avise o administrador.";
+
 export function fail(error: PgError): never {
   if (isNetworkError(error.message)) throw new PipelineError(OFFLINE_MESSAGE, "network");
   const friendly: Record<string, string> = {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um registro com esses dados.",
   };
-  // Regras com texto próprio do banco: documento de cliente de outro vendedor e repasse de negócio.
-  const fromDatabase = error.hint === "duplicate_document" || error.hint === "transfer_not_allowed";
-  let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? error.message;
+  // Regras com texto próprio do banco: documento de cliente de outro vendedor, repasse de negócio e nome repetido.
+  const fromDatabase = ["duplicate_document", "transfer_not_allowed", "duplicate_name"].includes(error.hint ?? "");
+  const isRule = RULE_CODES.includes(error.code ?? "") && !RAW_DATABASE_TEXT.test(error.message);
+  let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? (isRule ? error.message : UNKNOWN_ERROR_MESSAGE);
+  if (error.code === "PGRST301") message = "Sua sessão expirou. Entre de novo.";
   if (error.message.includes("_date_range")) message = DATE_RANGE_MESSAGE; // restrições da migration 015
+  // Desarquivar quando já há outro card ativo no destino (índice da migration 020). O envio tem frase própria.
+  if (error.message.includes("opportunities_sent_once_key")) {
+    message = "Já existe um card ativo deste negócio nesse funil. Arquive aquele antes de desarquivar este.";
+  }
   throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
 
@@ -44,13 +59,30 @@ function normalizeOpportunity(row: Record<string, unknown>): Opportunity {
   return { ...o, estimated_value: o.estimated_value === null ? null : Number(o.estimated_value) };
 }
 
-export async function fetchStages(companyId: string): Promise<PipelineStage[]> {
-  const { data, error } = await crmDb()
+/** Sem funil informado vale "Vendas". null = empresa sem funis (ainda não configurada). */
+async function pipelineOrSales(companyId: string, pipelineId: string | undefined, db: ReturnType<typeof crmDb>) {
+  if (pipelineId) return pipelineId;
+  const { data, error } = await salesPipelineQuery(db, companyId);
+  if (error) fail(error);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/**
+ * Colunas de um funil (padrão: "Vendas"; ALL_PIPELINES traz as de todos).
+ * `includeInactive` é para a tela de administração reativar colunas.
+ */
+export async function fetchStages(
+  companyId: string, pipelineId?: string, options: { includeInactive?: boolean } = {}, db = crmDb(),
+): Promise<PipelineStage[]> {
+  const pipeline = await pipelineOrSales(companyId, pipelineId, db);
+  if (!pipeline) return [];
+  let q = db
     .from("pipeline_stages")
-    .select("id, name, position, stage_type, stage_key, color, is_active")
-    .eq("company_id", companyId)
-    .eq("is_active", true)
-    .order("position");
+    .select("id, pipeline_id, name, position, stage_type, stage_key, color, is_active")
+    .eq("company_id", companyId);
+  if (pipeline !== ALL_PIPELINES) q = q.eq("pipeline_id", pipeline);
+  if (!options.includeInactive) q = q.eq("is_active", true);
+  const { data, error } = await q.order("position");
   if (error) fail(error);
   return (data ?? []) as PipelineStage[];
 }
@@ -74,14 +106,17 @@ export async function fetchDirectory(companyId: string): Promise<DirectoryMember
 /** Máximo de oportunidades carregadas no Kanban (as movimentadas mais recentemente). */
 export const OPPORTUNITY_LIMIT = 2000;
 
-export async function fetchOpportunities(companyId: string): Promise<Opportunity[]> {
-  const { data, error } = await crmDb()
+/** Cards de um funil (padrão: "Vendas"; ALL_PIPELINES traz os de todos). */
+export async function fetchOpportunities(companyId: string, pipelineId?: string, db = crmDb()): Promise<Opportunity[]> {
+  const pipeline = await pipelineOrSales(companyId, pipelineId, db);
+  if (!pipeline) return [];
+  let q = db
     .from("opportunities")
     .select(OPPORTUNITY_COLUMNS)
     .eq("company_id", companyId)
-    .is("archived_at", null)
-    .order("last_movement_at", { ascending: false })
-    .limit(OPPORTUNITY_LIMIT);
+    .is("archived_at", null);
+  if (pipeline !== ALL_PIPELINES) q = q.eq("pipeline_id", pipeline);
+  const { data, error } = await q.order("last_movement_at", { ascending: false }).limit(OPPORTUNITY_LIMIT);
   if (error) fail(error);
   return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeOpportunity);
 }
@@ -124,6 +159,8 @@ export type NewOpportunityPayload = {
   owner_id: string | null;
   stage_id: string | null;
   expected_close_date: string | null;
+  /** Sem stage_id, o card entra na 1ª coluna deste funil (padrão: "Vendas"). */
+  pipeline_id?: string | null;
 };
 
 export async function createOpportunity(companyId: string, clientId: string | null, client: NewClientInput | null, opp: NewOpportunityPayload) {

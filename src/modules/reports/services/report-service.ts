@@ -34,6 +34,7 @@ export async function fetchReport(query: ReportQuery, db: CrmDb = crmDb()): Prom
     p_owner_id: query.ownerId || null,
     p_source_id: query.sourceId || null,
     p_stage_id: query.stageId || null,
+    p_pipeline_id: query.pipelineId || null,
   });
   if (error) reportFail(error, "Não foi possível carregar o relatório. Tente de novo.");
   return data as Report;

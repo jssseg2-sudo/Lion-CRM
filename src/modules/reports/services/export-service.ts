@@ -3,6 +3,7 @@
  * exporta, como no Calendário. Cada um só baixa o que já pode ver na tela.
  */
 import { crmDb } from "../../../core/database/supabase.ts";
+import { salesPipelineQuery } from "../../../core/shared/pipelines.ts";
 import { periodBounds } from "../../calendar/domain/calendar.ts";
 import type { ActivityRow, ClientRow, DealRow, Names } from "../domain/export.ts";
 import type { ReportQuery } from "../types.ts";
@@ -33,15 +34,25 @@ const between = (column: string, start: string, end: string) => `and(${column}.g
 const DEAL_COLUMNS =
   "title, project_type, estimated_value, owner_id, lead_source_id, expected_close_date, created_at, won_at, lost_at, " +
   "lost_reason, stage:pipeline_stages!opportunities_stage_fk(name, stage_type), " +
-  "client:clients!opportunities_client_fk(name, city, state)";
+  "client:clients!opportunities_client_fk(name, city, state), pipeline:pipelines!opportunities_pipeline_fk(name)";
 
-/** Negócios não arquivados que entraram, foram ganhos ou perdidos no período. */
-export function fetchExportDeals(query: ReportQuery, db: CrmDb = crmDb()) {
+/** O funil do relatório: o escolhido ou "Vendas", o mesmo padrão de report_overview. */
+async function reportPipeline(query: ReportQuery, db: CrmDb) {
+  if (query.pipelineId) return query.pipelineId;
+  const { data, error } = await salesPipelineQuery(db, query.companyId);
+  if (error) reportFail(error, FAILED);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
+/** Negócios não arquivados do funil que entraram, foram ganhos ou perdidos no período. */
+export async function fetchExportDeals(query: ReportQuery, db: CrmDb = crmDb()) {
+  const pipelineId = await reportPipeline(query, db);
+  if (!pipelineId) return [];
   const { start, end } = periodBounds(query.from, query.to);
   const dates = ["created_at", "won_at", "lost_at"].map((c) => between(c, start, end)).join(",");
   return readAll<DealRow>((first, last) => {
     let q = db.from("opportunities").select(DEAL_COLUMNS, { count: "exact" })
-      .eq("company_id", query.companyId).is("archived_at", null).or(dates);
+      .eq("company_id", query.companyId).eq("pipeline_id", pipelineId).is("archived_at", null).or(dates);
     if (query.ownerId) q = q.eq("owner_id", query.ownerId);
     if (query.sourceId) q = q.eq("lead_source_id", query.sourceId);
     if (query.stageId) q = q.eq("stage_id", query.stageId);
@@ -72,14 +83,17 @@ const ACTIVITY_COLUMNS =
 
 /**
  * Atividades marcadas ou concluídas no período, pela mesma regra dos números e do Calendário:
- * o banco tira as de negócio ou cliente arquivado e aplica origem e etapa.
+ * o banco tira as de negócio ou cliente arquivado e aplica funil, origem e etapa.
  */
-export function fetchExportActivities(query: ReportQuery, db: CrmDb = crmDb()) {
+export async function fetchExportActivities(query: ReportQuery, db: CrmDb = crmDb()) {
+  const pipelineId = await reportPipeline(query, db);
+  if (!pipelineId) return [];
   const { start, end } = periodBounds(query.from, query.to);
   const dates = ["due_at", "completed_at"].map((c) => between(c, start, end)).join(",");
   return readAll<ActivityRow>((first, last) => {
     const filters = {
       p_company_id: query.companyId,
+      p_pipeline_id: pipelineId,
       ...(query.sourceId ? { p_source_id: query.sourceId } : {}),
       ...(query.stageId ? { p_stage_id: query.stageId } : {}),
     };

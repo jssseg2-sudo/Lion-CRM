@@ -47,7 +47,7 @@ export function ReportsPage() {
 
   const query = { companyId, ...range, ...filters };
   const report = useReport(query);
-  const options = useFilterOptions(seesTeam);
+  const options = useFilterOptions(seesTeam, filters.pipelineId);
   const exporter = useExport(query, today, seesTeam);
 
   const data = report.data;
@@ -56,6 +56,9 @@ export function ReportsPage() {
     options.retry();
   };
   const team = options.team.map((m) => ({ id: m.user_id, name: `${m.full_name?.trim() || m.email || "Membro"}${m.is_active ? "" : " (inativo)"}` }));
+
+  // "Vendas" é o padrão e vale como vazio.
+  const pipelines = options.pipelines.map((f) => ({ id: f.is_sales ? "" : f.id, name: `${f.name}${f.is_active ? "" : " (desativado)"}` }));
 
   const exportButton = (kind: Parameters<typeof exporter.run>[0], label: string, hint: string) => (
     <ExportButton label={label} hint={hint} busy={exporter.busy === kind}
@@ -69,7 +72,8 @@ export function ReportsPage() {
         <div className="flex flex-col gap-3">
           <StaleNotice />
           <ReportFilters period={period} onPeriod={choosePeriod} custom={custom} onCustom={chooseDates} customError={customError}
-            filters={filters} onFilters={setFilters} team={seesTeam ? team : null} sources={options.sources} stages={options.stages} />
+            filters={filters} onFilters={setFilters} pipelines={pipelines} team={seesTeam ? team : null} sources={options.sources}
+            stages={options.stages} />
         </div>
 
         {data ? (

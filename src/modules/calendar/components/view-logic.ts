@@ -219,9 +219,10 @@ export function ownerLabel(a: Pick<CalendarActivity, "owner_id" | "owner_name">)
 export const HIDDEN_CLIENT = "Cliente não disponível para você";
 export const HIDDEN_OPPORTUNITY = "Oportunidade não disponível para você";
 
-/** Linha curta do card: cliente e, se houver, a oportunidade. */
-export function contextLine(a: Pick<CalendarActivity, "client_id" | "client_name" | "opportunity_id" | "opportunity_title">) {
+/** Linha curta do card: cliente e, se houver, a oportunidade e o funil dela. */
+export function contextLine(a: Pick<CalendarActivity, "client_id" | "client_name" | "opportunity_id" | "opportunity_title"> & { pipeline_name?: string | null }) {
   const parts = [a.client_name ?? (a.client_id ? HIDDEN_CLIENT : "Sem cliente")];
   if (a.opportunity_id) parts.push(a.opportunity_title ?? HIDDEN_OPPORTUNITY);
+  if (a.pipeline_name) parts.push(`Funil ${a.pipeline_name}`);
   return parts.join(" · ");
 }

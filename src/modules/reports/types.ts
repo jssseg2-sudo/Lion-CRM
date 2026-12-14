@@ -1,4 +1,4 @@
-/** Formatos devolvidos por crm.report_overview (migration 017). */
+/** Formatos devolvidos por crm.report_overview (migrations 017 e 019). */
 
 export type ReportQuery = {
   companyId: string;
@@ -9,6 +9,8 @@ export type ReportQuery = {
   ownerId?: string | null;
   sourceId?: string | null;
   stageId?: string | null;
+  /** Funil dos números e dos CSV de negócios e atividades. Vazio ou ausente = "Vendas". */
+  pipelineId?: string | null;
 };
 
 export type ReportSeller = {
