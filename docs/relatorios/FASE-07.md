@@ -67,3 +67,69 @@ O caso R1 fica marcado como pendência (`todo`) até ser corrigido.
 As 11 falhas em cascata do `clientes.e2e.ts`, vistas pelo Frontend, não se repetiram.
 
 **Não testado:** Safari, Firefox, aparelho real e mais de 1000 linhas reais no banco.
+
+---
+
+# Reteste 07d (14/12/2026)
+
+Branch `fix/fase-07d-ajustes`, código da `9cbf857` (os commits seguintes só mexem no `PLANO.md`). Só o banco de dev.
+
+## Resultado
+
+**APROVADA.** Nenhum achado alto ou médio. Os achados baixos não bloqueiam.
+
+| Item | Resultado |
+| --- | --- |
+| R1: arquivado não conta para ninguém | ✓ Vendedor A e supervisor com o mesmo número (1 atrasada, 1 concluída) no cartão, na tabela, no Calendário e no CSV. Antes de arquivar: 5 e 3 para os dois. |
+| Funções novas (`countable_*`) | ✓ Sem login recusado; outra empresa, senha provisória e desativado recebem nada; 65 combinações de filtro não revelaram origem, etapa nem dado de colega. |
+| R2: "(inativo)" | ✓ Na tabela, na lista do celular e no CSV (ver B2). |
+| G3: ficha em 320 px | ✓ A página não rola de lado, nem com nome e e-mail enormes ou cliente arquivado. Só as abas rolam (417 px em 246 px) e "Histórico" é alcançável. |
+| G4: "Voltar ao padrão" sem internet | ✓ Avisa, bloqueia "Salvar" e mostra o salvo depois de "Tentar de novo" (ver B3). |
+
+## Os dois efeitos a julgar
+
+- **Atividade no negócio de um colega sai dos totais filtrados (inclui tarefa concluída de negócio repassado): baixo, aceitável.** Medido: concluídas da equipe com filtro de origem, 1 antes do repasse e 0 depois. Só afeta a visão filtrada e não expõe dado. Sugestão: uma linha na tela avisando, porque hoje só o `REPORTS.md` explica.
+- **O vendedor percebe que o negócio do colega foi arquivado: baixo, aceitável.** Ele só deduz isso sobre um negócio ligado a uma atividade dele.
+
+## Achados (nenhum bloqueia)
+
+**B1 (Baixo, anterior à 07d): erro desconhecido do banco aparece cru na tela do funil.**
+- Como reproduzir: em `/funil/configuracoes`, fazer o `DELETE` de `company_settings` responder 500 e clicar em "Voltar ao padrão".
+- O que acontece: o aviso mostra o texto técnico recebido (`internal error: relation ...`).
+- Causa: `fail()` em `src/modules/sales-pipeline/services/pipeline-service.ts` repassa `error.message` quando não conhece o código. Vale para o funil todo. Responsável: Frontend.
+
+**B2 (Baixo): vendedor desativado com o sistema já aberto fica sem "(inativo)" na tabela e no CSV até recarregar a página.** A lista da equipe é guardada por até 5 minutos. Responsável: Frontend.
+
+**B3 (Baixo): o aviso "não confirmado" se perde ao sair da tela e voltar ainda sem internet.** O campo mostra o valor antigo guardado (5), com a faixa "Sem conexão" e "Salvar" bloqueado; no banco já está o padrão. Responsável: Frontend.
+
+**B4 (Baixo, só desenvolvimento): `npm audit` aponta o `esbuild` 0.27.3 a 0.28.0** (servidor local no Windows pode ter arquivo lido). `npm audit --omit=dev` = 0 e a 07d não mexeu em dependências. Correção: `npm audit fix`.
+
+### Observações
+
+- A migration 018 precisa estar no banco antes de publicar o app (já está no `DATABASE.md`).
+- A primeira rodada de `fase06f-sem-internet-digitado`, antes de o computador reiniciar, teve 6 falhas no modo "sinal ruim". Rodada sozinha depois: 18/18. Provável lentidão da máquina, não comprovado.
+- O `fase07c-qa.e2e.ts` (teste do QA) foi ajustado pelo Backend nesta branch. Revisei: bate com a regra documentada, mas o cálculo esperado dele passou a espelhar a regra do servidor.
+- Restam no dev clientes "[E2E]" antigos sem negócio, de suítes anteriores. Os dados das minhas marcas (`qa06t`, `qa07c`, `qa07d`) e as contas de QA ficaram limpos ou desativados.
+
+## Testes novos (do QA)
+
+`tests/e2e/fase07d-qa.e2e.ts`: 14 casos; o de B1 fica como pendência (`todo`).
+
+## Números
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 360/360 |
+| `npm run test:db` / `test:remote` (dev) | 231/231 e 49/49 |
+| `npm run lint` / `build` | Sem erros |
+| `npm run test:e2e` | 108 passaram, 0 falhas, 1 `todo` |
+| `fase07d-qa` (meu) | 13 passaram, 0 falhas, 1 `todo` (B1) |
+| `fase07c-qa` / `fase07d-ajustes` / `fase07b-relatorios` | 30/30, 11/11, 7/7 |
+| `calendario-fase06` / `fase06-api` | 28/28, 25/25 |
+| `fase06e-aviso-data` / `fase06e-sem-internet` | 3/3, 25/25 |
+| `fase06f-qa` / `fase06f-sem-internet-digitado` | 38/38, 18/18 |
+| `fase06g-celular` / `fase06g-qa` | 6/6, 21/21 |
+| `npm audit` | 1 baixa, só desenvolvimento (B4) |
+| Segredos no diff e no build | Nenhum encontrado; build sem referência à produção |
+
+**Não testado:** produção, Safari, Firefox, aparelho real, velocidade das funções novas com muito volume, abrir o CSV no Excel de novo e a releitura chegando no meio de "Voltar ao padrão" (não consegui provocar).
