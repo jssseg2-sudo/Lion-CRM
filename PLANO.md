@@ -409,6 +409,18 @@ Arquiteto define entrega e critérios (aqui)
     - A branch já tem a 06f: merge da `main` em 63d8922, npm test 344/344.
     - Em paralelo, o QA testa a 06g no worktree `C:\Projetos\Lion-CRM-06f`.
     - Erros de rede usam o helper comum (`network-error.ts`) e a faixa `StaleData`/`StaleNotice` da 06f.
+  - ✅ **Frontend entregou em 14/12/2026 (3f29a43).**
+    - Arquiteto conferiu: npm test 355/355, lint e build ok, sem referência à produção.
+    - e2e da 07b: 7/7.
+    - Regras de exportação que o Frontend escolheu, a confirmar no QA:
+      - CSV de clientes: todos os ativos visíveis, sem período; só o filtro de origem vale.
+      - CSV de negócios: os que entraram, foram ganhos ou perdidos no período.
+      - CSV de atividades: as marcadas ou concluídas no período.
+      - Texto começado por `= + - @` ganha apóstrofo (contra fórmula no Excel).
+    - Atenção do QA:
+      - a tabela por vendedor mostra "NO_MEMBER" e "INACTIVE" do dev: confirmar se não vaza nome de fora da empresa;
+      - os CSV leem as tabelas com o RLS de quem exporta.
+    - **07c entregue ao QA**, depois da 06g.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
