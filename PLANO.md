@@ -1,7 +1,7 @@
 # PLANO.md: plano de coordenação do Lion CRM
 
 > Arquivo do **Arquiteto (Líder)**. Os agentes Backend, Frontend e QA leem este arquivo, não a conversa.
-> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Fase 06 Calendário (seção 6b): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (commit b2a5ea5, enviado ao GitHub); no site de teste desde 13/12/2026.** **Atual: entrega curta 06e (seção 6b). O QA reprovou porque a tela falhava em modo avião. A correção R3 (ae4d9a6) resolveu, e o **QA APROVOU a 06e** (8b832c3). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit 3e27f1c, enviado ao GitHub; conferido na `main`: npm test 326/326, lint e build ok). **No site de teste desde 13/12/2026**: os arquivos são os do build da `main`, as páginas respondem 200, `.htaccess` dá 403 e não há referência à produção. **06f (sem internet, o digitado não some): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (e90fd6a, enviado ao GitHub; conferido: npm test 326/326, lint e build ok); no site de teste desde 13/12/2026.** 07a (dados dos Relatórios) ✅ só no dev. Atual: 06g (Frontend), depois 07b.**
+> Status: **APROVADO pelo José Samuel em 11/12/2026.** Fase 05 em andamento: código do Backend pronto (187 testes locais); migration 009 **aplicada no dev** em 11/12 (test:remote 39/39); telas do Frontend prontas (commit 556f360); **QA reprovou** (1 alto: tela de regras quebra ao marcar etapa; 1 médio: `company_directory` mostra e-mail ao vendedor; 2 baixos). **Etapa atual: correções.** Backend ✅ (migration `20261212000000` aplicada no dev, commit 6f9a26a, test:remote 40/40); Frontend ✅ (commit ff5576b). **QA APROVOU no reteste** (192/192, remoto 40/40, E2E 65/65). **Merge na `main` aprovado pelo José e feito em 11/12/2026** (commit 956ba94). Publicado no site de teste em 12/12/2026. **Atual: Fase 05.1, Membros independentes (seção 6), aprovada pelo José em 12/12/2026. Backend ✅ (commits 2310280, d5516d2, a9aef2f; migrations e função `crm-members` só no dev; conferido pelo Arquiteto: test:db 188/188, npm test 236/0 falhas, test:remote 44/44, build ok). Frontend ✅ (commits a267a27 e 91b78f1; conferido: npm test 238/238, build ok). **QA reprovou** (relatório `docs/relatorios/FASE-05-1.md`: 0 crítico, 0 alto, 1 médio, 3 baixos obrigatórios). Correções: Backend ✅ (migration `20261212180000_crm_qa_fixes_phase051.sql` e função republicada, só no dev; commits c29ffa4, 0078e51, 9c87fd8; conferido: npm test 250/250, test:db 193/193, test:remote 45/45 duas vezes seguidas, build ok). Frontend ✅ (commits 558caf8 e daba06b; `react-router-dom` 7.18.7; conferido: npm test 250/250, build ok, `npm audit` sem alerta alto). **QA APROVOU no reteste** (commits 0b9f588 e d1df34b: npm test 250/250, test:db 193/193, test:remote 45/45, test:e2e 108/109 + 1 todo do Lion Systems, build ok). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit c1ff30e; conferido na `main`: npm test 250/250, build ok). **No site de teste** desde 13/12/2026: conferido pelo Arquiteto, os arquivos são idênticos ao build da `main`. Pendente do José: revisar o site de teste. **Fase 06 Calendário (seção 6b): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (commit b2a5ea5, enviado ao GitHub); no site de teste desde 13/12/2026.** **Atual: entrega curta 06e (seção 6b). O QA reprovou porque a tela falhava em modo avião. A correção R3 (ae4d9a6) resolveu, e o **QA APROVOU a 06e** (8b832c3). **Merge na `main` aprovado pelo José e feito em 13/12/2026** (commit 3e27f1c, enviado ao GitHub; conferido na `main`: npm test 326/326, lint e build ok). **No site de teste desde 13/12/2026**: os arquivos são os do build da `main`, as páginas respondem 200, `.htaccess` dá 403 e não há referência à produção. **06f (sem internet, o digitado não some): QA aprovou; merge na `main` aprovado pelo José e feito em 13/12/2026 (e90fd6a, enviado ao GitHub; conferido: npm test 326/326, lint e build ok); no site de teste desde 13/12/2026.** **06g e Fase 07 Relatórios: QA aprovou; merge na `main` aprovado pelo José e feito em 14/12/2026 (c514552, enviado ao GitHub); no site de teste desde 14/12/2026.** Migration 017 só no dev. Atual: 07d (ajustes baixos, Backend e Frontend). Fase 08 Configurações: rascunho, aguarda o José.**
 
 ## 1. Decisão de rumo (aprovada por José Samuel em 11/12/2026)
 
@@ -264,7 +264,7 @@ Arquiteto define entrega e critérios (aqui)
     - ✅ **Frontend (64bacc5).** ✅ **QA APROVOU em 14/12/2026 (c86d8df)**, sem falha de segurança.
       - G1 testado em 360 e 320 px; G2 testado com sinal ruim, em modo avião e com a rede de volta.
       - Números: npm test 326/326, test:db 211/211, test:remote 48/48, e2e 107 + 1 todo. Uma falha veio de outro agente usando o mesmo banco: Membros sozinho passou 26/26.
-      - Aguardando o José aprovar o merge, o envio ao GitHub e a publicação.
+      - ✅ José aprovou: merge na `main` com a Fase 07 (c514552), GitHub e site de teste em 14/12/2026.
     - **Achados antigos para depois (baixos, Frontend, não bloqueiam):**
       - **G3:** a ficha do cliente rola de lado em telas com menos de 353 px (`client-detail-page.tsx:128`).
       - **G4:** se a rede cai logo depois de "Voltar ao padrão", o campo mostra o valor antigo sob a faixa "Sem conexão".
@@ -445,9 +445,21 @@ Arquiteto define entrega e critérios (aqui)
     - **Achados baixos, ficam para uma 07d depois do merge:**
       - **R1 (Backend):** uma atividade do vendedor A num negócio arquivado do vendedor B conta como atrasada para A, mas não para o supervisor (3 contra 2). Fere a D42.
       - **R2 (Frontend):** um vendedor desativado que tem números aparece na tabela sem "(inativo)".
-    - Aguardando o José aprovar o merge da Fase 07.
-    - Antes do merge, conferir o CHANGELOG junto com a 06g.
+    - ✅ **José aprovou em 14/12/2026. Merge na `main` junto com a 06g (c514552), enviado ao GitHub e publicado no site de teste.**
+      - Conferido na `main`: npm test 355/355, lint e build ok, CHANGELOG sem conflito.
+      - No ar: `/`, `/entrar`, `/redefinir-senha`, `/calendario` e `/relatorios` dão 200, e `.htaccess` dá 403.
+      - Os 5 JS são iguais ao build, sem referência à produção.
     - A migration 017 está só no dev, o que basta para o site de teste.
+- **07d: ajustes baixos (branch `fix/fase-07d-ajustes`, saída da `main` em c514552). Delegada em 14/12/2026.**
+  - **Backend: R1.**
+    - A atividade atrasada num negócio arquivado deve contar igual para o dono e para o supervisor, seguindo a D42.
+    - Migration 018, só no dev.
+    - A Fase 08 passa a usar a 019.
+  - **Frontend: R2, G3 e G4.**
+    - R2: "(inativo)" ao lado do vendedor desativado na tabela.
+    - G3: a ficha do cliente sem rolagem lateral até 320 px.
+    - G4: depois de "Voltar ao padrão" com a rede caindo, o campo não fica com o valor antigo.
+  - Depois, o QA reteste só esses pontos.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
@@ -486,7 +498,7 @@ Arquiteto define entrega e critérios (aqui)
 - o vendedor não altera nada da empresa.
 
 **Entregas, depois da aprovação:**
-- **08a (Backend):** funções e RLS para editar etapas e origens, migration 018 só no dev.
+- **08a (Backend):** funções e RLS para editar etapas e origens, migration 019 só no dev (a 018 ficou com a 07d).
 - **08b (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
 - **08c (QA).**
 - **Custo:** nenhum serviço novo.
@@ -544,3 +556,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | 06e: o José aprovou. **Merge na `main`** (3e27f1c), enviado ao GitHub e **publicado no site de teste**. Conferido: páginas 200, `.htaccess` 403, bundle igual ao build e sem referência à produção. 06f delegada ao Frontend; 07a delegada ao Backend. |
 | 2026-12-13 | 06f: **QA APROVOU** (8a88423). O José aprovou. **Merge na `main`** (e90fd6a), enviado ao GitHub e **publicado no site de teste**. Conferido: páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção, faixa "Sem conexão" presente. 06g delegada ao Frontend. |
 | 2026-12-14 | 06g: Frontend ✅ (64bacc5), **QA APROVOU** (c86d8df). G3 e G4, baixos, ficam para depois. 07b: Frontend ✅ (3f29a43), conferida (355/355), 07c com o QA. Aguardando o José aprovar o merge da 06g. |
+| 2026-12-14 | Fase 07: **QA APROVOU** (2568992). O José aprovou. **Merge da 06g e da Fase 07 na `main`** (c514552), enviado ao GitHub e **publicado no site de teste**. Conferido: 355/355, lint e build ok; páginas 200 (inclusive `/relatorios`), `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. 07d delegada (R1 Backend; R2, G3 e G4 Frontend). |
