@@ -49,6 +49,11 @@ Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Su
 | **Frontend** | `src/modules/<id>/pages/`, `components/`, `hooks/`, `module.ts`, rotas, `src/components/` (só estendendo o design system) | migrations, RLS, funções do banco |
 | **QA e Segurança** | `tests/`, `tests/e2e/`, relatórios em `docs/relatorios/` | código de produto (relata, não corrige) |
 | **Arquiteto** | `PLANO.md`, docs de decisão, revisão, merge com aval do José | código de produto (só para destravar) |
+| **WhatsApp** | estudo e, depois da Fase 09, a integração W1–W6 (mesmas regras de pasta do Backend e do Frontend) | nada antes da W0 do José |
+| **Analista de Negócios** | análises em `C:\Users\Dell\OpenBot\Shared\lion-analise-negocios\` (processo, prioridades, histórias com critérios de aceite, indicadores) | código, `PLANO.md`, escopo sem o José |
+| **Analista de Tecnologias** | pareceres em `C:\Users\Dell\OpenBot\Shared\lion-analise-tecnologia\` (ferramentas, custos, licenças, dependências, riscos); só comandos de leitura | código, testes no banco de dev, troca de ferramenta sem o José |
+
+Os dois analistas atendem o projeto inteiro e entregam ao Arquiteto, que leva ao José.
 
 ### Ciclo de uma entrega
 
@@ -693,3 +698,4 @@ Detalhes do modelo atual para o José revisar:
 | 2026-12-14 | 06g: Frontend ✅ (64bacc5), **QA APROVOU** (c86d8df). G3 e G4, baixos, ficam para depois. 07b: Frontend ✅ (3f29a43), conferida (355/355), 07c com o QA. Aguardando o José aprovar o merge da 06g. |
 | 2026-12-14 | Fase 07: **QA APROVOU** (2568992). O José aprovou. **Merge da 06g e da Fase 07 na `main`** (c514552), enviado ao GitHub e **publicado no site de teste**. Conferido: 355/355, lint e build ok; páginas 200 (inclusive `/relatorios`), `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. 07d delegada (R1 Backend; R2, G3 e G4 Frontend). |
 | 2026-12-14 | 07d: **QA APROVOU** (739e0df), só achados baixos (B1 a B3 vão para a 08b; B4 para a 08a). O José aprovou. **Merge na `main`** por fast-forward (6d01b64), enviado ao GitHub e **publicado no site de teste**. Conferido: 360/360, lint ok, build ok; páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. Fase 08 com vários funis aprovada pelo José; 08a com o Backend (migration 019 no dev; o José aceitou que o kanban do site de teste mostre as colunas misturadas até a 08b). |
+| 2026-12-14 | Time novo, a pedido do José: **Analista de Negócios** e **Analista de Tecnologias**, para o projeto inteiro (sem código; entregam ao Arquiteto). Primeiras tarefas: mapa de negócio e sugestões para as 13 perguntas do WhatsApp; inventário técnico e parecer de cópia MIT do DeskcommCRM. |
