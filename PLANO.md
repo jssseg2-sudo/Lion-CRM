@@ -261,6 +261,14 @@ Arquiteto define entrega e critérios (aqui)
   - **06g (Frontend), achados anteriores à 06f, que o QA viu no teste:**
     - **G1 (médio):** em 360 px, com nome de cliente longo, "Nova oportunidade" (aberta pela ficha) rola para o lado e corta campos, mesmo com internet. Falta `min-w-0` nos `fieldset` de `new-opportunity-dialog.tsx` (linhas ~88 e ~151).
     - **G2 (baixo):** sem rede, o salvar de Regras do funil fica ~16 s em "Salvando…". Não esperar a recarga em `useInvalidateSettings` (`use-pipeline.ts`), como foi feito no Calendário. Membros não precisa.
+    - ✅ **Frontend (64bacc5).** ✅ **QA APROVOU em 14/12/2026 (c86d8df)**, sem falha de segurança.
+      - G1 testado em 360 e 320 px; G2 testado com sinal ruim, em modo avião e com a rede de volta.
+      - Números: npm test 326/326, test:db 211/211, test:remote 48/48, e2e 107 + 1 todo. Uma falha veio de outro agente usando o mesmo banco: Membros sozinho passou 26/26.
+      - Aguardando o José aprovar o merge, o envio ao GitHub e a publicação.
+    - **Achados antigos para depois (baixos, Frontend, não bloqueiam):**
+      - **G3:** a ficha do cliente rola de lado em telas com menos de 353 px (`client-detail-page.tsx:128`).
+      - **G4:** se a rede cai logo depois de "Voltar ao padrão", o campo mostra o valor antigo sob a faixa "Sem conexão".
+    - **Regra nova:** não rodar baterias de teste ao mesmo tempo no banco de dev.
     - **Para depois (baixo, sem dono ainda):** pedido pendurado não tem tempo limite. "Salvando…" seguiu por mais de 90 s em Novo cliente, com risco de duplicar se a pessoa repetir. Pede desenho próprio, então não entra na 06g.
   - **Regra nova (QA, 13/12/2026):** todo teste "sem internet" cobre os dois casos, sinal ruim e modo avião.
 - **Achados baixos da 06 (resolvidos na 06e):**
@@ -516,3 +524,4 @@ Arquiteto define entrega e critérios (aqui)
 | 2026-12-13 | 06e: R3 ✅ (ae4d9a6). **QA APROVOU no reteste** (8b832c3; sinal ruim e modo avião ok). Para depois: O1 médio (a atualização automática que falha apaga o formulário aberto no Funil) e O2 baixo ("Salvando..." dura ~15 s), na 06f com o Frontend. Aguardando o José aprovar o merge na `main`. |
 | 2026-12-13 | 06e: o José aprovou. **Merge na `main`** (3e27f1c), enviado ao GitHub e **publicado no site de teste**. Conferido: páginas 200, `.htaccess` 403, bundle igual ao build e sem referência à produção. 06f delegada ao Frontend; 07a delegada ao Backend. |
 | 2026-12-13 | 06f: **QA APROVOU** (8a88423). O José aprovou. **Merge na `main`** (e90fd6a), enviado ao GitHub e **publicado no site de teste**. Conferido: páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção, faixa "Sem conexão" presente. 06g delegada ao Frontend. |
+| 2026-12-14 | 06g: Frontend ✅ (64bacc5), **QA APROVOU** (c86d8df). G3 e G4, baixos, ficam para depois. 07b: Frontend ✅ (3f29a43), conferida (355/355), 07c com o QA. Aguardando o José aprovar o merge da 06g. |
