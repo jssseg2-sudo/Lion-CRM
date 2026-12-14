@@ -254,10 +254,10 @@ describe("reabrir e permissão recusada", () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/erro-permissao.png` });
     await cards(page, `feita-corrida ${RUN}`).getByText("Concluída").waitFor();
     const open2 = cards(page, `aberta-corrida ${RUN}`);
-    if (await open2.count()) {
-      await open2.getByRole("button", { name: "Concluir" }).click();
-      await page.getByText("Atividade não encontrada ou sem permissão.").waitFor();
-    }
+    // A releitura pode tirar o cartão da tela a qualquer momento (comportamento certo).
+    const clicked = await open2.getByRole("button", { name: "Concluir" }).click({ timeout: 2000 }).then(() => true, () => false);
+    if (clicked) await page.getByText("Atividade não encontrada ou sem permissão.").waitFor();
+    else await open2.waitFor({ state: "detached" });
     await close(page);
   });
 });
@@ -365,8 +365,11 @@ describe("fuso, atrasadas, arrastar, texto malicioso e URL torta", () => {
       const result = await Promise.race([
         (async () => {
           await tab.goto(`${BASE}/calendario${q}`, { timeout: 15_000 });
+          // Espera o acesso comercial carregar (pode passar de 3 s) e só então confere se a tela continua de pé.
+          const views = tab.getByRole("group", { name: "Visão do calendário" });
+          await views.waitFor({ timeout: 12_000 }).catch(() => {});
           await tab.waitForTimeout(3000);
-          if (await tab.getByRole("group", { name: "Visão do calendário" }).count()) return "ok";
+          if (await views.count()) return "ok";
           return (await tab.locator("body").innerText({ timeout: 5000 })).slice(0, 110).replace(/\n/g, " ");
         })().catch((e: Error) => e.message.split("\n")[0]),
         new Promise<string>((r) => (timer = setTimeout(() => r("aba travada por mais de 20 s"), 20_000))),
