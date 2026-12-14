@@ -29,11 +29,12 @@ React 19 + TypeScript + Vite + Tailwind 4 no navegador; Supabase (login + Postgr
 | 05 Membros + Configurações | ✅ na `main` (956ba94) e no site de teste |
 | 05.1 Membros independentes (4 cargos, logins criados pelo CRM) | ✅ Concluída: QA aprovou no reteste (12/12); merge na `main` em 13/12/2026 (c1ff30e) |
 | 06 Calendário (tarefas e follow-up com data) | ✅ Na `main` (b2a5ea5) e no site de teste desde 13/12/2026; falta a 06e (R1 e R2) |
-| 07 Relatórios | Aprovada pelo José (13/12/2026), seção 6c; começa depois da 06e |
-| 08 Configurações | rascunho (seção 6d), aguarda a lista e o ok do José |
+| 07 Relatórios | ✅ Na `main` (6d01b64) e no site de teste desde 14/12/2026 |
+| 08 Configurações + vários funis | Aprovada pelo José (14/12/2026), seção 6d; 08a ✅ 75cff40, 08b em teste, depois 08c QA |
 | 09 Propostas (gerar o PDF no CRM, com o código do `jssolar-propostas`) | ordem e reúso aprovados pelo José em 14/12/2026; especificação a escrever |
 | 10 Homologação e produção | ○ |
 | Depois da 10 | WhatsApp, planilhas, PWA (FUTURE, P3) |
+| WhatsApp (chat no CRM ligado a cliente e funil) | Em 14/12/2026 o José pediu um agente só para isso: **agente WhatsApp** criado. Provedor ainda em aberto (Evolution API, uazapi ou API oficial). 1ª entrega: só estudo e desenho, sem código e sem contas, em `C:\Users\Dell\OpenBot\Shared\lion-whatsapp\ESTUDO-WHATSAPP.md`. Não usa o banco de dev até ter especificação aprovada. A posição na fila é decidida com o José depois do estudo |
 
 Ambiente de teste: https://crm-teste.lionengenharia.com.br (aponta só para o Supabase de dev `lion-crm-dev`). Produção: **nenhuma migration aplicada**.
 
