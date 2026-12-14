@@ -494,11 +494,27 @@ Detalhes do modelo atual para o José revisar:
     - A atividade atrasada num negócio arquivado deve contar igual para o dono e para o supervisor, seguindo a D42.
     - Migration 018, só no dev.
     - A Fase 08 passa a usar a 019.
+    - **Pronto em 14/12 (08e4067).** Negócio arquivado, cliente arquivado ou negócio de cliente arquivado não conta para ninguém, nem em atrasadas nem em concluídas. O filtro de origem/etapa também foi corrigido.
+      - Nova função `crm.countable_activity_ids` (DEFINER). Migration 018, só no dev.
+      - 358/358, test:db 229/229, test:remote 49/49, lint ok.
+    - **Extensão aprovada (14/12, sem mudar escopo nem custo):**
+      - o Calendário (lista, atrasadas, contagem) e o CSV de atividades seguem a mesma regra, porque hoje o cartão diz 2 e a lista mostra 3;
+      - fechar ou documentar o efeito colateral da função DEFINER: filtrando por origem/etapa, um vendedor poderia deduzir a origem ou a etapa do negócio de um colega.
+      - Se precisar de migration nova, usa a 019 e a Fase 08 passa à 020.
+    - **Extensão pronta (9cbf857, 14/12).** Calendário, cartão e CSV usam a nova `crm.countable_activities` (INVOKER) e dão o mesmo número para o vendedor e para o supervisor.
+      - Os filtros de origem e etapa só usam o negócio que o responsável pela atividade enxerga. **Para o QA julgar:** a atividade num negócio de colega (inclusive uma tarefa concluída de negócio repassado) não entra em nenhum total filtrado.
+      - Resta uma dedução aceita: quando o negócio do colega é arquivado, a atividade some. Está no REPORTS.md.
+      - Continua na **migration 018**, só no dev. Na produção, a 018 entra antes do app. A Fase 08 segue com a 019.
+      - Números: 360/360, test:db 231/231, test:remote 49/49, lint ok, e2e fase07c-qa 30/30. calendario-fase06: as 2 falhas eram dados sobrando de uma rodada interrompida; foram limpos e os testes passaram. O e2e completo fica com o Frontend.
   - **Frontend: R2, G3 e G4.**
     - R2: "(inativo)" ao lado do vendedor desativado na tabela.
     - G3: a ficha do cliente sem rolagem lateral até 320 px.
     - G4: depois de "Voltar ao padrão" com a rede caindo, o campo não fica com o valor antigo.
-  - Depois, o QA reteste só esses pontos.
+    - **Commit local ac87330 (14/12):** 360/360, lint e build ok. O e2e completo roda depois do Backend, para não usar o banco ao mesmo tempo.
+    - **Fechado na 9cbf857 (14/12):** test:e2e completo 108/109 (0 falhas, 1 todo), calendario-fase06 28/28, 07c-qa 33/33, telas 126/126.
+      - Na repetição, sobras de uma rodada cortada (etiqueta qa06t-mxn37qfw) causaram 2 falhas. Foram limpas e a rodada seguinte passou.
+      - **Atenção:** salvar um arquivo na pasta durante um e2e recarrega a página e pode derrubar o teste.
+  - **QA: reteste da 07d na 9cbf857**, delegado em 14/12. Depois, o José decide o merge, o push e a publicação.
 
 **Fora desta fase:**
 - envio automático por e-mail ou WhatsApp;
