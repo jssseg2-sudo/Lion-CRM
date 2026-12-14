@@ -16,7 +16,7 @@
  * criada (senha provisória, que o teste não guarda); depois, só é vinculada.
  *
  * Dados de teste: tudo o que muda na equipe/regras da Empresa Teste A é restaurado no `after`
- * (cargos, ativos, regras do funil; membro incluído é removido; oportunidades [E2E] são arquivadas).
+ * (cargos, ativos, regras do funil; membro incluído é removido; clientes e oportunidades [E2E] são arquivados).
  * A "idade" do card é simulada na RESPOSTA da API (route do Playwright), porque o banco impede
  * mexer em last_movement_at; a regra, os dias e o salvamento são reais.
  *
@@ -31,6 +31,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { arquivarDaExecucao } from "./limpeza";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -62,7 +63,6 @@ let adminId = "";
 let sellerId = "";
 let original: Member[] = [];
 let originalSettings: Row[] = [];
-const createdOpps: string[] = [];
 const crm = () => api.schema("crm");
 
 async function shot(name: string, p: Page) {
@@ -205,11 +205,11 @@ after(async () => {
     // 3) Regras do funil.
     if (originalSettings.length === 0) await crm().from("company_settings").delete().eq("company_id", A);
     else await crm().from("company_settings").upsert({ company_id: A, stalled_days: originalSettings[0].stalled_days, proposal_stage_keys: originalSettings[0].proposal_stage_keys }, { onConflict: "company_id" });
-    // 4) Oportunidades [E2E] criadas aqui são arquivadas.
-    for (const id of createdOpps) await crm().from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", id);
   } finally {
     for (const c of contexts) await c.close().catch(() => undefined);
     await browser?.close();
+    // 4) Cliente e card [E2E] desta execução são arquivados, mesmo se a restauração acima falhar.
+    await arquivarDaExecucao(RUN);
   }
   const finalMembers = (await listMembers()).map((m) => ({ id: m.user_id, r: m.commercial_role, j: m.job_title, a: m.is_active }));
   const wanted = original.map((m) => ({ id: m.user_id, r: m.commercial_role, j: m.job_title, a: m.is_active }));
@@ -560,7 +560,6 @@ describe("4. regras do funil e cards parados", () => {
     await c.waitFor();
     oppId = (await c.getAttribute("data-opportunity-id"))!;
     assert.ok(oppId);
-    createdOpps.push(oppId);
     aging = await fakeAging(admin);
   });
 
