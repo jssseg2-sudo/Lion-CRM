@@ -247,6 +247,11 @@ Arquiteto define entrega e critérios (aqui)
     - **O2 (baixo):** no Calendário, "Mudar data" e "Editar" ficam em "Salvando..." por cerca de 15 s depois do aviso. Depois liberam, sem gravar nada.
     - **O3 (só teste, com o QA):** corrida de tempo no teste "negócio passa com a tela aberta".
     - Ainda não testado: "Reabrir" sem internet, Safari, Firefox e aparelho real.
+    - **✅ Frontend (f35f101, 19e1e82):** componente `StaleData`/`StaleNotice` (`src/components/feedback/stale-data.tsx`), aplicado em 7 telas e nos diálogos. No Calendário, o `onSettled` não espera mais a recarga.
+      - Números do Frontend: fase06f 18/18, fase06e 25/25, e2e 107/109 (1 todo; "Voltar ao padrão" passou ao repetir).
+      - Conferido pelo Arquiteto: npm test 326/326, lint ok, sem migration e sem referência à produção.
+      - Fora do escopo: o salvar de Membros e de Regras do funil também espera a recarga.
+      - **QA delegado (13/12/2026).**
   - **Regra nova (QA, 13/12/2026):** todo teste "sem internet" cobre os dois casos, sinal ruim e modo avião.
 - **Achados baixos da 06 (resolvidos na 06e):**
   - **R1:** sem internet, aparece "TypeError: Failed to fetch" em Funil, Clientes e Membros (já existia antes desta fase). Dono: Backend.
