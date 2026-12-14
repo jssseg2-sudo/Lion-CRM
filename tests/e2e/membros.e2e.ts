@@ -680,6 +680,8 @@ describe("4. regras do funil e cards parados", () => {
     await admin.getByRole("button", { name: "Voltar ao padrão" }).click();
     await admin.getByText("Regras voltaram ao padrão").first().waitFor();
     assert.equal((await settingsRow()).length, 0, "a linha de regras deveria ter sido apagada");
+    // O aviso de sucesso aparece antes de a releitura terminar: espera o campo atualizar.
+    await admin.waitForFunction(() => (document.querySelector("#cfg-days") as HTMLInputElement | null)?.value === "7");
     assert.equal(await admin.getByLabel("Dias sem mudar de etapa").inputValue(), "7");
     assert.equal(await admin.getByRole("checkbox", { name: "Proposta enviada" }).isChecked(), true);
     assert.equal(await admin.getByRole("checkbox", { name: "Proposta em elaboração" }).isChecked(), true);

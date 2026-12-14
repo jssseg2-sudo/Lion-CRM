@@ -2,6 +2,7 @@ import { Eye, KeyRound, Plus, UserCog } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
+import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,9 @@ export function MembersPage() {
   const rows = { list, meId: user?.id, canManage, lastAdminId, onEdit: setEditing, onToggle: setToggling, onReset: setResetting };
 
   return (
+    <StaleData error={members.data ? members.error : null} onRetry={() => members.refetch()}>
     <div className="flex flex-col gap-6">
+      <StaleNotice />
       <section className="animate-rise flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -79,7 +82,7 @@ export function MembersPage() {
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando membros">
             {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
           </div>
-        ) : members.error ? (
+        ) : members.error && !members.data ? (
           <ErrorState title="Não foi possível carregar os membros" description={members.error.message}>
             <Button variant="secondary" onClick={() => members.refetch()}>Tentar de novo</Button>
           </ErrorState>
@@ -101,6 +104,7 @@ export function MembersPage() {
       <MemberStatusDialog member={fresh(toggling)} onClose={() => setToggling(null)} />
       {resetting ? <ResetPasswordDialog member={resetting} onClose={() => setResetting(null)} /> : null}
     </div>
+    </StaleData>
   );
 }
 

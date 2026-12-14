@@ -1,6 +1,62 @@
 # Fase 06 (Calendário): conferência de QA e Segurança (etapa 06c)
 
-**Veredito atual da entrega curta 06e: APROVADO** (13/12/2026, reteste depois da R3). O S1 está fechado, e o B1 do Calendário agora está conferido com sinal ruim e em modo avião. Sem falha de segurança. Ficam dois pontos para depois (O1, médio, e O2, baixo). O histórico está abaixo.
+**Veredito atual da correção 06f (sem internet): APROVADA** (13/12/2026). O1 e O2 corrigidos, sem regressão e sem falha de segurança. A 06e segue aprovada. O histórico está abaixo.
+
+## Teste da 06f, correção sem internet (13/12/2026)
+
+- **Revisado:** branch `fix/fase-06f-sem-internet`, commits `f35f101` e `19e1e82`.
+- **Ambiente:** só o Supabase de desenvolvimento e um banco local descartável. Chromium, telas em 360 px com toque nos meus casos. Produção não acessada. Sem merge, push, publicação ou mudança em código de produto.
+
+### Resultado
+
+| Item | Situação |
+| --- | --- |
+| O1: a internet cai com formulário aberto | **Corrigido**, com sinal ruim e em modo avião, mais de 75 s sem rede em cada caso |
+| O2: botões do Calendário presos em "Salvando..." | **Corrigido**: "Mudar data", "Editar", "Concluir" e "Reabrir" liberam junto com o aviso |
+| Gravação sem internet, envio sozinho ou duplicado | **Não acontece**: nada gravado sem rede; salvando de novo, exatamente 1 registro |
+| Sessão vencida sem internet | Não desloga nem perde o que foi digitado |
+| Membro desativado com a tela aberta | Vê "Sem acesso comercial"; o cliente some da tela |
+| Segurança | Sem segredo novo no código, sem migration, sem `.env`; pacote sem referência à produção |
+
+**O1, o que foi conferido** (14 formulários: nova oportunidade; painel com nova atividade, edição, observação e venda perdida; atividade nova e edição no Calendário; novo cliente; observação, edição e nova oportunidade na ficha; novo membro; edição de membro; regras do funil): o texto fica, o foco fica, não aparece tela de erro, a faixa "Sem conexão" aparece e some quando o sinal volta.
+
+No Funil e no Calendário a faixa apareceu dentro dos 75 s sozinha. Nas outras telas, que não se atualizam sozinhas, ela apareceu depois que a rede oscilou.
+
+### Pontos para depois (nenhum bloqueia)
+
+**P1 (Médio, já existia antes da 06f): janela "Nova oportunidade" rola para o lado no celular.** Como reproduzir, com internet: em tela de 360 px, abra a ficha de um cliente de nome longo (ex.: "[E2E] Comercial de Materiais Elétricos Fortaleza") e toque em "Nova oportunidade" (ou escolha um cliente existente desse tamanho). A janela abre deslocada, com campos cortados (largura 619 px numa janela de 326 px). Causa: os dois `fieldset` de `new-opportunity-dialog.tsx` (linhas 88 e 151). Correção: acrescentar `min-w-0` neles (conferido no navegador). Responsável: Frontend.
+
+**P2 (Baixo): "Regras do funil" espera a releitura para liberar o botão.** Sem internet, o aviso e o botão levam cerca de 16 s, com "Salvando..." na tela. É a mesma correção de uma linha do O2 (`use-pipeline.ts`, `useInvalidateSettings`). Vale entrar. **Membros não precisa:** o botão libera junto com o aviso (0,2 a 1 s), porque o salvar dele não espera a releitura.
+
+**P3 (Baixo, já existia): pedido que fica pendurado.** Se a rede não responde nem falha, não há faixa nem aviso, e "Salvando..." seguiu depois de 90 s (testado em Novo cliente). O app não tem tempo limite de pedido. Quem fechar e repetir pode duplicar, se o primeiro pedido chegar ao servidor.
+
+**Menores:** "Nova atividade" do Calendário leva cerca de 8 s para avisar (faz uma leitura antes de gravar). Nas janelas, a faixa fixa cobre uns 70 px do topo do formulário quando se rola. Em "Voltar ao padrão", o aviso de sucesso aparece um instante antes de o campo voltar a 7.
+
+### Testes ajustados (do QA, não são do produto)
+
+- `membros`, "Voltar ao padrão": **era instável**, e não por causa da 06f. O teste lia o campo antes de a releitura terminar (com a leitura atrasada em 3 s, o campo ainda mostrava 3). Agora espera o valor.
+- `calendario-fase06`, "negócio passa com a tela aberta" (antigo O3): aceita que o cartão suma antes do clique.
+- `calendario-fase06`, "URL torta não derruba a tela": falhou em 2 de 4 rodadas depois da primeira (que passou), porque esperava só 3 s e a aba ainda mostrava "Carregando seu acesso comercial". Agora espera a tela carregar (até 12 s); passou 2 de 2.
+- Novo: `tests/e2e/fase06f-qa.e2e.ts` (sinal ruim, modo avião e pedido pendurado; variável `MODES`).
+
+### Números
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 326/326 |
+| `npm run test:db` | 211/211 |
+| `npm run test:remote` (dev) | 48/48 |
+| `npm run test:e2e` | 108 passaram, 0 falhas, 1 pendência já conhecida (`todo`) |
+| `fase06e-sem-internet` | 25/25 |
+| `fase06f-sem-internet-digitado` (do Frontend) | 18/18 |
+| `fase06f-qa` (meu) | 38/38 |
+| `calendario-fase06` | 28/28 na primeira rodada; ver "Testes ajustados" |
+| `fase06-api` / `fase06e-aviso-data` | 25/25, 3/3 |
+| `membros`, depois do ajuste | 26/26 |
+| `npm run lint` e `npm run build` | Sem erros |
+| `npm audit --omit=dev` | 0 vulnerabilidades |
+
+**Não testado:** Safari, Firefox e aparelho real. Pedido pendurado só em "Novo cliente". Produção, por regra.
 
 ## Reteste da 06e, depois da R3 (13/12/2026)
 
