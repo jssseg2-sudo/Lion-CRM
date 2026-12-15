@@ -766,9 +766,11 @@ Detalhes do modelo atual para o José revisar:
 #### 08d: critérios de pronto
 
 - **Backend** (migration 023, só no dev):
-  - dados da empresa (tabela única por empresa: razão social, CNPJ validado, endereço, telefone, e-mail, site, redes, logo no Storage, fuso horário);
-  - listas da empresa com ativar e desativar: origens de lead (já existe `crm.lead_sources`), motivos de perda e tipos de projeto;
-  - o negócio passa a guardar o id do motivo e do tipo. Os textos antigos viram itens da lista, sem perder nada, e "Outro" aceita texto livre;
+  - dados da empresa (tabela única por empresa: razão social, CNPJ validado, endereço, telefone, e-mail, site, redes, logo no Storage). O fuso horário **só aparece, sem editar** (ver "Analistas" abaixo);
+  - logo: bucket público só para a marca; upload só do admin, na pasta `{company_id}/`; sem política de listar; até 1 MB; PNG, JPG ou WebP, sem SVG. Documento sensível vai para outro bucket, privado;
+  - listas da empresa com ativar e desativar: origens de lead (já existe `crm.lead_sources`), motivos de perda (com categoria) e tipos de projeto. Desativar, nunca apagar;
+  - o negócio passa a guardar o id do motivo e do tipo **ao lado** da coluna de texto, que continua. Os textos antigos viram itens da lista com a mesma limpeza do relatório, sem juntar maiúsculas e sem perder nada. O parâmetro antigo das RPCs continua funcionando. "Outro" aceita texto livre;
+  - itens iniciais das listas: as sugestões do Analista de Negócios, que o José ajusta na tela;
   - Relatórios: mesmos números antes e depois;
   - RLS: o vendedor só lê; gerente e admin mexem nas listas; só o admin mexe na Empresa;
   - tudo no `audit_log`;
@@ -780,6 +782,37 @@ Detalhes do modelo atual para o José revisar:
   - o cadastro do negócio passa a usar as listas;
   - 360 px e computador.
 - **QA:** conferência rápida.
+
+#### Analistas e respostas do José (14/12/2026)
+
+**Respostas do José:**
+- os itens novos sugeridos pelo Analista de Negócios entram na **Fase 09 (Propostas)**, não nas Configurações agora:
+  - campos solares no negócio (consumo, conta, concessionária, ligação, telhado);
+  - campos da homologação no funil Projetos (UC, protocolo Cosern, datas);
+  - avisos "negócio sem próxima atividade" e "card novo para você em outro funil".
+  A ordem 08d → 08g continua igual;
+- lead "Desqualificado" **conta como perda**; a fórmula de conversão de 13/12 não muda;
+- metas: **R$ vendido e número de vendas por mês** (08f);
+- visita técnica: **os dois** (vendedor ou técnico), dependendo do caso. O CRM marca quem fez; o checklist fica para depois da 09.
+- **Perguntas ainda abertas:**
+  - etapas reais da homologação na Cosern;
+  - quantas filiais existem e se cada uma tem equipe;
+  - em quantas horas o lead novo deve receber o primeiro contato.
+
+**Analista de Tecnologias** (parecer em `Shared/lion-analise-tecnologia/PARECER-CONFIGURACOES.md`; nenhum custo novo):
+- **08d:**
+  - regras do logo e das listas, já incluídas nos critérios acima;
+  - fuso: risco alto, porque o `-03:00` está fixo em uns 12 arquivos do front e o America/Fortaleza no SQL dos relatórios, e mudar o fuso muda os números do passado. Na 08d o fuso só aparece; a decisão sai junto com Lojas.
+- **08f, Avisos:**
+  - dentro do CRM, sem agendador: uma função SQL de leitura (atrasadas, cards parados) mostrada num sininho;
+  - e-mail depois: Supabase Cron (pg_cron + pg_net) → Edge Function → Resend, com resumo diário às 07h de Fortaleza, tabela contra envio duplicado e chave própria no Vault.
+- **08g, Importar:**
+  - CSV com o leitor do DeskcommCRM; XLSX com `fflate` (já aprovada), carregada só na tela de importação. Nada de SheetJS (CVE-2023-30533) nem exceljs;
+  - limite de 5 MB e 5.000 linhas, com trava contra zip bomb (~50 MB descompactado);
+  - prévia antes de gravar; gravação em lotes por RPC.
+- **08g, Exportar:**
+  - ZIP de CSVs gerado no navegador com o `csv.ts` que já barra fórmula;
+  - isso não é backup que restaura. O backup real (Supabase Pro ou `supabase db dump` agendado) é decisão do José, antes da produção.
 
 ### Restante da Fase 08
 
