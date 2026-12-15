@@ -790,6 +790,7 @@ Detalhes do modelo atual para o José revisar:
   - o cadastro do negócio passa a usar as listas;
   - 360 px e computador.
 - **QA:** conferência rápida.
+- **Estado (15/12/2026):** ✅ QA aprovou na conferência rápida (qa-08d 7/7, 483/483). Na `main` (c9ffd33 + teste do QA 07540ed), no GitHub e no site de teste, conferido. Achados baixos do QA para depois: (1) apagar logo não apaga o arquivo (falta SELECT no bucket): Backend prepara a migration 024 com função de apagar só para admin; (2) troca de senha em Minha conta não pede a senha atual, decisão do José; (3) gerente que abre `/configuracoes/fluxos/sequencia` ou `/papeis` pela URL vê área em branco; (4) regex de site aceita aspas (sem risco enquanto não vira link); (5) itens [E2E] desativados acumulam no dev, e o e2e `configuracoes` deixa a Empresa em branco no fim.
 
 #### Analistas e respostas do José (14/12/2026)
 
@@ -909,3 +910,4 @@ Detalhes do modelo atual para o José revisar:
 | 2026-12-14 | 08c.1: QA aprovou na conferência rápida. **Merge da Fase 08 na `main` (704624f)**, enviado ao GitHub e **publicado no site de teste** sem pedir antes (regra nova do José). Conferido: 406/406, lint e build ok; páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. |
 | 2026-12-14 | Time novo, a pedido do José: **Analista de Negócios** e **Analista de Tecnologias**, para o projeto inteiro (sem código; entregam ao Arquiteto). Primeiras tarefas: mapa de negócio e sugestões para as 13 perguntas do WhatsApp; inventário técnico e parecer de cópia MIT do DeskcommCRM. |
 | 2026-12-15 | Rotina da madrugada: "Excluir membro de vez" (022 + tela) aprovado pelo QA, merge na `main` (547bc84), npm test 452/452, lint e build ok, publicado no site de teste e conferido. 08d: migration 023 aplicada no dev pelo Backend (test:remote 53/53, commit 85da842); tela da 08d com o Frontend, que traz a `main` para a branch antes de entregar. Depois: QA rápido da 08d e bateria completa autorizada pelo José para esta noite. |
+| 2026-12-15 | 08d: QA aprovou na conferência rápida (qa-08d 7/7). **Merge na `main` (c9ffd33)** + teste do QA (07540ed), npm test 483/483, lint e build ok, enviado ao GitHub e **publicado no site de teste**. Conferido: páginas 200 (inclusive `/configuracoes`), `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. Bateria completa pedida ao QA (banco de dev só dele até liberar); Backend prepara a 024 (apagar logo) só local. |
