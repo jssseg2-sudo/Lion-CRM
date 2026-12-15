@@ -13,7 +13,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
 import { abrirResumo } from "./funil-tela.ts";
 
@@ -64,7 +64,7 @@ after(async () => {
   for (const [table, col] of [["opportunities", "title"], ["clients", "name"]] as const) {
     await crm(admin).from(table).update({ archived_at: now }).eq("company_id", A).like(col, `%${RUN}%`);
   }
-  if (manager) await deactivate(admin, [manager.id]);
+  if (manager) await excluir(admin, [manager.id]);
 });
 
 async function withPage(path: string, run: (page: Page) => Promise<void>, width = 360) {

@@ -1,4 +1,4 @@
-import { Eye, KeyRound, Plus, UserCog } from "lucide-react";
+import { Eye, KeyRound, Plus, Trash2, UserCog } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
 import { cn } from "@/lib/utils";
+import { DeleteMemberDialog } from "../components/delete-member-dialog";
 import { EditMemberDialog } from "../components/edit-member-dialog";
 import { MemberStatusDialog } from "../components/member-status-dialog";
 import { MembersSummary } from "../components/members-summary";
@@ -36,6 +37,8 @@ export function MembersPage() {
   const [editing, setEditing] = useState<CompanyMember | null>(null);
   const [toggling, setToggling] = useState<CompanyMember | null>(null);
   const [resetting, setResetting] = useState<CompanyMember | null>(null);
+  const [deleting, setDeleting] = useState<CompanyMember | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   const list = useMemo(() => sortMembers(members.data ?? []), [members.data]);
   const summary = useMemo(() => summarizeMembers(list), [list]);
@@ -43,7 +46,10 @@ export function MembersPage() {
   // O diálogo abre com a versão mais recente do membro (a lista atualiza depois de salvar).
   const fresh = (m: CompanyMember | null) => (m ? list.find((x) => x.user_id === m.user_id) ?? m : null);
 
-  const rows = { list, meId: user?.id, canManage, lastAdminId, onEdit: setEditing, onToggle: setToggling, onReset: setResetting };
+  const visible = showInactive ? list : list.filter((m) => m.is_active);
+  // Excluir de vez é só do administrador (o banco também confere).
+  const onDelete = current.commercial_role === "admin" ? setDeleting : undefined;
+  const rows = { list: visible, meId: user?.id, canManage, lastAdminId, onEdit: setEditing, onToggle: setToggling, onReset: setResetting, onDelete };
 
   return (
     <StaleData error={members.data ? members.error : null} onRetry={() => members.refetch()}>
@@ -93,6 +99,13 @@ export function MembersPage() {
           </EmptyState>
         ) : (
           <>
+            {summary.inactive > 0 ? (
+              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm sm:min-h-8">
+                <input type="checkbox" className="size-5 accent-primary dark:accent-accent" checked={showInactive}
+                  onChange={(e) => setShowInactive(e.target.checked)} />
+                Mostrar inativos ({summary.inactive})
+              </label>
+            ) : null}
             <MembersTable {...rows} />
             <MembersCards {...rows} />
           </>
@@ -103,6 +116,7 @@ export function MembersPage() {
       <EditMemberDialog member={fresh(editing)} lastAdmin={editing?.user_id === lastAdminId} onClose={() => setEditing(null)} />
       <MemberStatusDialog member={fresh(toggling)} onClose={() => setToggling(null)} />
       {resetting ? <ResetPasswordDialog member={resetting} onClose={() => setResetting(null)} /> : null}
+      {deleting ? <DeleteMemberDialog member={fresh(deleting)!} members={list} onClose={() => setDeleting(null)} /> : null}
     </div>
     </StaleData>
   );
@@ -112,6 +126,8 @@ type Handlers = {
   onEdit: (m: CompanyMember) => void;
   onToggle: (m: CompanyMember) => void;
   onReset: (m: CompanyMember) => void;
+  /** Ausente para quem não pode excluir. */
+  onDelete?: (m: CompanyMember) => void;
 };
 
 type RowProps = Handlers & {
@@ -156,15 +172,17 @@ function Identity({ m, meId, lastAdmin }: { m: CompanyMember; meId: string | und
   );
 }
 
-function Actions({ m, lastAdmin, onEdit, onToggle, onReset, className }: Handlers & {
-  m: CompanyMember; lastAdmin: boolean; className?: string;
+function Actions({ m, isMe, lastAdmin, onEdit, onToggle, onReset, onDelete, className }: Handlers & {
+  m: CompanyMember; isMe: boolean; lastAdmin: boolean; className?: string;
 }) {
   if (!m.can_manage) return <span className="text-xs text-muted-foreground">Só o administrador altera</span>;
   const name = memberDisplayName(m);
   const blocked = lastAdmin && m.is_active;
+  const canDelete = Boolean(onDelete) && !isMe;
   const touch = "max-xl:h-11";
   return (
-    <span className={cn("grid grid-cols-2 gap-2 xl:flex", className)}>
+    // Duas colunas também na tabela: em linha, os botões não cabem a 1280 px.
+    <span className={cn("grid grid-cols-2 gap-2", className)}>
       <Button variant="secondary" size="sm" className={touch} onClick={() => onEdit(m)} aria-label={`Editar ${name}`}>Editar</Button>
       {m.is_active ? (
         <Button variant="ghost" size="sm" className={cn(touch, "text-danger hover:bg-danger/10")} disabled={blocked}
@@ -177,11 +195,17 @@ function Actions({ m, lastAdmin, onEdit, onToggle, onReset, className }: Handler
         <Button variant="secondary" size="sm" className={touch} onClick={() => onToggle(m)} aria-label={`Reativar ${name}`}>Reativar</Button>
       )}
       {m.can_reset_password ? (
-        <Button variant="secondary" size="sm" className={cn(touch, "col-span-2")} onClick={() => onReset(m)}
+        <Button variant="secondary" size="sm" className={cn(touch, "col-span-2", canDelete && "xl:col-span-1")} onClick={() => onReset(m)}
           aria-label={`Gerar nova senha provisória para ${name}`} title="Gerar nova senha provisória">
           <KeyRound />
           <span className="xl:hidden">Gerar nova senha provisória</span>
           <span className="hidden xl:inline">Nova senha</span>
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Button variant="ghost" size="sm" className={cn(touch, "col-span-2 text-danger hover:bg-danger/10", m.can_reset_password && "xl:col-span-1")}
+          onClick={() => onDelete?.(m)} aria-label={`Excluir ${name}`}>
+          <Trash2 /> Excluir
         </Button>
       ) : null}
     </span>
@@ -210,7 +234,7 @@ function MembersTable({ list, meId, canManage, lastAdminId, ...handlers }: RowPr
               <TableCell><StatusBadges m={m} /></TableCell>
               {canManage ? (
                 <TableCell className="text-right">
-                  <Actions m={m} lastAdmin={m.user_id === lastAdminId} {...handlers} className="justify-end" />
+                  <Actions m={m} isMe={m.user_id === meId} lastAdmin={m.user_id === lastAdminId} {...handlers} className="ml-auto w-fit" />
                 </TableCell>
               ) : null}
             </TableRow>
@@ -233,7 +257,7 @@ function MembersCards({ list, meId, canManage, lastAdminId, ...handlers }: RowPr
             <StatusBadges m={m} />
           </span>
           {m.job_title ? <span className="text-sm text-muted-foreground">{m.job_title}</span> : null}
-          {canManage ? <Actions m={m} lastAdmin={m.user_id === lastAdminId} {...handlers} className="mt-auto" /> : null}
+          {canManage ? <Actions m={m} isMe={m.user_id === meId} lastAdmin={m.user_id === lastAdminId} {...handlers} className="mt-auto" /> : null}
         </li>
       ))}
     </ul>

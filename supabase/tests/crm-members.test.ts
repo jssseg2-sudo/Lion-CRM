@@ -117,7 +117,7 @@ describe("listar membros (crm.list_company_members)", () => {
     // volta ao estado original e remove o Davi para não afetar os outros testes
     await db.exec(`update public.profiles set is_blocked = false where id = '${U.davi}'`);
     await db.exec(`update public.user_companies set is_active = true where user_id = '${U.davi}' and company_id = '${A}'`);
-    await as("alice", () => db.query("delete from crm.members where user_id = $1", [U.davi]));
+    await db.query("delete from crm.members where user_id = $1", [U.davi]);
   });
 });
 
@@ -301,11 +301,13 @@ describe("último administrador ativo", () => {
       "select crm.update_member($1, $2, 'seller')",
       "update crm.members set is_active = false where company_id = $1 and user_id = $2",
       "update crm.members set commercial_role = 'seller' where company_id = $1 and user_id = $2",
-      "delete from crm.members where company_id = $1 and user_id = $2",
     ]) {
       const err = await as("alice", () => errorOf(db.query(sql, [A, U.alice])));
       assert.match(err ?? "", LAST, sql);
     }
+    // Desde a 022, excluir é só por crm.delete_member (testes em crm-excluir-membro).
+    const del = await as("alice", () => errorOf(db.query("delete from crm.members where company_id = $1 and user_id = $2", [A, U.alice])));
+    assert.match(del ?? "", /permission denied/);
     assert.equal(await count("select 1 from crm.members where user_id = $1 and commercial_role = 'admin' and is_active", [U.alice]), 1);
   });
 

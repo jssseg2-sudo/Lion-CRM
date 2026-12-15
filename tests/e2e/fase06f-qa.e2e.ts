@@ -17,7 +17,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Locator, type Page, type Route } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -69,7 +69,7 @@ after(async () => {
     await crm(admin).from(table).update({ archived_at: now }).eq("company_id", A).like(col, `%${RUN}%`);
   }
   const ids = [manager?.id, target?.id].filter(Boolean) as string[];
-  if (ids.length) await deactivate(admin, ids);
+  if (ids.length) await excluir(admin, ids);
 });
 
 async function open(path: string): Promise<Page> {

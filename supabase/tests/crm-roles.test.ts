@@ -256,8 +256,8 @@ describe("gerente: só vendedor e supervisor", () => {
       assert.match(await denied("marta", "select crm.set_member_active($1, $2, false)", [A, U[target]]), /só podem cadastrar/, target);
       await as("marta", async () => {
         assert.equal(await affected("update crm.members set commercial_role = 'seller' where user_id = $1", [U[target]]), 0, target);
-        assert.equal(await affected("delete from crm.members where user_id = $1", [U[target]]), 0, target);
       });
+      assert.match(await denied("marta", "delete from crm.members where user_id = $1", [U[target]]), /permission denied/, target);
     }
   });
 

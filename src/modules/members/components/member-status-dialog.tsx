@@ -39,7 +39,7 @@ export function MemberStatusDialog({ member, onClose }: { member: CompanyMember 
           <DialogDescription>
             {activating
               ? <><strong>{memberDisplayName(member)}</strong> volta a acessar o CRM e a aparecer como responsável nas oportunidades.</>
-              : <><strong>{memberDisplayName(member)}</strong> perde o acesso ao CRM. As oportunidades e o histórico dessa pessoa continuam salvos, e você pode reativá-la quando quiser.</>}
+              : <><strong>{memberDisplayName(member)}</strong> perde o acesso ao CRM. As oportunidades e o histórico dessa pessoa continuam salvos, e você pode reativá-la quando quiser em “Mostrar inativos”.</>}
           </DialogDescription>
         </div>
         {error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p> : null}

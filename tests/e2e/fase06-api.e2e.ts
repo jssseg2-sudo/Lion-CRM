@@ -14,7 +14,7 @@ import {
 } from "../../src/modules/calendar/services/calendar-service.ts";
 import { fortalezaDay, isActivityOverdue } from "../../src/modules/calendar/domain/calendar.ts";
 import {
-  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, mk, provisionTemp, signIn,
+  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, excluir, mk, provisionTemp, signIn,
   type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 
@@ -94,7 +94,7 @@ after(async () => {
       if (gone.error || !gone.data?.length) await crm(admin).from(table).update({ archived_at: now }).eq("id", id);
     }
   }
-  await deactivate(admin, [manager, supervisor, v1, v2, off].map((a) => a.id).concat(pendingId));
+  await excluir(admin, [manager, supervisor, v1, v2, off].map((a) => a.id).concat(pendingId));
   assert.deepEqual(problems, []);
 });
 

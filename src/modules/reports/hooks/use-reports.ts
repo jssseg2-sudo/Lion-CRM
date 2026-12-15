@@ -27,7 +27,10 @@ export function useReport(query: ReportQuery) {
 }
 
 const teamQuery = (companyId: string) =>
-  ({ queryKey: ["crm", "reports", companyId, "team"], queryFn: () => fetchDirectory(companyId) });
+  ({
+    queryKey: ["crm", "reports", companyId, "team"],
+    queryFn: async () => (await fetchDirectory(companyId)).filter((m) => !m.is_deleted),
+  });
 
 /** Listas dos filtros. Vendedor não filtra por pessoa, então não busca a equipe. */
 export function useFilterOptions(seesTeam: boolean, pipelineId: string) {

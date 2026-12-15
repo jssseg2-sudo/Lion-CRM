@@ -15,6 +15,7 @@ O Lion CRM usa o **mesmo projeto Supabase** do Lion Systems (identidade comparti
 | Tabela | Conteúdo | Observações |
 |---|---|---|
 | `members` | `company_id`, `user_id`, `full_name`, `commercial_role` (`admin`/`manager`/`supervisor`/`seller`), `job_title`, `is_active`, `must_change_password` | Único por (empresa, usuário). Não exige vínculo em `public.user_companies` (Fase 05.1). Desde a migration 013, ninguém inclui por `INSERT` direto e `must_change_password` não é legível nem gravável pela API |
+| `deleted_members` | `company_id`, `user_id`, cargo, quando, quem excluiu, quem recebeu | Migration 022. Sem nome nem e-mail. Interna: acesso só por funções |
 | `member_accounts` | `user_id`, `company_id` que criou a conta, `password_fingerprint` | Fase 05.1. Interna: sem políticas e sem acesso para usuários logados. Marca as contas criadas pelo CRM. A impressão é um SHA-256 do hash do Auth, nunca a senha |
 | `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), `stage_key`, cor, ativo | `pipeline_id`; nome único por funil (sem diferenciar maiúsculas); `stage_key` estável nas 9 padrão (`lead_received` … `lost`) |
 | `pipelines` | nome, posição, ativo, `is_sales` (funil "Vendas"), `stalled_days` (opcional), `sector_role_id` (papel do setor) | Fase 08a. Nome único por empresa; um só `is_sales`. Membro lê, só admin grava |
@@ -48,7 +49,8 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.is_valid_cpf_cnpj(texto)` | Dígitos verificadores de CPF (11) ou CNPJ (14, numérico ou alfanumérico); recusa sequências repetidas | authenticated (IMMUTABLE) |
 | `crm.find_client_duplicates(empresa, documento, telefone, whatsapp, email, nome, excluir_id)` | Até 10 clientes parecidos com os motivos (`document`, `phone`, `email`, `name`), arquivados incluídos | authenticated (INVOKER, RLS vale) |
 | `crm.delete_client(cliente)` | Exclui cliente sem oportunidades (e as observações/atividades só dele); recusa com `PT409` se houver oportunidade | admin comercial (INVOKER) |
-| `crm.company_directory(empresa)` | Membros da empresa com nome (de `crm.members`), foto e cargo (inclui inativos, marcados). **E-mail só para admin comercial** (os demais recebem `NULL`) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
+| `crm.delete_member(membro, quem_recebe)` | Migration 022: exclui o membro de vez. Transfere negócios, passagens, papéis e tarefas abertas, grava `deleted_members` e apaga o login só se foi criado pelo CRM e não é usado em outro lugar (Lion Systems, outra empresa). Tudo ou nada. Recusas: `admin_only`, `self_delete`, `invalid_receiver`, `last_admin`, `member_not_found` | só admin (DEFINER) |
+| `crm.company_directory(empresa)` | Membros da empresa com nome (de `crm.members`), foto e cargo (inclui inativos, marcados; excluídos vêm como "Membro excluído" com `is_deleted`). **E-mail só para admin comercial** (os demais recebem `NULL`) | authenticated; só devolve linhas a membro ativo da empresa (DEFINER) |
 | `crm.report_overview(empresa, de, até, vendedor?, origem?, etapa?, funil?)` | Tela de Relatórios numa chamada: números de agora, do período, por vendedor e motivos de perda; sem funil = "Vendas" (junta `report_summary`, `report_sellers` e `report_loss_reasons`) | authenticated membro ativo; soma só o que o RLS deixa ver (INVOKER) |
 | `crm.create_pipeline`, `rename_pipeline`, `reorder_pipelines`, `set_pipeline_active`, `delete_pipeline`; `create_stage`, `rename_stage`, `set_stage_color`, `reorder_stages`, `set_stage_active`, `delete_stage` | Fase 08a: administração dos funis e das colunas | authenticated; só admin da empresa |
 | `crm.set_pipeline_stalled_days(funil, dias)` | "Dias para parada" do funil (nulo = padrão da empresa) | authenticated; gerente ou admin |
@@ -81,7 +83,7 @@ Vale sempre: só membro ativo, sem troca de senha pendente. "Próprio" para o ve
 | notes | dos próprios registros (edita só as dele) | todas (edita só as dele) | igual ao supervisor | tudo, exclui |
 | audit_log | só dos próprios registros | tudo | tudo | tudo |
 | pipeline_stages, lead_sources, company_settings | lê | lê | lê e grava | lê e grava |
-| members | lê | lê | edita vendedor e supervisor | edita todos, exclui |
+| members | lê | lê | edita vendedor e supervisor | edita todos; exclui só por `delete_member` |
 
 - **Transferência**: só supervisor ou acima (`42501`, `transfer_not_allowed`). **Todas** as tarefas em aberto do negócio vão para o novo responsável (migration 013), também ao sair de "sem responsável". Se o negócio ficar sem responsável, as tarefas em aberto ficam sem responsável e só supervisor ou acima as vê. Concluídas não mudam.
 - **Documento repetido**: se o CPF/CNPJ é de um cliente que o vendedor não enxerga, o erro é genérico (`23505`, `duplicate_document`), sem dados do outro cadastro.
@@ -138,6 +140,7 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261214200000_crm_pipelines.sql` | Fase 08a: vários funis (`crm.pipelines`), ligação entre cards, funções de administração e de envio, relatórios por funil. Aplicada só no dev. Atenção: o código de antes da 08a, ligado a este banco, mistura as colunas dos cinco funis. Precisa estar no banco antes de publicar o app |
 | `20261214230000_crm_funis_qa_fixes.sql` | Fase 08c.1 (020): índice que impede o mesmo card duas vezes no mesmo funil de destino, travas contra pedidos simultâneos em colunas e nome de coluna sem espaços nas pontas. Aplicada só no dev |
 | `20261215090000_crm_card_unico.sql` | Fase 08.1a (021): card único em vários funis (passagens, papéis, sequência, linha do tempo), visibilidade por papel, conversão das cópias em passagens, funis Financeiro e Pós-venda. Aplicada só no dev. **Não publicar em produção antes das telas da 08.1b** |
+| `20261216090000_crm_excluir_membro.sql` | 022: excluir membro de vez, "Membro excluído" no diretório, `home_pipeline`/`card_is_in` só para quem vê o card. Único trecho que escreve fora do schema crm: apaga de `auth.users` o login criado pelo CRM |
 
 Estado no `lion-crm-dev`: migrations 001–021 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 020 em 13 e 14/12/2026, pelo SQL Editor; 021 em 14/12/2026 pela API do Supabase, em 4 partes: `crm_card_unico_1_estrutura` a `_4_fecha_consulta_interna`). Produção: nenhuma.
 

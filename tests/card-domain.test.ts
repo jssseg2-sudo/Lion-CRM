@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultResponsible, filterTimeline, otherFunnelsLabel, responsibleOf } from "../src/modules/sales-pipeline/domain/card.ts";
+import { canMoveCard, defaultResponsible, filterTimeline, otherFunnelsLabel, responsibleOf } from "../src/modules/sales-pipeline/domain/card.ts";
 import { funnelErrorMessage } from "../src/modules/sales-pipeline/domain/funnels.ts";
 import type { TimelineItem } from "../src/modules/sales-pipeline/types.ts";
 
@@ -10,6 +10,15 @@ test("responsável é o do funil na tela, mesmo que vazio", () => {
   assert.equal(responsibleOf({ owner_id: "ana", responsible_id: "beto" }), "beto");
   assert.equal(responsibleOf({ owner_id: "ana", responsible_id: null }), null);
   assert.equal(responsibleOf({ owner_id: "ana" }), "ana");
+});
+
+test("mover: só o responsável pelo card neste funil ou a gestão, mesma regra do banco", () => {
+  const card = { owner_id: "ana", responsible_id: "beto" };
+  assert.equal(canMoveCard(card, "beto", false), true);
+  assert.equal(canMoveCard(card, "ana", false), false, "dono sem ser o responsável não move");
+  assert.equal(canMoveCard(card, "ana", true), true);
+  assert.equal(canMoveCard({ owner_id: "ana", responsible_id: null }, "ana", false), false);
+  assert.equal(canMoveCard({ owner_id: "ana", responsible_id: null }, undefined, false), false);
 });
 
 test("selo dos outros funis: nomes até dois, depois a contagem", () => {

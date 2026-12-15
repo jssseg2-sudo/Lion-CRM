@@ -11,7 +11,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, listMembers, strongPassword, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, listMembers, strongPassword, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { abrirResumo } from "./funil-tela.ts";
 
 const env = process.env;
@@ -151,9 +151,9 @@ after(async () => {
     }
   }
   const uiAccounts = (await listMembers(admin)).data
-    .filter((m) => m.is_active && String(m.email).startsWith("e2e-f051-qa-ui-"))
+    .filter((m) => String(m.email).startsWith("e2e-f051-qa-ui-"))
     .map((m) => m.user_id as string);
-  await deactivate(admin, [manager.id, supervisor.id, sellerB.id, ...uiAccounts]);
+  await excluir(admin, [manager.id, supervisor.id, sellerB.id, ...uiAccounts]);
   await browser?.close();
 });
 
@@ -310,6 +310,8 @@ test("gerente: não mexe em admin/gerente pela tela; edita, desativa e reativa v
 
   await page.getByRole("button", { name: `Desativar ${NAME}` }).click();
   await dialog(page, "Desativar membro").getByRole("button", { name: "Desativar", exact: true }).click();
+  // Inativo some da lista até marcar "Mostrar inativos".
+  await page.getByRole("checkbox", { name: /^Mostrar inativos/ }).check();
   await row(page, NAME).getByText("Inativo").waitFor();
   await seller.reload();
   await seller.getByText("Sem acesso comercial").first().waitFor();

@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { abrirResumo, botaoFunil, escolherFunil } from "./funil-tela.ts";
 
 const env = process.env;
@@ -119,7 +119,7 @@ after(async () => {
   // Sobra só se o teste parou no meio.
   const funnels = (await crm(admin).from("pipelines").select("id").eq("company_id", A).like("name", `%${RUN}%`)).data as Row[] | null;
   for (const { id } of funnels ?? []) await crm(admin).rpc("delete_pipeline", { p_pipeline_id: id });
-  await deactivate(admin, [seller, manager].filter(Boolean).map((a) => a.id));
+  await excluir(admin, [seller, manager].filter(Boolean).map((a) => a.id));
 });
 
 const adminUser = (): Who => ({ email: env.E2E_ADMIN_EMAIL!, password: env.E2E_ADMIN_PASSWORD! });

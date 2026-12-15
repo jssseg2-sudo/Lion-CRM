@@ -9,6 +9,11 @@ export function responsibleOf(o: Pick<Opportunity, "owner_id" | "responsible_id"
   return o.responsible_id === undefined ? o.owner_id : o.responsible_id;
 }
 
+/** A mesma regra do banco: quem cuida do card neste funil, ou a gestão (vê tudo). Ser dono não basta. */
+export function canMoveCard(o: Pick<Opportunity, "owner_id" | "responsible_id">, userId: string | undefined, seesAll: boolean) {
+  return seesAll || (Boolean(userId) && responsibleOf(o) === userId);
+}
+
 /** Selo discreto do quadro: em que outros funis o card também está. */
 export function otherFunnelsLabel(ids: readonly string[] | undefined, pipelines: readonly Pick<Pipeline, "id" | "name">[]) {
   const names = pipelines.filter((p) => ids?.includes(p.id)).map((p) => p.name);

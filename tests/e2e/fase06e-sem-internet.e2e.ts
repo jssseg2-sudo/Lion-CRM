@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import {
-  account, adminA, COMPANY_A as A, crm, deactivate, listMembers, provisionTemp, signIn, strongPassword, URL_,
+  account, adminA, COMPANY_A as A, crm, excluir, listMembers, provisionTemp, signIn, strongPassword, URL_,
   type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
@@ -71,7 +71,7 @@ after(async () => {
   const ids = [manager?.id, target?.id, pending?.userId].filter(Boolean) as string[];
   const ghost = (await listMembers(admin)).data.find((m) => m.email === GHOST_EMAIL);
   if (ghost) ids.push(ghost.user_id as string);
-  await deactivate(admin, ids);
+  await excluir(admin, ids);
 });
 
 async function open(who: { email: string; password: string }, path: string): Promise<Page> {

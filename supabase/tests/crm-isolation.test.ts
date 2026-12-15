@@ -113,8 +113,12 @@ describe("8. nenhuma estrutura do Lion-systems foi alterada", () => {
     const forbidden = /\b(alter|drop|create|comment\s+on)\s+(table|view|function|trigger|policy|index|column)\s+(if\s+(not\s+)?exists\s+)?(public|auth|storage)\./i;
     const onForbidden = /\bon\s+(public|auth|storage)\.\w+\s+(for|using|to)\b/i;
     for (const file of crmMigrationFiles()) {
-      // Exceção única: as políticas de escrita do bucket da logo (migration 023).
-      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "").replace(LOGO_POLICY, "");
+      // Duas exceções, ambas pedidas e conferidas:
+      // - 022 ("excluir membro de vez"): apagar o login que o próprio CRM criou. É dado, não estrutura.
+      // - 023 (Configurações): as políticas de escrita do bucket da logo.
+      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "")
+        .replace("DELETE FROM auth.users WHERE id = v_user;", "")
+        .replace(LOGO_POLICY, "");
       assert.doesNotMatch(sql, forbidden, file);
       assert.doesNotMatch(sql, onForbidden, file);
       assert.doesNotMatch(sql, /\b(insert\s+into|update|delete\s+from)\s+(public|auth)\./i, file);

@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import {
-  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, listMembers, mk, provisionTemp, signIn, URL_,
+  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, excluir, listMembers, mk, provisionTemp, signIn, URL_,
   type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
@@ -307,7 +307,7 @@ after(async () => {
   await crm(admin).from("activities").delete().eq("company_id", A).like("title", `%${RUN}%`);
   await crm(admin).from("opportunities").update({ archived_at: now }).eq("company_id", A).like("title", `%${RUN}%`);
   await crm(admin).from("clients").update({ archived_at: now }).eq("company_id", A).like("name", `%${RUN}%`);
-  await deactivate(admin, [manager?.id, supervisor?.id, v1?.id, v2?.id, off?.id, pendingId].filter(Boolean) as string[]);
+  await excluir(admin, [manager?.id, supervisor?.id, v1?.id, v2?.id, off?.id, pendingId].filter(Boolean) as string[]);
 });
 
 describe("números contra a conta de conferência", () => {

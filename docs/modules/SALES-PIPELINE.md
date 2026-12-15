@@ -200,7 +200,7 @@ Erros (`PipelineError.hint`): `not_responsible`, `transfer_not_allowed`, `stage_
 - **Responsáveis:** o vendedor do card e os demais papéis. Só a gestão atribui; os outros veem os papéis preenchidos.
 - **Linha do tempo:** atividades, notas e movimentações de todos os funis, com filtro por tipo e por funil. Substitui as abas "Observações" e "Histórico". Alterações de campos e troca de responsável continuam no `audit_log`, mas não entram nela.
 - **De qual funil é o registro:** nota ou atividade grava o funil por onde o card está aberto.
-- **Botões por cargo:** "Mover etapa" para quem cuida do card naquele funil ou a gestão; "Editar informações" e "Arquivar" para o dono ou a gestão; "Enviar para outro funil" para o dono, um responsável de funil ou a gestão.
+- **Botões por cargo:** "Mover etapa", "Mover para" (menu do card) e arrastar para quem cuida do card naquele funil ou a gestão (`canMoveCard`); "Editar informações" e "Arquivar" para o dono ou a gestão; "Enviar para outro funil" para o dono, um responsável de funil ou a gestão.
 - **Configuração (admin),** em "Funis e colunas": abas "Funis" (com "Papel do setor"), "Sequência" e "Papéis do card".
 
 ## Histórico de alterações

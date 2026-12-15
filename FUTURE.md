@@ -28,6 +28,7 @@ O Kanban, a movimentação com histórico, filtros, busca, indicadores e o motiv
 | Dashboard comercial com filtros | reports | Indicadores reais | Funil, clientes, atividades | Views/RPCs agregadas no schema crm | P2 | feito na branch (Fase 07b), aguarda QA |
 | Exportação CSV e relatórios semanais/mensais | reports | Controle comercial | Dashboard | Geração no cliente a partir de consultas reais | P2 | feito na branch (Fase 07b), aguarda QA |
 | N2: travar a linha em `update_member` e `set_member_active` (`FOR UPDATE`) | members | Evitar que dois admins sobrescrevam um ao outro ao mesmo tempo | Fase 05.1 | Ajuste nas funções do banco | P3 | planejado |
+| Passar também os clientes sem negócio ao excluir um membro | members / clients | Hoje o cliente que ele cadastrou sem negócio fica visível só para supervisor para cima | Excluir membro (022) | Coluna de responsável no cliente | P3 | em análise |
 | Matriz de permissões | members | Regras finas de acesso | Fase 08 | Evolução de `crm.members` (os 4 cargos fixos entraram na Fase 05.1) | P3 | planejado |
 
 ## Módulos futuros (somente planejamento)

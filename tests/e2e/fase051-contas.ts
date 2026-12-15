@@ -4,7 +4,8 @@
  * Cria (ou reaproveita) contas "e2e-f051-qa-*" pela própria função crm-members,
  * como o administrador faria, e faz o primeiro acesso (troca da senha
  * provisória). As senhas só existem na memória do processo: nada é gravado nem
- * impresso. Ao final, quem usou deve chamar deactivate().
+ * impresso. Ao final, quem usou deve chamar excluir(), para as contas não se
+ * acumularem no banco de dev.
  *
  * Nunca usa service_role e recusa rodar fora do projeto de dev.
  */
@@ -99,6 +100,21 @@ export async function account(admin: Session, key: string, name: string, role: R
 export async function deactivate(admin: Session, userIds: string[]) {
   for (const id of userIds) {
     const r = await crm(admin).rpc("set_member_active", { p_company_id: COMPANY_A, p_user_id: id, p_is_active: false });
+    assert.equal(r.error, null, r.error?.message);
+  }
+}
+
+/**
+ * Exclui de vez as contas de QA criadas pelo teste (o que era delas passa para
+ * o admin). Use no fim; para testar a desativação em si, use deactivate().
+ */
+export async function excluir(admin: Session, userIds: string[]) {
+  const members = (await listMembers(admin)).data;
+  for (const id of userIds) {
+    const m = members.find((x) => x.user_id === id);
+    if (!m) continue; // já foi excluída
+    assert.ok(String(m.email).endsWith("@example.com"), "excluir() é só para contas de teste");
+    const r = await crm(admin).rpc("delete_member", { p_member_id: m.member_id, p_transfer_to_user_id: admin.id });
     assert.equal(r.error, null, r.error?.message);
   }
 }

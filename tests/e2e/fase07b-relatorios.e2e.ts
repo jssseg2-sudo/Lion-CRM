@@ -12,7 +12,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
 import { fortalezaDay } from "../../src/modules/calendar/domain/calendar.ts";
 import { reportPeriod } from "../../src/modules/reports/domain/report.ts";
@@ -87,7 +87,7 @@ after(async () => {
   for (const [table, col] of [["opportunities", "title"], ["clients", "name"]] as const) {
     await crm(admin).from(table).update({ archived_at: now }).eq("company_id", A).like(col, `%${RUN}%`);
   }
-  await deactivate(admin, [manager, seller].filter(Boolean).map((a) => a.id));
+  await excluir(admin, [manager, seller].filter(Boolean).map((a) => a.id));
 });
 
 async function withPage(who: Account, device: "celular" | "computador", run: (page: Page) => Promise<void>) {

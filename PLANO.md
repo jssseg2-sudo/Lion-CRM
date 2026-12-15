@@ -699,7 +699,7 @@ Detalhes do modelo atual para o José revisar:
   - Os achados baixos 1 e 2 da 08.1a foram resolvidos na tela: a nota sai com o funil certo e o Calendário mostra o funil.
   - Merge na `main` (1e72fac e ae3dfab), GitHub e **site de teste em 14/12**. Conferido: páginas 200, `.htaccess` 403, JS igual ao build, 0 referência à produção.
   - **Médio (decisão do José):** sem a antiga aba Histórico, nenhuma tela mostra quem mudou valor, campos, vendedor, responsável ou papel; isso só fica no `audit_log`. Se o José quiser ver na tela, o Backend inclui esses eventos no `card_timeline`.
-  - **Baixo:** o menu do card (e talvez o arrastar) oferece "Mover para" a quem não é responsável da passagem. O banco recusa e a tela explica; o certo é esconder a opção.
+  - **Baixo:** o menu do card (e talvez o arrastar) oferece "Mover para" a quem não é responsável da passagem. O banco recusa e a tela explica; o certo é esconder a opção. ✅ Corrigido em fa3b3dc: o QA aprovou, o merge entrou na main 7fb9f32 e foi publicado no site de teste em 14/12.
   - Ficam para a bateria completa: fase06f-qa (modo avião e pendurado), calendario-fase06 inteiro, e o arrastar por quem não é responsável.
 - Depois volta a 08d/08e (outras seções de Configurações).
 - **Custo:** nenhum serviço novo.
@@ -724,6 +724,7 @@ Detalhes do modelo atual para o José revisar:
   - **Backend:** migration 022, só no dev; a 08d passa para a 023. Função de excluir com transferência e testes de RLS e de "último admin". Faxina das contas `[E2E]` no dev, e os testes passam a apagar o que criam.
   - **Frontend:** botão "Excluir" no membro, com confirmação e escolha de quem recebe, e o filtro "Mostrar inativos".
   - **QA:** conferência rápida.
+- ✅ **Concluída (15/12/2026):** QA aprovou (451/451, e2e 51/51, sem achado de segurança; baixo: a transferência de dono não grava `audit_log`, fica para a bateria completa). Merge na `main` em 547bc84 (migration 022 já no dev), npm test 452/452, lint e build ok, enviada ao GitHub e **publicada no site de teste** em 15/12 às 02h. Conferido: `/`, `/entrar`, `/redefinir-senha`, `/membros` 200, `/.htaccess` 403, JS igual ao build, 0 referência à produção.
 
 ### Menu de Configurações completo (pedido do José, 14/12/2026): APROVADO pelo José em 14/12/2026
 
@@ -907,3 +908,4 @@ Detalhes do modelo atual para o José revisar:
 | 2026-12-14 | 08c: **QA APROVOU** (bae2f8c), com 1 médio (card duplicado ao reenviar para outro funil) e 6 baixos. Correções 08c.1 antes do merge: Backend primeiro (migration 020: M1, B1, B2, B5), depois Frontend (M1 na tela, B3, B4, B6), depois reteste. |
 | 2026-12-14 | 08c.1: QA aprovou na conferência rápida. **Merge da Fase 08 na `main` (704624f)**, enviado ao GitHub e **publicado no site de teste** sem pedir antes (regra nova do José). Conferido: 406/406, lint e build ok; páginas 200, `.htaccess` 403, os 5 JS iguais ao build, sem referência à produção. |
 | 2026-12-14 | Time novo, a pedido do José: **Analista de Negócios** e **Analista de Tecnologias**, para o projeto inteiro (sem código; entregam ao Arquiteto). Primeiras tarefas: mapa de negócio e sugestões para as 13 perguntas do WhatsApp; inventário técnico e parecer de cópia MIT do DeskcommCRM. |
+| 2026-12-15 | Rotina da madrugada: "Excluir membro de vez" (022 + tela) aprovado pelo QA, merge na `main` (547bc84), npm test 452/452, lint e build ok, publicado no site de teste e conferido. 08d: migration 023 aplicada no dev pelo Backend (test:remote 53/53, commit 85da842); tela da 08d com o Frontend, que traz a `main` para a branch antes de entregar. Depois: QA rápido da 08d e bateria completa autorizada pelo José para esta noite. |
