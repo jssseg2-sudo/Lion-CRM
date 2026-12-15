@@ -694,6 +694,27 @@ Detalhes do modelo atual para o José revisar:
 - Depois volta a 08d/08e (outras seções de Configurações).
 - **Custo:** nenhum serviço novo.
 
+### Excluir membro de vez (pedido do José, 14/12/2026)
+
+- **Pedido:** a aba Membros tinha 87 inativos e nenhum podia ser excluído. Conferido no dev: **os 87 são contas de teste automático** (`[E2E]`, e-mail `example.com`), nenhuma pessoa real.
+- **Decisão do José (14/12, muda a regra de 12/12 "excluir = desativar"):** qualquer membro pode ser **excluído de vez**. O que estava com ele passa para outro membro, escolhido na hora. No histórico, o nome dele vira "Membro excluído".
+- **Regras:**
+  - Só o administrador exclui.
+  - Não se exclui a si mesmo nem o último administrador ativo.
+  - Antes de excluir, escolher quem recebe (um membro ativo). Passam para essa pessoa:
+    - os negócios de que ele é dono;
+    - as passagens em que é responsável;
+    - os papéis do card;
+    - as atividades ainda não concluídas.
+  - Histórico já feito (atividades concluídas, notas, movimentos de coluna) continua no card, com autor "Membro excluído". Nenhum registro é apagado.
+  - Login: se a conta foi criada pelo CRM (`crm.member_accounts`), apaga o login. Se a pessoa também usa o Lion Systems, **só sai do CRM**, e o login dela continua.
+  - Tudo numa transação só; se algo falhar, nada muda.
+  - A lista de Membros mostra só ativos por padrão, com "Mostrar inativos".
+- **Entregas:**
+  - **Backend:** migration 022, só no dev; a 08d passa para a 023. Função de excluir com transferência e testes de RLS e de "último admin". Faxina das contas `[E2E]` no dev, e os testes passam a apagar o que criam.
+  - **Frontend:** botão "Excluir" no membro, com confirmação e escolha de quem recebe, e o filtro "Mostrar inativos".
+  - **QA:** conferência rápida.
+
 ### Restante da Fase 08
 
 **Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
@@ -717,7 +738,7 @@ Detalhes do modelo atual para o José revisar:
 - o vendedor não altera nada da empresa.
 
 **Entregas, depois da aprovação:**
-- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 022 só no dev (a 018 ficou com a 07d, a 019 com os funis, a 020 com as correções da 08c.1 e a 021 com a 08.1).
+- **08d (Backend):** funções e RLS para editar origens e as regras restantes, migration 023 só no dev (a 022 ficou com "Excluir membro de vez") (a 018 ficou com a 07d, a 019 com os funis, a 020 com as correções da 08c.1 e a 021 com a 08.1).
 - **08e (Frontend):** tela `/configuracoes` com as seções, layout de 360 px e computador.
 - **08f (QA).**
 - **Custo:** nenhum serviço novo.
