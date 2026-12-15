@@ -70,6 +70,8 @@ export type Opportunity = {
   owner_id: string | null;
   title: string;
   project_type: string | null;
+  /** Item da lista de tipos de projeto. */
+  project_type_id?: string | null;
   estimated_value: number | null;
   lead_source_id: string | null;
   expected_close_date: string | null;
@@ -78,6 +80,8 @@ export type Opportunity = {
   won_at: string | null;
   lost_at: string | null;
   lost_reason: string | null;
+  /** Item da lista de motivos de perda. */
+  lost_reason_id?: string | null;
   created_at: string;
   updated_at: string;
   archived_at: string | null;

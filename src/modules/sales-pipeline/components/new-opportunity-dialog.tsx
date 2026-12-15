@@ -7,6 +7,7 @@ import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
 import { DATE_MAX, DATE_MIN, dateFieldError } from "@/lib/datetime";
 import { seesAllRecords } from "@/modules/members";
+import { useListItems } from "@/modules/settings/hooks/use-settings";
 import { formatPhone, validateNewOpportunity } from "../domain/pipeline";
 import { memberName } from "../domain/labels";
 import { useClientSearch, useCreateOpportunity } from "../hooks/use-pipeline";
@@ -14,12 +15,12 @@ import type { ClientMatch, DirectoryMember, LeadSource, PipelineStage } from "..
 
 type Form = {
   clientName: string; clientType: "pf" | "pj"; phone: string; whatsapp: string; email: string; city: string; state: string;
-  title: string; projectType: string; value: string; sourceId: string; ownerId: string; stageId: string; expectedClose: string;
+  title: string; projectTypeId: string; projectTypeText: string; value: string; sourceId: string; ownerId: string; stageId: string; expectedClose: string;
 };
 
 const emptyForm = (ownerId: string, stageId: string): Form => ({
   clientName: "", clientType: "pf", phone: "", whatsapp: "", email: "", city: "", state: "CE",
-  title: "", projectType: "", value: "", sourceId: "", ownerId, stageId, expectedClose: "",
+  title: "", projectTypeId: "", projectTypeText: "", value: "", sourceId: "", ownerId, stageId, expectedClose: "",
 });
 
 /**
@@ -45,6 +46,9 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const create = useCreateOpportunity();
   const search = useClientSearch(picked ? "" : form.phone.replace(/\D/g, "").length >= 8 ? form.phone : form.clientName);
+  const projectTypes = useListItems("project_types");
+  const types = (projectTypes.data ?? []).filter((t) => t.is_active);
+  const chosenType = types.find((t) => t.id === form.projectTypeId);
 
   useEffect(() => {
     if (open) { setForm(emptyForm(myId, firstOpen)); setPicked(initialClient); setErrors({}); }
@@ -60,8 +64,16 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
     });
     const whatsappDigits = form.whatsapp.replace(/\D/g, "");
     if (!picked && whatsappDigits && (whatsappDigits.length < 10 || whatsappDigits.length > 13)) errs.phone = errs.phone ?? "WhatsApp com DDD: 10 ou 11 dígitos.";
+    const projectError = chosenType?.is_other && form.projectTypeText.trim().length < 2 ? "Descreva o tipo de projeto." : undefined;
     const invalidClose = form.expectedClose ? dateFieldError(form.expectedClose) : null;
-    if (Object.keys(errs).length || invalidClose) return setErrors({ ...errs, expectedClose: invalidClose ?? undefined });
+    if (Object.keys(errs).length || invalidClose || projectError) {
+      return setErrors({ ...errs, projectTypeText: projectError, expectedClose: invalidClose ?? undefined });
+    }
+
+    // Item da lista normal: o banco grava o nome no texto espelho. "Outro": vai o texto digitado.
+    const projectType = chosenType
+      ? (chosenType.is_other ? form.projectTypeText.trim() || null : chosenType.name)
+      : (types.length === 0 ? form.projectTypeText.trim() || null : null);
 
     await create.mutateAsync({
       clientId: picked?.id ?? null,
@@ -70,7 +82,7 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
         email: form.email.trim() || null, city: form.city.trim() || null, state: values.state || null, lead_source_id: form.sourceId || null,
       },
       opportunity: {
-        title: values.title, project_type: form.projectType.trim() || null, estimated_value: values.value,
+        title: values.title, project_type: projectType, project_type_id: chosenType?.id ?? null, estimated_value: values.value,
         lead_source_id: form.sourceId || null, owner_id: (seesAll ? form.ownerId : user?.id) || null, stage_id: form.stageId || null,
         pipeline_id: stages.find((s) => s.id === form.stageId)?.pipeline_id,
         expected_close_date: form.expectedClose || null,
@@ -153,9 +165,25 @@ export function NewOpportunityDialog({ open, onOpenChange, stages, sources, memb
           <fieldset className="flex min-w-0 flex-col gap-3">
             <legend className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Oportunidade</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label="Tipo de projeto" htmlFor="no-project">
-                <Input id="no-project" placeholder="Ex.: usina solar, subestação, projeto elétrico" value={form.projectType} onChange={(e) => set("projectType", e.currentTarget.value)} />
+              <FormField label="Tipo de projeto" htmlFor="no-project" error={errors.projectTypeText}>
+                {types.length > 0 ? (
+                  <Select id="no-project" value={form.projectTypeId} aria-invalid={Boolean(errors.projectTypeText)}
+                    onChange={(e) => set("projectTypeId", e.currentTarget.value)}>
+                    <option value="">Não informado</option>
+                    {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </Select>
+                ) : (
+                  <Input id="no-project" placeholder="Ex.: usina solar, subestação, projeto elétrico"
+                    value={form.projectTypeText} onChange={(e) => set("projectTypeText", e.currentTarget.value)} />
+                )}
               </FormField>
+              {chosenType?.is_other ? (
+                <FormField label="Descreva o tipo" htmlFor="no-project-text" error={errors.projectTypeText}>
+                  <Input id="no-project-text" className="max-sm:h-11" value={form.projectTypeText}
+                    aria-invalid={Boolean(errors.projectTypeText)}
+                    onChange={(e) => set("projectTypeText", e.currentTarget.value)} />
+                </FormField>
+              ) : null}
               <FormField label="Título" htmlFor="no-title" error={errors.title} hint={picked ? undefined : "Opcional: sem título, usa o nome do cliente"}>
                 <Input id="no-title" value={form.title} aria-invalid={Boolean(errors.title)} onChange={(e) => set("title", e.currentTarget.value)} />
               </FormField>

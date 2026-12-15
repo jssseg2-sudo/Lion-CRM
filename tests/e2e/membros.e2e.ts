@@ -266,11 +266,18 @@ describe("1. visão do vendedor (somente leitura)", () => {
     await shot("vendedor-lista", page);
   });
 
-  test("/funil/configuracoes: vendedor vê aviso de acesso restrito e nenhum formulário", async () => {
+  test("/funil/configuracoes: vendedor cai em Configurações e não abre as regras", async () => {
     await page.goto(`${BASE}/funil/configuracoes`);
-    await page.getByText("Só gerentes e administradores mudam as regras do funil").waitFor();
+    await page.waitForURL((u) => u.pathname === "/configuracoes/fluxos/regras");
+    await page.getByText("Só gerentes e administradores configuram o funil").waitFor();
     assert.equal(await page.getByRole("button", { name: "Salvar regras" }).count(), 0);
     assert.equal(await page.getByLabel("Dias sem mudar de etapa").count(), 0);
+    // O menu do vendedor só tem Minha conta.
+    await page.goto(`${BASE}/configuracoes`);
+    await page.getByRole("heading", { name: "Configurações", level: 2 }).waitFor();
+    const menu = page.getByRole("navigation", { name: "Seções de Configurações" });
+    assert.equal(await menu.getByRole("link").count(), 1);
+    await menu.getByRole("link", { name: "Minha conta" }).waitFor();
     await shot("vendedor-config-bloqueada", page);
   });
 
@@ -564,7 +571,7 @@ describe("4. regras do funil e cards parados", () => {
     await dialog.getByLabel("Nome completo / Razão social").fill(RUN);
     await dialog.getByLabel("Telefone").fill("(85) 99999-0505");
     await dialog.getByLabel("Cidade").fill("Fortaleza");
-    await dialog.getByLabel("Tipo de projeto").fill("Usina solar 5 kWp (E2E Fase 05)");
+    await dialog.getByLabel("Tipo de projeto").selectOption({ label: "Usina solar 5 kWp (E2E Fase 05)" });
     await dialog.getByRole("button", { name: "Criar oportunidade" }).click();
     await dialog.waitFor({ state: "hidden" });
     const c = card(admin).first();

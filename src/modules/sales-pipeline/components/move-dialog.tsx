@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { FormField, Select, Textarea } from "@/components/ui/field";
+import { useListItems } from "@/modules/settings/hooks/use-settings";
 import { validateLostReason } from "../domain/pipeline";
 import type { Opportunity, PipelineStage } from "../types";
 
@@ -9,7 +10,8 @@ export type MoveRequest = { opp: Opportunity; toStageId: string } | null;
 
 /**
  * Confirma uma movimentação. Para "Venda perdida" o motivo é obrigatório
- * (também exigido pelo banco). Observação opcional fica no histórico.
+ * (também exigido pelo banco) e vem da lista da empresa; o item "Outro" pede
+ * a descrição. Observação opcional fica no histórico.
  */
 export function MoveDialog({ request, stages, pending, sales = true, onCancel, onConfirm }: {
   request: MoveRequest;
@@ -18,16 +20,22 @@ export function MoveDialog({ request, stages, pending, sales = true, onCancel, o
   stages: PipelineStage[];
   pending: boolean;
   onCancel: () => void;
-  onConfirm: (args: { opp: Opportunity; toStageId: string; lostReason: string | null; note: string | null }) => void;
+  onConfirm: (args: {
+    opp: Opportunity; toStageId: string; lostReason: string | null; lostReasonId: string | null; note: string | null;
+  }) => void;
 }) {
   const [toStageId, setToStageId] = useState("");
+  const [reasonId, setReasonId] = useState("");
   const [lostReason, setLostReason] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const reasons = useListItems("loss_reasons");
+  const active = (reasons.data ?? []).filter((r) => r.is_active);
 
   useEffect(() => {
     if (request) {
       setToStageId(request.toStageId);
+      setReasonId("");
       setLostReason("");
       setNote("");
       setError(null);
@@ -38,14 +46,27 @@ export function MoveDialog({ request, stages, pending, sales = true, onCancel, o
   const from = stages.find((s) => s.id === request.opp.stage_id);
   const to = stages.find((s) => s.id === toStageId);
   const isLost = to?.stage_type === "lost";
+  const chosen = active.find((r) => r.id === reasonId);
+  // Lista ainda vazia (empresa sem itens): volta ao texto livre de antes.
+  const freeText = active.length === 0 || chosen?.is_other;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isLost) {
-      const err = validateLostReason(lostReason);
-      if (err) return setError(err);
+      if (active.length > 0 && !chosen) return setError("Informe o motivo da perda.");
+      if (freeText) {
+        const err = validateLostReason(lostReason);
+        if (err) return setError(err);
+      }
     }
-    onConfirm({ opp: request.opp, toStageId, lostReason: isLost ? lostReason.trim() : null, note: note.trim() || null });
+    const reason = chosen && !chosen.is_other ? chosen.name : lostReason.trim() || null;
+    onConfirm({
+      opp: request.opp,
+      toStageId,
+      lostReason: isLost ? reason : null,
+      lostReasonId: isLost ? chosen?.id ?? null : null,
+      note: note.trim() || null,
+    });
   };
 
   return (
@@ -65,13 +86,24 @@ export function MoveDialog({ request, stages, pending, sales = true, onCancel, o
             </Select>
           </FormField>
 
-          {isLost ? (
-            <FormField label="Motivo da perda (obrigatório)" htmlFor="move-lost" error={error}>
+          {isLost && active.length > 0 ? (
+            <FormField label="Motivo da perda (obrigatório)" htmlFor="move-reason" hint="Escolha “Outro” para escrever o motivo.">
+              <Select id="move-reason" value={reasonId} onChange={(e) => { setReasonId(e.currentTarget.value); setError(null); }}>
+                <option value="">Escolha o motivo</option>
+                {active.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </Select>
+            </FormField>
+          ) : null}
+
+          {isLost && freeText ? (
+            <FormField label={chosen?.is_other ? "Descreva o motivo (obrigatório)" : "Motivo da perda (obrigatório)"} htmlFor="move-lost" error={error}>
               <Textarea id="move-lost" required minLength={3} maxLength={1000} autoFocus aria-invalid={Boolean(error)}
                 placeholder="Ex.: preço acima do orçamento, fechou com concorrente, desistiu da obra…"
                 value={lostReason} onChange={(e) => { setLostReason(e.currentTarget.value); setError(null); }} />
             </FormField>
           ) : null}
+
+          {isLost && !freeText && error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
 
           <FormField label="Observação (opcional)" htmlFor="move-note" hint="Fica registrada nas observações da oportunidade.">
             <Textarea id="move-note" maxLength={10000} value={note} onChange={(e) => setNote(e.currentTarget.value)} className="min-h-20" />

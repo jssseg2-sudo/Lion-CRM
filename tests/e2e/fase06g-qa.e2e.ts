@@ -145,7 +145,7 @@ describe("G1: Nova oportunidade com nome de 80+ caracteres", () => {
         await d.getByRole("button", { name: "Trocar" }).waitFor();
         await fits(page, d, `${id}-funil-escolhido`);
         const title = `[E2E] Criada ${RUN} ${id}`;
-        await d.locator("#no-project").fill("Usina solar 10 kWp");
+        await d.locator("#no-project").selectOption({ label: "Usina solar 10 kWp" });
         await d.locator("#no-title").fill(title);
         await d.getByRole("button", { name: "Criar oportunidade" }).click();
         await d.waitFor({ state: "detached" });

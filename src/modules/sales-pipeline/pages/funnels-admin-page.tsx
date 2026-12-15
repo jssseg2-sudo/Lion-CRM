@@ -7,11 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField, Input } from "@/components/ui/field";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useCompany } from "@/core/auth/company-context";
 import { cn } from "@/lib/utils";
 import { canConfigureFunnel } from "@/modules/members";
-import { CardRoleTypes, SectorRole, SequenceRules } from "../components/card-settings";
+import { SectorRole } from "../components/card-settings";
 import { FunnelColumns } from "../components/funnel-columns";
 import { ConfirmDialog, NameDialog } from "../components/funnel-dialogs";
 import { PipelinePicker } from "../components/pipeline-picker";
@@ -24,8 +23,12 @@ import {
 } from "../services/pipelines-service";
 import type { Pipeline } from "../types";
 
-/** "Funis e colunas": o administrador monta os funis; o gerente só ajusta os dias para "parada". */
-export function FunnelsAdminPage() {
+/**
+ * "Funis e colunas": o administrador monta os funis; o gerente só ajusta os
+ * dias para "parada". A aba "Sequência" e os "Papéis do card" ficam ao lado,
+ * na tela Fluxos do funil (Configurações).
+ */
+export function FunnelsTab() {
   const { current } = useCompany();
   const role = current.commercial_role;
   const back = (
@@ -182,18 +185,7 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
       <div className="flex max-w-2xl flex-col gap-4">
         <StaleNotice />
         {header}
-        {isAdmin ? (
-          <Tabs defaultValue="funnels">
-            <TabsList>
-              <TabsTab value="funnels">Funis</TabsTab>
-              <TabsTab value="sequence">Sequência</TabsTab>
-              <TabsTab value="roles">Papéis do card</TabsTab>
-            </TabsList>
-            <TabsPanel value="funnels">{funnelSettings}</TabsPanel>
-            <TabsPanel value="sequence"><SequenceRules pipelines={pipelines} /></TabsPanel>
-            <TabsPanel value="roles"><CardRoleTypes companyId={companyId} /></TabsPanel>
-          </Tabs>
-        ) : funnelSettings}
+        {funnelSettings}
       </div>
     </StaleData>
   );

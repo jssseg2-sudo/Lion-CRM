@@ -73,7 +73,7 @@ export function MembersPage() {
         {canConfigureFunnel(current.commercial_role) ? (
           <p className="text-sm text-muted-foreground">
             Ajustes do funil (dias para “parada” e propostas pendentes) ficam em{" "}
-            <Link to="/funil/configuracoes" className="font-medium text-primary underline-offset-4 hover:underline dark:text-accent">Regras do funil</Link>.
+            <Link to="/configuracoes/fluxos/regras" className="font-medium text-primary underline-offset-4 hover:underline dark:text-accent">Regras do funil</Link>.
           </p>
         ) : null}
         {summary.noAccess > 0 && canManage ? (

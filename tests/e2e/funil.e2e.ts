@@ -92,7 +92,7 @@ test("cria oportunidade com cliente novo e ela aparece em Lead recebido", async 
   await dialog.getByLabel("Nome completo / Razão social").fill(RUN);
   await dialog.getByLabel("Telefone").fill("(85) 99999-0001");
   await dialog.getByLabel("Cidade").fill("Fortaleza");
-  await dialog.getByLabel("Tipo de projeto").fill("Usina solar 10 kWp");
+  await dialog.getByLabel("Tipo de projeto").selectOption({ label: "Usina solar 10 kWp" });
   await dialog.getByLabel("Valor estimado (R$)").fill("45.000,50");
   await shot("01-nova-oportunidade");
   await dialog.getByRole("button", { name: "Criar oportunidade" }).click();
@@ -152,7 +152,8 @@ test("Venda perdida exige motivo e mostra o motivo no card", async () => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Confirmar perda" }).click();
   await dialog.getByText("Informe o motivo da perda").waitFor();
-  await dialog.getByLabel("Motivo da perda (obrigatório)").fill("Preço acima do orçamento (teste E2E)");
+  await dialog.getByLabel("Motivo da perda (obrigatório)").selectOption({ label: "Outro" });
+  await dialog.getByLabel("Descreva o motivo (obrigatório)").fill("Preço acima do orçamento (teste E2E)");
   await shot("05-motivo-perda");
   await dialog.getByRole("button", { name: "Confirmar perda" }).click();
   await dialog.waitFor({ state: "hidden" });

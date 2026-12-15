@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 test("barra lateral na ordem aprovada", () => {
   assert.deepEqual(NAV_MODULES.map((m) => m.label),
-    ["Visão geral", "Funil", "Clientes", "Calendário", "Membros", "Relatórios"]);
+    ["Visão geral", "Funil", "Clientes", "Calendário", "Membros", "Relatórios", "Configurações"]);
 });
 
 test("rotas únicas e documentação existente para cada módulo", () => {
@@ -16,13 +16,11 @@ test("rotas únicas e documentação existente para cada módulo", () => {
   for (const m of NAV_MODULES) assert.ok(existsSync(root + m.doc), `${m.id}: falta ${m.doc}`);
 });
 
-test("funil, clientes, membros, calendário (Fase 06) e relatórios (Fase 07) disponíveis; os demais seguem planejados", () => {
-  assert.equal(NAV_MODULES.find((m) => m.id === "sales-pipeline")?.status, "available");
-  assert.equal(NAV_MODULES.find((m) => m.id === "clients")?.status, "available");
-  assert.equal(NAV_MODULES.find((m) => m.id === "members")?.status, "available");
-  assert.equal(NAV_MODULES.find((m) => m.id === "calendar")?.status, "available");
-  assert.equal(NAV_MODULES.find((m) => m.id === "reports")?.status, "available");
-  for (const m of NAV_MODULES.filter((x) => !["overview", "sales-pipeline", "clients", "members", "calendar", "reports"].includes(x.id))) assert.equal(m.status, "planned", m.id);
+test("funil, clientes, membros, calendário, relatórios e configurações disponíveis; os demais seguem planejados", () => {
+  for (const id of ["sales-pipeline", "clients", "members", "calendar", "reports", "settings"]) {
+    assert.equal(NAV_MODULES.find((m) => m.id === id)?.status, "available", id);
+  }
+  for (const m of NAV_MODULES.filter((x) => !["overview", "sales-pipeline", "clients", "members", "calendar", "reports", "settings"].includes(x.id))) assert.equal(m.status, "planned", m.id);
 });
 
 test("moduleForPath", () => {
@@ -31,6 +29,8 @@ test("moduleForPath", () => {
   assert.equal(moduleForPath("/clientes/123")?.id, "clients");
   assert.equal(moduleForPath("/membros")?.id, "members");
   assert.equal(moduleForPath("/calendario")?.id, "calendar");
-  assert.equal(moduleForPath("/funil/configuracoes")?.id, "sales-pipeline");
+  assert.equal(moduleForPath("/configuracoes/minha-conta")?.id, "settings");
+  assert.equal(moduleForPath("/configuracoes/empresa")?.id, "settings");
+  assert.equal(moduleForPath("/configuracoes/fluxos/regras")?.id, "settings");
   assert.equal(moduleForPath("/inexistente"), undefined);
 });
