@@ -13,7 +13,7 @@ import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
 import { DATE_MAX, DATE_MIN, dateFieldError, formatDateTime, formatDay } from "@/lib/datetime";
 import { roleLabel, seesAllRecords } from "@/modules/members";
-import { responsibleOf } from "../domain/card";
+import { canMoveCard } from "../domain/card";
 import { STAGE_TONE, memberName } from "../domain/labels";
 import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, parseBRL, telHref, type PipelineRules } from "../domain/pipeline";
 import { useCardPassages } from "../hooks/use-card";
@@ -58,7 +58,7 @@ function SheetInner({ opp, ctx, onMove, onClose }: { opp: Opportunity; ctx: Ctx;
   const passages = useCardPassages(opp.id);
   // O banco decide; aqui só se esconde o botão que ele recusaria.
   const ownsCard = manages || opp.owner_id === user?.id;
-  const canMove = manages || responsibleOf(opp) === user?.id;
+  const canMove = canMoveCard(opp, user?.id, manages);
   const canSendCard = ownsCard || Boolean(passages.data?.some((p) => p.responsible_id === user?.id));
   const inFunnels = passages.data?.length ?? 1;
   const [confirmArchive, setConfirmArchive] = useState(false);

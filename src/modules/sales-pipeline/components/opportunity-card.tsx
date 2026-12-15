@@ -21,6 +21,8 @@ export type CardContext = {
   rules: PipelineRules;
   onOpen: (o: Opportunity) => void;
   onMoveRequest: (o: Opportunity, toStageId: string) => void;
+  /** Sem permissão não há "Mover para" nem arraste (o banco recusaria). */
+  canMove: (o: Opportunity) => boolean;
 };
 
 const shortDate = (iso: string) => formatDateTime(iso, { dateStyle: "short", timeStyle: undefined });
@@ -128,17 +130,22 @@ function CardMenu({ opp, ctx }: { opp: Opportunity; ctx: CardContext }) {
       {/* Eventos do menu (em portal) não podem subir até o card e abrir os detalhes. */}
       <MenuContent onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
         <MenuItem onClick={() => ctx.onOpen(opp)}>Abrir detalhes</MenuItem>
-        <MenuLabel className="flex items-center gap-1.5"><ArrowRightLeft className="size-3.5" aria-hidden /> Mover para</MenuLabel>
-        {ctx.stages.filter((s) => s.id !== opp.stage_id).map((s) => (
-          <MenuItem key={s.id} onClick={() => ctx.onMoveRequest(opp, s.id)}>{s.name}</MenuItem>
-        ))}
+        {ctx.canMove(opp) ? (
+          <>
+            <MenuLabel className="flex items-center gap-1.5"><ArrowRightLeft className="size-3.5" aria-hidden /> Mover para</MenuLabel>
+            {ctx.stages.filter((s) => s.id !== opp.stage_id).map((s) => (
+              <MenuItem key={s.id} onClick={() => ctx.onMoveRequest(opp, s.id)}>{s.name}</MenuItem>
+            ))}
+          </>
+        ) : null}
       </MenuContent>
     </Menu>
   );
 }
 
 export function DraggableOpportunityCard({ opp, ctx }: { opp: Opportunity; ctx: CardContext }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: opp.id, data: { stageId: opp.stage_id } });
+  const movable = ctx.canMove(opp);
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: opp.id, data: { stageId: opp.stage_id }, disabled: !movable });
   const openOnEnter = (e: KeyboardEvent) => {
     if (e.key === "Enter") ctx.onOpen(opp);
   };
@@ -149,11 +156,14 @@ export function DraggableOpportunityCard({ opp, ctx }: { opp: Opportunity; ctx: 
       {...listeners}
       onKeyDown={(e) => { listeners?.onKeyDown?.(e); openOnEnter(e); }}
       onClick={() => ctx.onOpen(opp)}
-      aria-roledescription="card arrastável"
-      aria-describedby="kanban-instrucoes"
+      // Card travado continua abrindo: não é anunciado como desativado nem como arrastável.
+      aria-disabled={undefined}
+      aria-roledescription={movable ? "card arrastável" : undefined}
+      aria-describedby={movable ? "kanban-instrucoes" : undefined}
       data-testid="opportunity-card"
       data-opportunity-id={opp.id}
-      className="cursor-grab touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      className={cn("touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        movable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
     >
       <OpportunityCardView opp={opp} ctx={ctx} dragging={isDragging} />
     </li>
