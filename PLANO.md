@@ -656,6 +656,9 @@ Detalhes do modelo atual para o José revisar:
   - o menu do usuário fica no rodapé da barra lateral (só o avatar quando recolhida) e no rodapé do menu do celular;
   - os avisos importantes continuam visíveis.
 - **Entrega:** Frontend em `feat/funil-amplo`, a partir da `2c957dd`. Depois, conferência rápida do QA e site de teste. Vem antes da 08.1b, que vai mexer no mesmo kanban.
+- **Ajuste do José (14/12):** seleção do funil, botões, busca, abas e Filtros sobem para o cabeçalho, junto com "Funil" e "Lion Engenharia". O quadro passa a começar em 117 px no 1366×657 (antes 404), 76 no 1920×1080 e 169 no celular de 360.
+- ✅ **QA APROVOU em 14/12** (sem falha de segurança). e2e 79/81: as 2 falhas são da 08.1b. Merge na `main` 5da0217, enviado ao GitHub e **publicado no site de teste em 14/12** (conferido: páginas 200, `.htaccess` 403, JS igual ao build, 0 referência à produção).
+  - Achado baixo, para a 08.1b: para admin e gerente, "Funis e colunas" e "Regras do funil" só aparecem com o Resumo aberto. Precisam de um acesso visível com o Resumo fechado.
 
 ### Fase 08.1: card único em vários funis (pedido do José, 14/12/2026)
 
