@@ -2,7 +2,7 @@
 import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { PGlite } from "@electric-sql/pglite";
-import { applyCrmMigrations, asUser, createBaseDb, errorOf } from "./helpers/db.ts";
+import { applyCrmMigrations, asUser, createBaseDb } from "./helpers/db.ts";
 
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
 const B = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -33,23 +33,9 @@ const count = async (sql: string, params: unknown[] = []) =>
   Number((await one<{ n: number }>(`select count(*)::int as n from (${sql}) x`, params)).n);
 const run = <T = Record<string, unknown>>(user: User, sql: string, params: unknown[] = []) =>
   as(user, () => one<T>(sql, params));
-/** Mensagem e hint do erro ("" quando passou). */
-async function failure(user: User, sql: string, params: unknown[] = []) {
-  try {
-    await run(user, sql, params);
-    return { message: "", hint: "" };
-  } catch (error) {
-    const e = error as { message: string; hint?: string };
-    return { message: e.message, hint: e.hint ?? "" };
-  }
-}
 
 const funnel = async (name: string, company = A) =>
   (await one<{ id: string }>("select id from crm.pipelines where company_id = $1 and name = $2", [company, name])).id;
-const stage = async (funnelName: string, name: string) =>
-  (await one<{ id: string }>(
-    "select s.id from crm.pipeline_stages s join crm.pipelines p on p.id = s.pipeline_id where p.company_id = $1 and p.name = $2 and s.name = $3",
-    [A, funnelName, name])).id;
 const role = async (name: string) =>
   (await one<{ id: string }>("select id from crm.card_role_types where company_id = $1 and name = $2", [A, name])).id;
 
@@ -60,15 +46,6 @@ const newDeal = (user: User, extra: Record<string, unknown> = {}) =>
 const passage = async (dealId: string, funnelName: string) => one<Passage>(
   "select t.* from crm.card_passages t join crm.pipelines p on p.id = t.pipeline_id where t.opportunity_id = $1 and p.name = $2 and t.removed_at is null",
   [dealId, funnelName]);
-const funnelsOf = async (dealId: string) => (await rows<{ name: string }>(
-  "select p.name from crm.card_passages t join crm.pipelines p on p.id = t.pipeline_id where t.opportunity_id = $1 and t.removed_at is null order by p.position",
-  [dealId])).map((r) => r.name);
-/** Move o card de um funil, da etapa atual para a coluna pedida. */
-const move = async (user: User, dealId: string, funnelName: string, to: string, lostReason: string | null = null) =>
-  run(user, "select * from crm.move_opportunity($1, $2, $3, $4)",
-    [dealId, await stage(funnelName, to), (await passage(dealId, funnelName)).stage_id, lostReason]);
-const sees = (user: User, dealId: string) =>
-  as(user, () => count("select 1 from crm.opportunities where id = $1", [dealId]));
 
 before(async () => {
   db = await createBaseDb();
