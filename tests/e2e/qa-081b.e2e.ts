@@ -127,13 +127,10 @@ test("dono não responsável na Instalação não move lá e não vê o botão",
     const onBoard = page.locator('[data-testid="opportunity-card"]', { hasText: TITLE });
     await onBoard.waitFor();
     await onBoard.getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: "Abrir detalhes" }).waitFor();
+    await page.waitForTimeout(300);
     const items = await page.getByRole("menuitem").allInnerTexts();
-    console.log("menu do card para quem não é responsável:", JSON.stringify(items));
-    await page.getByRole("menuitem", { name: "Em andamento" }).click();
-    const confirm = page.getByRole("dialog");
-    if (await confirm.count()) await confirm.getByRole("button", { name: /Mover|Confirmar|Salvar/ }).last().click();
-    await page.getByText("Só quem é responsável pelo card neste funil").first().waitFor();
-    console.log("mover pelo menu: o banco recusou e a tela explicou");
+    assert.deepEqual(items, ["Abrir detalhes"], "o menu oferece mover a quem não é responsável");
   });
 });
 
