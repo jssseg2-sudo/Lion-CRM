@@ -694,6 +694,13 @@ Detalhes do modelo atual para o José revisar:
   - Achados baixos para a 08.1b e a 08d: (1) até a 08.1b, nota ou atividade criada abrindo o card por outro funil é gravada no funil de origem; a 08.1b deve mandar o `pipeline_id` do quadro aberto. (2) `crm.home_pipeline`/`card_is_in` deixam quem tem o UUID de um card saber em que funil ele está (nenhum outro dado); o Backend fecha na 022.
 - **08.1b (Frontend):** ficha com "Onde está" e "Responsáveis", linha do tempo com filtros, kanban por passagem, telas de sequência e papéis em Configurações. 360 px e computador.
 - **08.1c (QA):** conferência rápida do que mudou; o completo fica para a bateria noturna.
+- ✅ **08.1b aprovada pelo QA em 14/12** (5b44f8e), sem falha de segurança.
+  - Testes: npm test 432/432; e2e funil, fase08b, fase08c, fase081b e fase06e 31/31; teste do QA `tests/e2e/qa-081b.e2e.ts` 4/4.
+  - Os achados baixos 1 e 2 da 08.1a foram resolvidos na tela: a nota sai com o funil certo e o Calendário mostra o funil.
+  - Merge na `main` (1e72fac e ae3dfab), GitHub e **site de teste em 14/12**. Conferido: páginas 200, `.htaccess` 403, JS igual ao build, 0 referência à produção.
+  - **Médio (decisão do José):** sem a antiga aba Histórico, nenhuma tela mostra quem mudou valor, campos, vendedor, responsável ou papel; isso só fica no `audit_log`. Se o José quiser ver na tela, o Backend inclui esses eventos no `card_timeline`.
+  - **Baixo:** o menu do card (e talvez o arrastar) oferece "Mover para" a quem não é responsável da passagem. O banco recusa e a tela explica; o certo é esconder a opção.
+  - Ficam para a bateria completa: fase06f-qa (modo avião e pendurado), calendario-fase06 inteiro, e o arrastar por quem não é responsável.
 - Depois volta a 08d/08e (outras seções de Configurações).
 - **Custo:** nenhum serviço novo.
 
