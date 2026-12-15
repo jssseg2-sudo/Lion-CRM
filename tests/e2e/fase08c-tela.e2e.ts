@@ -200,7 +200,7 @@ test("B3 da 07d: o aviso de não confirmado continua ao sair e voltar sem intern
   });
 });
 
-/** A primeira resposta do envio se perde; `blind` também derruba a releitura do "enviado para". */
+/** A primeira resposta do envio se perde; `blind` também derruba a releitura dos funis do card. */
 async function loseSendResponse(page: Page) {
   const state = { lost: false, blind: false };
   await page.route("**/rest/v1/rpc/enviar_para_outro_funil*", async (route) => {
@@ -209,8 +209,7 @@ async function loseSendResponse(page: Page) {
     await route.fetch(); // o banco recebe e grava
     await route.abort(); // a resposta não chega
   });
-  await page.route("**/rest/v1/opportunities*", (route) =>
-    state.blind && route.request().url().includes("origin_opportunity_id=eq.") ? route.abort() : route.continue());
+  await page.route("**/rest/v1/card_passages*", (route) => state.blind ? route.abort() : route.continue());
   return state;
 }
 const sendDialog = async (page: Page) => {
@@ -229,9 +228,9 @@ test("enviar sem resposta: a tela confere que o card chegou e não oferece outro
     await send.getByRole("button", { name: "Enviar card" }).click();
     await page.getByText(SENT).first().waitFor({ timeout: 40_000 });
     await send.waitFor({ state: "detached" });
-    await page.getByRole("list", { name: "Ligações do card" }).getByText("Enviado para").waitFor();
+    await page.getByRole("list", { name: "Funis do card" }).getByText("Instalação", { exact: true }).waitFor();
     const again = await sendDialog(page);
-    await again.getByText("Este card já foi enviado para esse funil.").waitFor();
+    await again.getByText("Este card já está nesse funil.").waitFor();
     assert.ok(await again.getByRole("button", { name: "Enviar card" }).isDisabled());
     assert.equal((await sentTo(id, "Instalação")).length, 1);
   });

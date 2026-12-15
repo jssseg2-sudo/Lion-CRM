@@ -81,7 +81,7 @@ Arquivo `src/modules/calendar/services/calendar-service.ts`. Usa `crm.activities
 
 ## Componentes
 
-`src/modules/calendar/`: `pages/calendar-page.tsx`; `components/` com `calendar-views.tsx` (Mês, Semana, Dia, Agenda), `activity-item.tsx` (cartão e etiqueta), `activity-form.tsx`, `activity-sheet.tsx` (detalhes, edição e "Mudar data"), `activity-style.ts` (ícone e cor por tipo) e `error-text.ts` (mensagens de erro) e `view-logic.ts` (regras de tela, testadas em `tests/calendar-view.test.ts` e `tests/calendar-screen-safety.test.ts`); `hooks/use-calendar.ts`.
+`src/modules/calendar/`: `pages/calendar-page.tsx`; `components/` com `calendar-views.tsx` (Mês, Semana, Dia, Agenda), `activity-item.tsx` (cartão e etiqueta), `activity-form.tsx`, `activity-sheet.tsx` (detalhes, edição e "Mudar data"), `error-text.ts` (mensagens de erro) e `view-logic.ts` (regras de tela, testadas em `tests/calendar-view.test.ts` e `tests/calendar-screen-safety.test.ts`); `hooks/use-calendar.ts`. Ícone e cor por tipo ficam em `src/core/shared/activity-style.ts` (usados também na linha do tempo do card).
 
 A tela usa `fetchDirectory`, `fetchOpportunities`, `searchClients` e `opportunityHref`, expostos por `src/modules/sales-pipeline/index.ts`.
 

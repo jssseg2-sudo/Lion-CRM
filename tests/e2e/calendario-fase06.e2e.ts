@@ -511,7 +511,7 @@ describe("A1: data inválida vinda do servidor não derruba tela nenhuma", () =>
       await page.goto(`${BASE}/funil?oportunidade=${d.id}`);
       const sheet = page.getByRole("dialog");
       await sheet.getByRole("tab", { name: "Resumo" }).waitFor();
-      for (const tab of ["Resumo", "Atividades", "Observações", "Histórico"]) {
+      for (const tab of ["Resumo", "Atividades"]) {
         await sheet.getByRole("tab", { name: tab }).click();
         await page.waitForTimeout(1200);
         await check(`funil painel ${tab}`);

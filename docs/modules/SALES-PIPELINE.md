@@ -17,7 +17,7 @@ Tela principal do Lion CRM: Kanban das oportunidades comerciais, do lead recebid
 - **Arrastar e soltar** com mouse, toque (pressão longa de ~0,2 s) e teclado (Espaço pega, setas trocam de etapa, Espaço solta, Esc cancela). Alternativa sem arrastar: menu "⋯ → Mover para" no card.
 - Card: cliente, telefone (toque liga), cidade/UF, tipo de projeto, valor estimado, responsável, origem, data de entrada, última movimentação, próxima atividade, selo **Atividade atrasada** (borda vermelha) e **Parada** (borda amarela), motivo nas vendas perdidas.
 - **Respeito ao cargo** (Fase 05.1): o vendedor vê e cria só o que é dele (sem filtro nem campo de responsável). Supervisor para cima vê a equipe e tem **Passar para outro vendedor** no painel do negócio (ou deixar sem responsável); as tarefas abertas vão junto, pelo banco. Tarefa nova no negócio fica com o responsável por ele.
-- Painel de detalhes (abre ao clicar ou Enter): resumo, responsável, edição (título, tipo, valor, origem, previsão), **Atividades** (criar próxima, registrar contato realizado, concluir), **Observações**, **Histórico** (quem, quando, de qual etapa para qual), mover etapa, ligar, arquivar.
+- Ficha do card (abre ao clicar ou Enter), com as abas **Resumo** ("Onde está", "Responsáveis", dados e edição) e **Atividades** (registrar próxima atividade, contato feito ou nota; pendentes; **linha do tempo**), além de mover etapa, enviar para outro funil, ligar e arquivar. Ver "Telas do card único".
 - **Nova oportunidade**: cliente já cadastrado (sugestões por nome ou telefone para não duplicar) ou cadastro rápido (nome, tipo PF/PJ, telefone, WhatsApp, cidade, UF, e-mail). Dados da oportunidade: tipo de projeto, título, valor, origem, responsável, etapa inicial, previsão de fechamento.
 - Pesquisa sem acentos por cliente, título, cidade, tipo de projeto e telefone.
 - Foco rápido: Todas, Paradas, Atrasadas, Propostas pendentes, Perdidas. Filtros: responsável (todos, meus, sem responsável, membro), origem, período de entrada.
@@ -60,14 +60,18 @@ src/modules/sales-pipeline/
 ├── services/pipeline-settings-service.ts  regras por empresa (company_settings)
 ├── hooks/use-pipeline.ts          React Query (consultas, mutações otimistas, atualização automática, regras)
 ├── components/
-│   ├── funnel-menu.tsx            botão "Funil: …" do quadro, com a lista de funis
+│   ├── funnel-menu.tsx            botão "Funil: …" do quadro, com a lista de funis e, para a gestão, a configuração
 │   ├── kanban-board.tsx           DndContext, colunas, overlay, acessibilidade
 │   ├── opportunity-card.tsx       card e menu "Mover para"
 │   ├── pipeline-stats.tsx         indicadores
 │   ├── pipeline-filters.tsx       pesquisa, foco rápido, filtros
 │   ├── move-dialog.tsx            confirmação de movimento / motivo de perda
 │   ├── new-opportunity-dialog.tsx nova oportunidade + detecção de duplicidade
-│   └── opportunity-sheet.tsx      painel de detalhes (resumo, atividades, observações, histórico)
+│   ├── opportunity-sheet.tsx      ficha do card (abas Resumo e Atividades)
+│   ├── card-overview.tsx          "Onde está" e os papéis do card
+│   ├── card-activities.tsx        registrar, pendentes e linha do tempo
+│   ├── card-settings.tsx          papel do setor, sequência entre funis e papéis do card
+│   └── send-to-pipeline-dialog.tsx enviar para outro funil
 └── pages/
     ├── pipeline-page.tsx          o funil
     └── pipeline-settings-page.tsx regras do funil (gerente e administrador)
@@ -82,6 +86,8 @@ Os controles ficam no cabeçalho do app (`layout/header-slot.tsx`), e o quadro o
 - **Computador:** faixa 1 com o título "Funil", o botão "Funil: …", "Resumo", "Nova oportunidade" e a empresa; faixa 2 com pesquisa, foco rápido e "Filtros". Abaixo de 1280 px o foco rápido desce para uma linha própria; a partir de 1800 px tudo cabe em uma faixa.
 - **Celular:** o botão "Funil: …" faz o papel do título, ao lado de "Resumo" e "Nova"; abaixo, pesquisa e "Filtros", depois o foco rápido.
 - **Celular deitado (até 500 px de altura):** a página rola inteira e o quadro tem 18rem.
+
+Para gerente e administrador, o botão "Funil: …" também leva a "Funis e colunas" e "Regras do funil", sem precisar abrir o Resumo.
 
 "Resumo" abre o título "Oportunidades em andamento", os indicadores e os atalhos de configuração; começa fechado e a escolha fica no navegador (`lion-crm-ui`). Com um foco ativo e o resumo fechado, um selo com o nome do foco aparece antes da pesquisa (na faixa única ele some, porque a aba marcada fica ao lado). Os filtros avançados abrem acima do quadro. Avisos (funil desativado, regras não carregadas, limite de cards, dados desatualizados) ficam sempre visíveis.
 
@@ -103,7 +109,9 @@ Clientes (cadastro rápido aqui; CRUD na Fase 04), Membros (responsáveis via `c
 
 - `supabase/tests/crm-pipeline.test.ts` (23): etapas padrão, criação atômica, isolamento entre empresas, concorrência, motivo de perda (inclusive tentativa de burla por UPDATE direto), reabertura, etapa inativa, arquivada, próxima atividade, diretório, anon.
 - `tests/sales-pipeline-domain.test.ts` (16): parada, atraso, filtros, busca, agrupamento, indicadores, formatação, validação.
-- `tests/e2e/funil.e2e.ts` (8, Playwright, Supabase de dev): criar, arrastar (persistência após recarregar), histórico, atividades, observação, perda com motivo, pesquisa/foco, celular sem rolagem horizontal e tema escuro, arquivar.
+- `tests/e2e/funil.e2e.ts` (8, Playwright, Supabase de dev): criar, arrastar (persistência após recarregar), linha do tempo, atividades, nota, perda com motivo, pesquisa/foco, celular sem rolagem horizontal e tema escuro, arquivar.
+- `tests/card-domain.test.ts` (5): responsável no funil, selo "Também em", responsável automático e filtros da linha do tempo.
+- `tests/e2e/fase081b-card.e2e.ts` (4): "Onde está" e responsáveis, nota e atividade no funil de quem registra, filtros, vendedor só consulta, sequência entre funis e papel do setor.
 
 ## Funcionalidades futuras
 
@@ -154,7 +162,7 @@ Códigos (`PipelineError.hint`): `has_cards`, `sales_pipeline`, `pipeline_column
 
 ## Card único em vários funis (Fase 08.1, migration 021)
 
-Substitui a cópia de card da Fase 08. Um negócio (um cliente, um título, um valor, um histórico) tem uma **passagem** por funil, cada uma com a sua etapa, o seu responsável e as suas datas. As telas da 08.1b ainda não usam isto.
+Substitui a cópia de card da Fase 08. Um negócio (um cliente, um título, um valor, um histórico) tem uma **passagem** por funil, cada uma com a sua etapa, o seu responsável e as suas datas.
 
 ### Regras (garantidas no banco)
 
@@ -181,14 +189,25 @@ Substitui a cópia de card da Fase 08. Um negócio (um cliente, um título, um v
 | `fetchCardTimeline(card, { types, pipelineId })` | Linha do tempo com filtros |
 | `addNote(empresa, card, cliente, texto, funil?)`, `addActivity({ ..., pipelineId })` | Sem funil, vale o de origem do card |
 
-`fetchCardLinks` continua só para o que sobrou de cópia não unida; para cards novos devolve vazio.
+`fetchCardLinks` não é mais usado pelas telas; fica só enquanto o teste remoto do banco o importa.
 
 Erros (`PipelineError.hint`): `not_responsible`, `transfer_not_allowed`, `stage_conflict`, `cross_pipeline`, `not_in_pipeline`, `pipeline_inactive`, `sequence_loop`, `home_passage`, `merged_card`, `role_inactive`, `role_in_use`, `owner_role`, `duplicate_name`, `has_cards`, `sales_pipeline`.
+
+### Telas do card único (Fase 08.1b)
+
+- **Quadro:** uma linha por passagem (`crm.card_board`). O selo "Também em …" mostra os outros funis; o nome no rodapé é o de quem cuida do card naquele funil.
+- **Onde está:** cada funil com a coluna, o responsável, as datas e "Ir para o funil". A gestão troca o responsável ali mesmo (no funil de origem sem papel do setor, a troca é em "Passar para outro vendedor").
+- **Responsáveis:** o vendedor do card e os demais papéis. Só a gestão atribui; os outros veem os papéis preenchidos.
+- **Linha do tempo:** atividades, notas e movimentações de todos os funis, com filtro por tipo e por funil. Substitui as abas "Observações" e "Histórico". Alterações de campos e troca de responsável continuam no `audit_log`, mas não entram nela.
+- **De qual funil é o registro:** nota ou atividade grava o funil por onde o card está aberto.
+- **Botões por cargo:** "Mover etapa" para quem cuida do card naquele funil ou a gestão; "Editar informações" e "Arquivar" para o dono ou a gestão; "Enviar para outro funil" para o dono, um responsável de funil ou a gestão.
+- **Configuração (admin),** em "Funis e colunas": abas "Funis" (com "Papel do setor"), "Sequência" e "Papéis do card".
 
 ## Histórico de alterações
 
 | Data | Alteração |
 |---|---|
+| 2026-12-14 | Fase 08.1b (Frontend): telas do card único, linha do tempo, papéis e sequência; atalhos de configuração no botão "Funil: …". |
 | 2026-12-12 | Fase 05.1 (Frontend): telas respeitam o cargo e ganham "Passar para outro vendedor". |
 | 2026-12-11 | Documento criado na Fase 02 (planejamento). |
 | 2026-12-11 | Fase 05 (Frontend): página `/funil/configuracoes` (dias para parada e propostas pendentes, salvar e voltar ao padrão) e o funil passou a usar `fetchPipelineRules` em cards, painel, indicadores e filtros (`focusOptions(rules)`). Conferido no dev em claro, escuro e celular. |

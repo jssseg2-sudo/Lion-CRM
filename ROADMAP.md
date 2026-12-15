@@ -10,7 +10,7 @@
 | 05.1 Membros independentes | Logins criados pelo CRM (Edge Function), senha provisória com troca obrigatória, 4 cargos (vendedor, supervisor, gerente, administrador) com permissões no RLS, acesso sem depender de `user_companies` | E2E dos 4 cargos; QA aprova | ✅ Concluída (13/12/2026), aprovada pelo QA no reteste, na `main` (c1ff30e); migrations 011–013 e função `crm-members` só no dev |
 | 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ◐ 06a Dados e 06b Telas prontas na branch (13/12/2026); falta 06c QA |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ◐ 07a Dados (13/12/2026, migration 017 só no dev) e 07b Telas (14/12/2026) prontas na branch; falta 07c QA |
-| 08.1 Card único | Um negócio em vários funis, sequência entre funis, papéis do card, linha do tempo | Sem cópia; visibilidade por papel; Relatórios de Vendas iguais; QA aprova | ◐ 08.1a banco e serviços prontos na branch (14/12/2026, migration 021 só no dev); faltam 08.1b telas e 08.1c QA |
+| 08.1 Card único | Um negócio em vários funis, sequência entre funis, papéis do card, linha do tempo | Sem cópia; visibilidade por papel; Relatórios de Vendas iguais; QA aprova | ◐ 08.1a banco e serviços prontos na branch (14/12/2026, migration 021 só no dev); telas da 08.1b prontas em branch, em teste; falta o QA 08.1c |
 | 08 Homologação | Testes, responsividade, revisão de banco, docs | Aprovação do responsável | ○ |
 
 ## Fase 02 — checklist de conclusão

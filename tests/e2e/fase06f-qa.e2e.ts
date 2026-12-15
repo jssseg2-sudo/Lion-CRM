@@ -170,7 +170,7 @@ const CASES: Case[] = [
   {
     name: "Painel, observação",
     path: (m) => `/funil?oportunidade=${deals[m].id}`,
-    openForm: (p) => sheet(p, "Observações"),
+    openForm: async (p) => { const d = await sheet(p, "Atividades"); await d.getByRole("radio", { name: "Nota" }).click(); return d; },
     fields: (m) => [["#note-body", tag(m, "obs-funil")]],
     submit: typed,
     count: (m) => rows("notes", "body", tag(m, "obs-funil")),
