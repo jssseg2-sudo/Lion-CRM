@@ -207,8 +207,8 @@ export function PipelinePage() {
                   </div>
                   {canConfigureFunnel(current.commercial_role) ? (
                     <div className="grid grid-cols-2 gap-2 sm:flex">
-                      <Link to="/funil/configuracoes/funis" className={buttonVariants({ variant: "secondary", size: "sm" })}><Columns3 /> Funis e colunas</Link>
-                      <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary", size: "sm" })}><SlidersHorizontal /> Regras do funil</Link>
+                      <Link to="/configuracoes/fluxos" className={buttonVariants({ variant: "secondary", size: "sm" })}><Columns3 /> Funis e colunas</Link>
+                      <Link to="/configuracoes/fluxos/regras" className={buttonVariants({ variant: "secondary", size: "sm" })}><SlidersHorizontal /> Regras do funil</Link>
                     </div>
                   ) : null}
                 </div>
@@ -238,9 +238,9 @@ export function PipelinePage() {
               pending={move.isPending}
               sales={funnel.is_sales}
               onCancel={() => setMoveRequest(null)}
-              onConfirm={({ opp, toStageId, lostReason, note }) =>
+              onConfirm={({ opp, toStageId, lostReason, lostReasonId, note }) =>
                 move.mutate(
-                  { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, note },
+                  { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, lostReasonId, note },
                   {
                     onSuccess: () => setMoveRequest(null),
                     // Conflito: o card já está em outra etapa; o diálogo ficaria com a etapa antiga.

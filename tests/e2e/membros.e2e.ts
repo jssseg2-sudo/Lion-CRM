@@ -55,7 +55,7 @@ const NEW_NAME = "QA Membro Incluído F051";
 
 type Row = Record<string, unknown>;
 type Role = "admin" | "manager" | "supervisor" | "seller";
-type Member = { user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
+type Member = { member_id: string; user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
 
 let browser: Browser;
 const contexts: BrowserContext[] = [];
@@ -78,6 +78,11 @@ async function listMembers(): Promise<Member[]> {
   return data as Member[];
 }
 const byId = async (id: string) => (await listMembers()).find((m) => m.user_id === id)!;
+/** Tira da equipe quem o teste incluiu; o banco não aceita mais apagar direto (migration 022). */
+async function excluirDaEquipe(m: Member) {
+  const r = await crm().rpc("delete_member", { p_member_id: m.member_id, p_transfer_to_user_id: adminId });
+  assert.equal(r.error, null, r.error?.message);
+}
 const setRole = async (id: string, role: Role, job?: string | null) => {
   const m = await byId(id);
   const r = await crm().rpc("update_member", { p_company_id: A, p_user_id: id, p_commercial_role: role, p_job_title: job === undefined ? m.job_title : job });
@@ -172,7 +177,7 @@ before(async () => {
   // e os cargos escritos por este teste são limpos, para a restauração nunca gravar sujeira como se fosse original.
   for (const m of await listMembers()) {
     if (m.email === NEW_EMAIL) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m);
     } else if (/^\[E2E\] cargo|^<img src=x/.test(m.job_title ?? "")) {
       await crm().rpc("update_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: m.commercial_role, p_job_title: null });
     }
@@ -190,7 +195,7 @@ after(async () => {
     const now = await listMembers();
     // 1) Quem foi incluído pelo teste sai (exclusão direta é só de admin).
     for (const m of now.filter((x) => !original.some((o) => o.user_id === x.user_id))) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m);
     }
     // 2) Administradores primeiro (nunca ficar sem admin), depois o resto.
     const ordered = [...original].sort((a, b) => Number(b.commercial_role === "admin") - Number(a.commercial_role === "admin"));
@@ -258,11 +263,18 @@ describe("1. visão do vendedor (somente leitura)", () => {
     await shot("vendedor-lista", page);
   });
 
-  test("/funil/configuracoes: vendedor vê aviso de acesso restrito e nenhum formulário", async () => {
+  test("/funil/configuracoes: vendedor cai em Configurações e não abre as regras", async () => {
     await page.goto(`${BASE}/funil/configuracoes`);
-    await page.getByText("Só gerentes e administradores mudam as regras do funil").waitFor();
+    await page.waitForURL((u) => u.pathname === "/configuracoes/fluxos/regras");
+    await page.getByText("Só gerentes e administradores configuram o funil").waitFor();
     assert.equal(await page.getByRole("button", { name: "Salvar regras" }).count(), 0);
     assert.equal(await page.getByLabel("Dias sem mudar de etapa").count(), 0);
+    // O menu do vendedor só tem Minha conta.
+    await page.goto(`${BASE}/configuracoes`);
+    await page.getByRole("heading", { name: "Configurações", level: 2 }).waitFor();
+    const menu = page.getByRole("navigation", { name: "Seções de Configurações" });
+    assert.equal(await menu.getByRole("link").count(), 1);
+    await menu.getByRole("link", { name: "Minha conta" }).waitFor();
     await shot("vendedor-config-bloqueada", page);
   });
 
@@ -555,7 +567,7 @@ describe("4. regras do funil e cards parados", () => {
     await dialog.getByLabel("Nome completo / Razão social").fill(RUN);
     await dialog.getByLabel("Telefone").fill("(85) 99999-0505");
     await dialog.getByLabel("Cidade").fill("Fortaleza");
-    await dialog.getByLabel("Tipo de projeto").fill("Usina solar 5 kWp (E2E Fase 05)");
+    await dialog.getByLabel("Tipo de projeto").selectOption({ label: "Usina solar 5 kWp (E2E Fase 05)" });
     await dialog.getByRole("button", { name: "Criar oportunidade" }).click();
     await dialog.waitFor({ state: "hidden" });
     const c = card(admin).first();

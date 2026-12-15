@@ -1,4 +1,5 @@
-import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useAuth } from "@/core/auth/auth-provider";
@@ -54,6 +55,10 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
           <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
           <p className="mt-1 text-xs text-muted-foreground">{role}</p>
         </div>
+        <MenuSeparator />
+        <MenuItem className="py-2" render={<Link to="/configuracoes/minha-conta" />} onClick={() => setMobileNavOpen(false)}>
+          <UserRound /> Minha conta
+        </MenuItem>
         <MenuSeparator />
         <MenuLabel>Tema</MenuLabel>
         {THEMES.map((t) => (

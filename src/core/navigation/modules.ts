@@ -4,6 +4,7 @@ import { membersModule } from "@/modules/members/module";
 import { overviewModule } from "@/modules/overview/module";
 import { reportsModule } from "@/modules/reports/module";
 import { salesPipelineModule } from "@/modules/sales-pipeline/module";
+import { settingsModule } from "@/modules/settings/module";
 import type { CrmModule } from "./module-types";
 
 /**
@@ -18,6 +19,7 @@ export const NAV_MODULES: CrmModule[] = [
   calendarModule,
   membersModule,
   reportsModule,
+  settingsModule,
 ];
 
 export function moduleForPath(pathname: string): CrmModule | undefined {

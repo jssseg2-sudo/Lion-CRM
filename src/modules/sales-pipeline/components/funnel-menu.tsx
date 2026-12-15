@@ -35,8 +35,8 @@ export function FunnelMenu({ pipelines, current, onChange, canConfigure = false 
         {canConfigure ? (
           <>
             <MenuSeparator />
-            <MenuItem className="py-2.5" render={<Link to="/funil/configuracoes/funis" />}><Columns3 aria-hidden /> Funis e colunas</MenuItem>
-            <MenuItem className="py-2.5" render={<Link to="/funil/configuracoes" />}><SlidersHorizontal aria-hidden /> Regras do funil</MenuItem>
+            <MenuItem className="py-2.5" render={<Link to="/configuracoes/fluxos" />}><Columns3 aria-hidden /> Funis e colunas</MenuItem>
+            <MenuItem className="py-2.5" render={<Link to="/configuracoes/fluxos/regras" />}><SlidersHorizontal aria-hidden /> Regras do funil</MenuItem>
           </>
         ) : null}
       </MenuContent>

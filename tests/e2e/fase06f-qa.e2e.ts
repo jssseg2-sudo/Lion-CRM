@@ -182,6 +182,8 @@ const CASES: Case[] = [
       await p.getByRole("dialog").getByRole("button", { name: "Mover etapa" }).click();
       const d = p.getByRole("dialog").filter({ has: p.locator("#move-stage") }).last();
       await d.locator("#move-stage").selectOption({ label: "Venda perdida" });
+      // O motivo vem da lista da empresa; "Outro" abre o texto livre.
+      await d.getByLabel("Motivo da perda (obrigatório)").selectOption({ label: "Outro" });
       return d;
     },
     fields: (m) => [["#move-lost", tag(m, "motivo: preço")], ["#move-note", "Voltar em março"]],
