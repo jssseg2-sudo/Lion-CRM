@@ -718,7 +718,7 @@ Detalhes do modelo atual para o José revisar:
   - **Frontend:** botão "Excluir" no membro, com confirmação e escolha de quem recebe, e o filtro "Mostrar inativos".
   - **QA:** conferência rápida.
 
-### Menu de Configurações completo (pedido do José, 14/12/2026): RASCUNHO, aguardando aprovação
+### Menu de Configurações completo (pedido do José, 14/12/2026): APROVADO pelo José em 14/12/2026
 
 **Pedido:** "próximo passo vai ser o menu de configuração: empresa, propostas (em andamento), contratos (em andamento), fluxos do funil, lojas (em andamento). Dê uma geral no site e veja o que mais precisa de configuração, quero o máximo lá."
 
@@ -750,7 +750,7 @@ Detalhes do modelo atual para o José revisar:
 | 11 | Importar e exportar | importar clientes por planilha; baixar cópia dos dados | admin | novo |
 | 12 | Propostas | kits e equipamentos, tarifas da Cosern e premissas, textos fixos, validade, numeração | admin | "em andamento" (Fase 09) |
 | 13 | Contratos | modelos, cláusulas, numeração | admin | "em andamento" |
-| 14 | Lojas | a definir com o José | admin | "em andamento" |
+| 14 | Lojas | **filiais da Lion** (José, 14/12): endereço, equipe de cada filial, negócios por filial | admin | "em andamento" |
 | 15 | Integrações | WhatsApp, planilhas | admin | "em andamento" |
 
 - Seções "em andamento" aparecem no menu com o selo "Em breve", sem tela ainda.
@@ -761,6 +761,25 @@ Detalhes do modelo atual para o José revisar:
   4. **08g:** Importar e exportar.
   Cada uma passa por Backend, Frontend e QA rápido, e depois vai para o site de teste.
 - **Custo:** nenhum serviço novo. O e-mail dos avisos usa o Resend que o José já tem, e só depois.
+- **Aprovado pelo José em 14/12/2026:** tudo, na ordem 08d → 08g. Isto substitui a tabela de "Restante da Fase 08" abaixo; as regras de segurança de lá continuam valendo.
+
+#### 08d: critérios de pronto
+
+- **Backend** (migration 023, só no dev):
+  - dados da empresa (tabela única por empresa: razão social, CNPJ validado, endereço, telefone, e-mail, site, redes, logo no Storage, fuso horário);
+  - listas da empresa com ativar e desativar: origens de lead (já existe `crm.lead_sources`), motivos de perda e tipos de projeto;
+  - o negócio passa a guardar o id do motivo e do tipo. Os textos antigos viram itens da lista, sem perder nada, e "Outro" aceita texto livre;
+  - Relatórios: mesmos números antes e depois;
+  - RLS: o vendedor só lê; gerente e admin mexem nas listas; só o admin mexe na Empresa;
+  - tudo no `audit_log`;
+  - "Minha conta": trocar o próprio nome e a senha.
+- **Frontend:**
+  - tela `/configuracoes` com o menu das 15 seções, "Em breve" nas 4 pendentes, e o vendedor só vê Minha conta;
+  - telas de Minha conta, Empresa e Listas do funil;
+  - "Fluxos do funil" junta Funis e colunas, Regras, Sequência, Papéis e Papel do setor. Os endereços antigos redirecionam;
+  - o cadastro do negócio passa a usar as listas;
+  - 360 px e computador.
+- **QA:** conferência rápida.
 
 ### Restante da Fase 08
 
