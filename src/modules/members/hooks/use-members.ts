@@ -91,3 +91,14 @@ export function useSetMemberActive() {
     onSettled: refresh,
   });
 }
+
+/** Excluir de vez. Mexe em negócios, tarefas e relatórios: atualiza tudo do CRM. */
+export function useDeleteMember() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { memberId: string; transferToUserId: string }) =>
+      svc.deleteMember(args.memberId, args.transferToUserId),
+    onSuccess: () => notify.success("Membro excluído"),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["crm"] }),
+  });
+}

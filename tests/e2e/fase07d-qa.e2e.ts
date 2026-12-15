@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import {
-  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, mk, provisionTemp, signIn, URL_,
+  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, excluir, mk, provisionTemp, signIn, URL_,
   type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
@@ -125,7 +125,7 @@ after(async () => {
     if (original) await crm(admin).from("company_settings").upsert(original, { onConflict: "company_id" });
     else await crm(admin).from("company_settings").delete().eq("company_id", A);
     const ids = [supervisor, manager, v1, v2].filter(Boolean).map((a) => a.id).concat(extraUsers);
-    await deactivate(admin, ids);
+    await excluir(admin, ids);
   }
 });
 
@@ -255,6 +255,7 @@ describe("segurança das funções novas", () => {
     await empty(await signIn(email, made.temp), "senha provisória");
 
     const old = await account(admin, "f07dq-off", "[E2E] QA Ex-supervisor 07DQ", "supervisor");
+    extraUsers.push(old.id);
     assert.ok(((await call(old, "countable_activities")).data as unknown[]).length > 0, "antes de desativar enxergava");
     await deactivate(admin, [old.id]);
     await empty(old, "desativado com a sessão ainda aberta");

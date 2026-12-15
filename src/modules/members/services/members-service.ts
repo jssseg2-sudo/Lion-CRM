@@ -11,7 +11,8 @@ import { crmDb, requireSupabase } from "@/core/database/supabase";
 import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { normalizeJobTitle, validateJobTitle, validateNewMember } from "../domain/members";
 import type {
-  AddableUser, AddMemberInput, CompanyMember, CreateMemberInput, CreateMemberResult, MemberRow, UpdateMemberInput,
+  AddableUser, AddMemberInput, CompanyMember, CreateMemberInput, CreateMemberResult, DeleteMemberResult, MemberRow,
+  UpdateMemberInput,
 } from "../types";
 
 export class MembersError extends Error {
@@ -29,6 +30,14 @@ export class MembersError extends Error {
   /** A conta não é só do CRM: a pessoa deve usar "Esqueci minha senha". */
   get isResetNotAllowed() {
     return this.hint === "reset_not_allowed";
+  }
+  /** Tentou excluir a própria conta. */
+  get isSelfDelete() {
+    return this.hint === "self_delete";
+  }
+  /** Quem receberia o trabalho não é um membro ativo da empresa. */
+  get isInvalidReceiver() {
+    return this.hint === "invalid_receiver";
   }
   /** O usuário não tem vínculo ativo com a empresa. */
   get isNotLinked() {
@@ -166,4 +175,22 @@ export async function changeProvisionalPassword(newPassword: string): Promise<vo
 export async function completePasswordChange(): Promise<void> {
   const { error } = await crmDb().rpc("complete_password_change");
   if (error) fail(error);
+}
+
+/**
+ * Exclui o membro de vez (só administrador). Negócios, passagens, papéis do
+ * card e atividades abertas passam para `transferToUserId`, que precisa ser um
+ * membro ativo. O histórico fica, com o autor "Membro excluído".
+ */
+export async function deleteMember(memberId: string, transferToUserId: string): Promise<DeleteMemberResult> {
+  const { data, error } = await crmDb().rpc("delete_member", {
+    p_member_id: memberId,
+    p_transfer_to_user_id: transferToUserId,
+  });
+  if (error) fail(error);
+  const r = data as { deals: number; passages: number; card_roles: number; activities: number; login: "deleted" | "kept" };
+  return {
+    deals: r.deals, passages: r.passages, cardRoles: r.card_roles, activities: r.activities,
+    loginDeleted: r.login === "deleted",
+  };
 }

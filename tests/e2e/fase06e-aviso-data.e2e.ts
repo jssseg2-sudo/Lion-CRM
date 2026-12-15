@@ -10,7 +10,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, type Account, type Row, type Session } from "./fase051-contas.ts";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const SHOTS = process.env.SHOTS ?? "";
@@ -57,7 +57,7 @@ after(async () => {
     await crm(admin).from("opportunities").update({ archived_at: now }).eq("id", opp.id);
     await crm(admin).from("clients").update({ archived_at: now }).eq("id", opp.client_id);
   }
-  if (seller) await deactivate(admin, [seller.id]);
+  if (seller) await excluir(admin, [seller.id]);
 });
 
 test("Funil: o aviso de data some ao trocar entre próxima atividade e contato", async () => {

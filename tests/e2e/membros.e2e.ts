@@ -55,7 +55,7 @@ const NEW_NAME = "QA Membro Incluído F051";
 
 type Row = Record<string, unknown>;
 type Role = "admin" | "manager" | "supervisor" | "seller";
-type Member = { user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
+type Member = { member_id: string; user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
 
 let browser: Browser;
 const contexts: BrowserContext[] = [];
@@ -78,6 +78,11 @@ async function listMembers(): Promise<Member[]> {
   return data as Member[];
 }
 const byId = async (id: string) => (await listMembers()).find((m) => m.user_id === id)!;
+/** Exclui de vez quem o teste incluiu (o que for dele passa para o admin). */
+async function excluirDaEquipe(memberId: string) {
+  const r = await crm().rpc("delete_member", { p_member_id: memberId, p_transfer_to_user_id: adminId });
+  assert.equal(r.error, null, r.error?.message);
+}
 const setRole = async (id: string, role: Role, job?: string | null) => {
   const m = await byId(id);
   const r = await crm().rpc("update_member", { p_company_id: A, p_user_id: id, p_commercial_role: role, p_job_title: job === undefined ? m.job_title : job });
@@ -110,7 +115,10 @@ async function openMembers(page: Page) {
   await page.goto(`${BASE}/membros`);
   await page.getByRole("heading", { name: "Equipe comercial" }).waitFor();
   await page.getByRole("table", { name: "Membros" }).waitFor();
+  // Os inativos ficam escondidos por padrão; estes testes conferem a equipe toda.
+  if (await inativos(page).count()) await inativos(page).check();
 }
+const inativos = (page: Page) => page.getByRole("checkbox", { name: /^Mostrar inativos/ });
 const rowOf = (page: Page, name: string) => page.getByRole("table", { name: "Membros" }).getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 const action = (page: Page, verb: "Editar" | "Desativar" | "Reativar", name: string) => page.getByRole("button", { name: `${verb} ${name}`, exact: true });
 const statNumber = async (page: Page, label: string) => {
@@ -172,7 +180,7 @@ before(async () => {
   // e os cargos escritos por este teste são limpos, para a restauração nunca gravar sujeira como se fosse original.
   for (const m of await listMembers()) {
     if (m.email === NEW_EMAIL) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m.member_id);
     } else if (/^\[E2E\] cargo|^<img src=x/.test(m.job_title ?? "")) {
       await crm().rpc("update_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: m.commercial_role, p_job_title: null });
     }
@@ -188,9 +196,9 @@ after(async () => {
   // Restaura a equipe e as regras exatamente como estavam.
   try {
     const now = await listMembers();
-    // 1) Quem foi incluído pelo teste sai (exclusão direta é só de admin).
+    // 1) Quem foi incluído pelo teste é excluído (só o admin consegue).
     for (const m of now.filter((x) => !original.some((o) => o.user_id === x.user_id))) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m.member_id);
     }
     // 2) Administradores primeiro (nunca ficar sem admin), depois o resto.
     const ordered = [...original].sort((a, b) => Number(b.commercial_role === "admin") - Number(a.commercial_role === "admin"));
@@ -249,7 +257,7 @@ describe("1. visão do vendedor (somente leitura)", () => {
     for (const m of original) await table.getByText(nameOf({ ...m, email: null }) === "Sem nome" ? "Sem nome" : (m.full_name ?? "Sem nome"), { exact: true }).first().waitFor();
     await page.getByRole("note").filter({ hasText: "modo leitura" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Novo membro" }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar|Gerar nova senha)/ }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar|Excluir|Gerar nova senha)/ }).count(), 0);
     assert.equal(await page.getByRole("link", { name: "Regras do funil" }).count(), 0);
     assert.equal(await table.getByRole("columnheader", { name: "Ações" }).count(), 0);
     const text = (await page.locator("body").innerText()) + (await page.locator("body").innerHTML());
@@ -389,6 +397,7 @@ describe("2. administrador: novo membro, editar, desativar e reativar", () => {
     await dialog.getByRole("button", { name: "Desativar", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByText("Membro desativado").first().waitFor();
+    await inativos(page).check();
     await rowOf(page, name).getByText("Inativo", { exact: true }).waitFor();
     assert.equal((await byId(victim.user_id)).is_active, false);
     assert.equal(await statNumber(page, "Inativos"), before.inactive + 1);

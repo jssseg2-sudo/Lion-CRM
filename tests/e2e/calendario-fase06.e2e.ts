@@ -11,7 +11,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { fortalezaDay } from "../../src/modules/calendar/domain/calendar.ts";
 import { addDays } from "../../src/modules/calendar/components/view-logic.ts";
 
@@ -129,7 +129,7 @@ after(async () => {
       if (gone.error || !gone.data?.length) await crm(admin).from(table).update({ archived_at: now }).eq("id", id);
     }
   }
-  await deactivate(admin, [manager, supervisor, v1, v2, bulk, empty].map((a) => a.id));
+  await excluir(admin, [manager, supervisor, v1, v2, bulk, empty].map((a) => a.id));
 });
 
 describe("larguras, toque, rolagem lateral e console", () => {

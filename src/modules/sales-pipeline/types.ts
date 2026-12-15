@@ -45,6 +45,8 @@ export type DirectoryMember = {
   commercial_role: "admin" | "manager" | "supervisor" | "seller";
   job_title: string | null;
   is_active: boolean;
+  /** Membro excluído de vez: vem só para nomear o histórico. Não entra em listas de escolha. */
+  is_deleted?: boolean;
 };
 
 export type OpportunityClient = {

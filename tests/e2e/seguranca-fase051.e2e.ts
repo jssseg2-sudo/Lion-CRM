@@ -12,7 +12,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  account, adminA, callMembers, COMPANY_A as A, COMPANY_B as B, crm, deactivate, firstAccess, listMembers,
+  account, adminA, callMembers, COMPANY_A as A, COMPANY_B as B, crm, excluir, firstAccess, listMembers,
   mk, provisionTemp, signIn, strongPassword, type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 
@@ -81,7 +81,7 @@ after(async () => {
   const now = new Date().toISOString();
   for (const id of opps) await crm(admin).from("opportunities").update({ archived_at: now }).eq("id", id);
   for (const id of clients) await crm(admin).from("clients").update({ archived_at: now }).eq("id", id);
-  await deactivate(admin, [manager, supervisor, sellerA, sellerB, otherAdmin, otherManager].map((a) => a.id).concat(temp.userId));
+  await excluir(admin, [manager, supervisor, sellerA, sellerB, otherAdmin, otherManager].map((a) => a.id).concat(temp.userId));
 });
 
 describe("senha provisória: antes da troca não se lê nem se grava nada", () => {
@@ -237,7 +237,6 @@ describe("gerar senha provisória: só para conta criada pelo CRM (D33) e nunca 
   });
 
   test("e-mail que já tem conta só é vinculado: sem senha nova e sem poder de reset", async () => {
-    const b = await signIn(env.CRM_TEST_ADMIN_B_EMAIL!, env.CRM_TEST_ADMIN_B_PASSWORD!);
     const made = await callMembers(admin.c, { action: "create", companyId: A, email: env.CRM_TEST_ADMIN_B_EMAIL!.toUpperCase(), fullName: "[E2E] vinculado", role: "seller" });
     try {
       assert.equal(made.data?.status, "linked", `esperava vincular: ${made.status} ${made.code}`);
@@ -248,7 +247,10 @@ describe("gerar senha provisória: só para conta criada pelo CRM (D33) e nunca 
       const again = await callMembers(admin.c, { action: "create", companyId: A, email: env.CRM_TEST_ADMIN_B_EMAIL!, fullName: "[E2E] vinculado", role: "admin" });
       assert.deepEqual([again.status, again.code], [409, "already_member"]);
     } finally {
-      await crm(admin).from("members").delete().eq("company_id", A).eq("user_id", b.id);
+      if (made.data?.memberId) {
+        const out = await crm(admin).rpc("delete_member", { p_member_id: made.data.memberId as string, p_transfer_to_user_id: admin.id });
+        assert.equal(out.error, null, out.error?.message);
+      }
     }
   });
 

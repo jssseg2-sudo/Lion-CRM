@@ -8,7 +8,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, type Account, type Row, type Session } from "./fase051-contas.ts";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const RUN = `q081b-${Date.now().toString(36)}`;
@@ -82,7 +82,7 @@ after(async () => {
     await crm(admin).from("opportunities").update({ archived_at: now }).eq("client_id", client).is("archived_at", null);
     await crm(admin).from("clients").update({ archived_at: now }).eq("id", client);
   }
-  await deactivate(admin, [owner?.id, other?.id].filter(Boolean) as string[]);
+  await excluir(admin, [owner?.id, other?.id].filter(Boolean) as string[]);
 });
 
 test("vendedor sem papel no card não lê, não escreve e não move", async () => {

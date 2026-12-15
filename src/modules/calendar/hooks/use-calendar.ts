@@ -69,7 +69,7 @@ export function useTeam(enabled: boolean) {
   const companyId = useCompanyId();
   return useQuery({
     queryKey: [...calendarKeys.all(companyId), "team"],
-    queryFn: () => fetchDirectory(companyId),
+    queryFn: async () => (await fetchDirectory(companyId)).filter((m) => !m.is_deleted),
     enabled,
     staleTime: 5 * 60_000,
   });

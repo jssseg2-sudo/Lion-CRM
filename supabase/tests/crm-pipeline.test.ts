@@ -285,9 +285,9 @@ describe("diretório de membros", () => {
     assert.deepEqual(emails, { "Alice Admin": "alice@teste.local", "Bruno Vendedor": "bruno@teste.local", "Eva Inativa": "eva@teste.local" });
   });
 
-  test("mesmas colunas de antes (o frontend não muda) e e-mail nunca escapa pela ordenação", async () => {
+  test("colunas esperadas (022 acrescenta is_deleted) e e-mail nunca escapa pela ordenação", async () => {
     const r = await as("bruno", () => db.query("select * from crm.company_directory($1)", [A]));
-    assert.deepEqual(r.fields.map((f) => f.name), ["user_id", "full_name", "email", "avatar_url", "commercial_role", "job_title", "is_active"]);
+    assert.deepEqual(r.fields.map((f) => f.name), ["user_id", "full_name", "email", "avatar_url", "commercial_role", "job_title", "is_active", "is_deleted"]);
   });
 
   test("outra empresa, sem associação e anon não veem nada", async () => {
