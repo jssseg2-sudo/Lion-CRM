@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { notify } from "@/components/feedback/toaster";
+import { HeaderContent } from "@/components/layout/header-slot";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
@@ -17,7 +18,7 @@ import { MoveDialog, type MoveRequest } from "../components/move-dialog";
 import { NewOpportunityDialog } from "../components/new-opportunity-dialog";
 import type { CardContext } from "../components/opportunity-card";
 import { OpportunitySheet } from "../components/opportunity-sheet";
-import { PipelineFiltersBar } from "../components/pipeline-filters";
+import { PipelineFiltersPanel, PipelineFiltersRow } from "../components/pipeline-filters";
 import { PipelineStatsBar } from "../components/pipeline-stats";
 import { EMPTY_FILTERS, computeStats, filterOpportunities, focusOf, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
 import { useSelectedPipeline } from "../hooks/use-funnels";
@@ -68,6 +69,7 @@ export function PipelinePage() {
   };
   const [moveRequest, setMoveRequest] = useState<MoveRequest>(null);
   const [creating, setCreating] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
 
   const stageList = stages.data ?? [];
   const stagesById = useMemo(() => stageIndex(stageList), [stageList]);
@@ -119,7 +121,12 @@ export function PipelinePage() {
     return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
   }
 
-  const picker = <FunnelMenu pipelines={funnels.pipelines} current={funnel} onChange={funnels.select} />;
+  // Vai no cabeçalho, ao lado do título.
+  const picker = (
+    <div data-header-picker className="order-2 flex min-w-0 max-sm:min-w-28 max-sm:flex-1">
+      <FunnelMenu pipelines={funnels.pipelines} current={funnel} onChange={funnels.select} />
+    </div>
+  );
   const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
   const queries = [stages, opportunities, directory, sources];
   // Tela de erro só sem dados; com dados, uma falha na atualização vira faixa e nada se perde.
@@ -127,11 +134,11 @@ export function PipelinePage() {
   const staleError = queries.find((q) => q.error)?.error ?? funnels.query.error;
   const retry = () => { queries.forEach((q) => q.refetch()); void funnels.query.refetch(); };
 
-  if (loading) return <div className="flex flex-1 flex-col gap-3"><div className="flex">{picker}</div><PipelineSkeleton /></div>;
+  if (loading) return <><HeaderContent>{picker}</HeaderContent><PipelineSkeleton /></>;
   if (missing) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="flex">{picker}</div>
+        <HeaderContent>{picker}</HeaderContent>
         <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
           <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
         </ErrorState>
@@ -144,32 +151,39 @@ export function PipelinePage() {
   return (
     <StaleData error={staleError} onRetry={retry}>
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <StaleNotice />
-      <div className="flex flex-wrap items-center gap-2">
+      <HeaderContent>
         {picker}
-        {!summaryOpen && filters.focus !== "all" ? (
-          // No celular o selo desce para uma linha própria, sem apertar o botão do funil.
-          <div className="max-sm:order-last max-sm:basis-full">
-            <button
-              type="button"
-              aria-label={`Tirar o foco: ${focusOf(filters.focus, rules).label}`}
-              onClick={() => setFilters((f) => ({ ...f, focus: "all" }))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-highlight px-3 text-xs font-semibold text-highlight-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {focusOf(filters.focus, rules).label} <X className="size-3.5" aria-hidden />
-            </button>
-          </div>
-        ) : null}
-        <Button variant="secondary" className="max-sm:h-11 max-sm:gap-1 max-sm:px-3 sm:ml-auto"
-          aria-expanded={summaryOpen} aria-controls={summaryOpen ? "resumo-funil" : undefined} onClick={toggleSummary}>
-          Resumo <ChevronDown className={cn("transition-transform", summaryOpen && "rotate-180")} aria-hidden />
-        </Button>
-        {funnel.is_active ? (
-          <Button variant="accent" className="max-sm:h-11 max-sm:gap-1 max-sm:px-3" aria-label="Nova oportunidade" onClick={() => setCreating(true)}>
-            <Plus /> <span className="sm:hidden">Nova</span><span className="max-sm:hidden">Nova oportunidade</span>
+        {/* No celular os botões entram soltos na linha do funil; no computador, juntos à direita. */}
+        <div data-header-actions className="contents sm:order-4 sm:ml-auto sm:flex sm:items-center sm:gap-2">
+          <Button variant="secondary" className="aria-expanded:bg-muted max-sm:order-4 max-sm:h-11 max-sm:px-3"
+            aria-expanded={summaryOpen} aria-controls={summaryOpen ? "resumo-funil" : undefined} onClick={toggleSummary}>
+            Resumo <ChevronDown className={cn("transition-transform max-sm:hidden", summaryOpen && "rotate-180")} aria-hidden />
           </Button>
-        ) : null}
-      </div>
+          {funnel.is_active ? (
+            <Button variant="accent" className="max-sm:order-4 max-sm:h-11 max-sm:gap-1 max-sm:px-3" aria-label="Nova oportunidade" onClick={() => setCreating(true)}>
+              <Plus /> <span className="sm:hidden">Nova</span><span className="max-sm:hidden">Nova oportunidade</span>
+            </Button>
+          ) : null}
+        </div>
+        <PipelineFiltersRow value={filters} onChange={setFilters} rules={rules}
+          leading={!summaryOpen && filters.focus !== "all" ? (
+            // Com o resumo fechado, o selo diz qual indicador está em foco. No celular ocupa uma linha própria.
+            // Na faixa única (tela bem larga) a aba marcada fica ao lado e o selo só espremeria a busca.
+            <div className="max-sm:basis-full min-[112.5rem]:hidden">
+              <button
+                type="button"
+                aria-label={`Tirar o foco: ${focusOf(filters.focus, rules).label}`}
+                onClick={() => setFilters((f) => ({ ...f, focus: "all" }))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-highlight px-3 text-xs font-semibold whitespace-nowrap text-highlight-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {focusOf(filters.focus, rules).label} <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          ) : null}
+          showMore={moreFilters} onToggleMore={() => setMoreFilters((v) => !v)}
+          className="order-7 w-full min-[112.5rem]:order-3 min-[112.5rem]:w-auto min-[112.5rem]:min-w-0 min-[112.5rem]:flex-1 min-[112.5rem]:basis-0 min-[112.5rem]:flex-nowrap" />
+      </HeaderContent>
+      <StaleNotice />
       {!funnel.is_active ? (
         <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2 text-sm text-warning">
           Este funil está desativado: dá para consultar, mas não criar nem mover cards.
@@ -202,7 +216,7 @@ export function PipelinePage() {
         </section>
       ) : null}
 
-      <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} rules={rules} />
+      <PipelineFiltersPanel value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} showMore={moreFilters} />
       {all.length === 0 && funnel.is_active ? (
         <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-5"
           description={`Cadastre a primeira oportunidade para começar a acompanhar o funil.${firstOpenName ? ` Ela entra em “${firstOpenName}”.` : ""}`}>
@@ -250,8 +264,7 @@ export function PipelinePage() {
 function PipelineSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" aria-busy="true" aria-label="Carregando o funil">
-      <Skeleton className="h-10 rounded-lg" />
-      <div className="flex min-h-[18rem] flex-1 gap-3 overflow-hidden">
+      <div className="flex min-h-[18rem] flex-1 gap-3 overflow-hidden flat:h-72 flat:flex-none">
         {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-full w-[18.5rem] shrink-0 rounded-2xl" />)}
       </div>
     </div>

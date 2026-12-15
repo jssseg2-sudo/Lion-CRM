@@ -11,7 +11,7 @@ export function FunnelMenu({ pipelines, current, onChange }: {
 }) {
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="secondary" className="min-w-0 max-sm:h-11 max-sm:flex-1 max-sm:justify-between max-sm:px-3 sm:max-w-96" />}>
+      <MenuTrigger render={<Button variant="secondary" className="min-w-0 max-sm:h-11 max-sm:flex-1 max-sm:justify-between max-sm:px-3 sm:max-w-52 xl:max-w-96 min-[112.5rem]:max-w-60" />}>
         <span className="flex min-w-0 flex-col items-start leading-tight sm:flex-row sm:items-center sm:gap-1.5">
           <span className="text-[11px] text-muted-foreground sm:text-sm">Funil:</span>
           <span className="max-w-full truncate font-semibold">{current.name}</span>

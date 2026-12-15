@@ -13,7 +13,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Alterado
 
-- **Funil com o quadro maior:** o quadro ocupa a altura da tela e as colunas rolam por dentro. Uma barra única traz o botão "Funil: …" (lista os funis, marca o atual e os desativados), "Resumo" e "Nova oportunidade". "Oportunidades em andamento", os indicadores e os atalhos de configuração ficam no "Resumo", fechado por padrão e lembrado no navegador.
+- **Funil com o quadro maior:** o quadro ocupa a altura da tela e as colunas rolam por dentro. O cabeçalho reúne o título, o botão "Funil: …" (lista os funis, marca o atual e os desativados), "Resumo", "Nova oportunidade", a pesquisa, o foco rápido e "Filtros": duas faixas no computador e uma só em telas a partir de 1800 px. "Oportunidades em andamento", os indicadores e os atalhos de configuração ficam no "Resumo", fechado por padrão e lembrado no navegador.
 - **Menu do usuário** saiu do cabeçalho e foi para o rodapé da barra lateral (no celular, para o rodapé do menu).
 
 ### Corrigido

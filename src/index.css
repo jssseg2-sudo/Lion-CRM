@@ -6,6 +6,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Telas baixas de computador (ex.: 1366×657): o painel do login compacta. */
 @custom-variant short (@media (max-height: 760px));
+/* Celular deitado: não sobra altura para prender o quadro do funil na janela. */
+@custom-variant flat (@media (max-height: 500px));
 
 @theme inline {
   --font-heading: var(--font-heading-family);

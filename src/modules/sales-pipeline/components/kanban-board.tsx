@@ -80,7 +80,7 @@ export function KanbanBoard({ stages, groups, ctx, onDrop }: {
       <div
         role="list"
         aria-label="Etapas do funil"
-        className="relative -mx-4 flex min-h-[18rem] flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:snap-none"
+        className="relative -mx-4 flex min-h-[18rem] flat:h-72 flat:flex-none flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:snap-none"
       >
         {stages.map((stage) => (
           <KanbanColumn key={stage.id} stage={stage} items={groups.get(stage.id) ?? []} ctx={ctx} />
