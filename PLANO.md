@@ -684,6 +684,9 @@ Detalhes do modelo atual para o José revisar:
 
 **Entregas:**
 - **08.1a (Backend):** migration 021 só no dev (a 08d passa a usar a 022). Passagens, sequência configurável, papéis, RLS por papel, linha do tempo e conversão das cópias que existem no dev para passagens do card de origem (atividades e observações das cópias vão para o card de origem).
+  - **Entregue em 14/12** (branch `feat/fase-08-1-card-unico`, commits 1e375b3 e 04e5ed2, rebaseada sobre a 66e4000). Migration 021 **aplicada só no dev**. Conversão: 58 cópias viraram passagens; 398 atividades e 230 notas preservadas; relatórios de Vendas idênticos antes e depois. npm test 424/424, test:db 283/283, test:remote 53/53. Contrato da API: `docs/modules/SALES-PIPELINE.md` e `/var/lib/openbot/OpenBot/Shared/backend-08-1a-contrato-api.md`.
+  - **Regras assumidas pelo Arquiteto (o José pode mudar):** supervisor vê tudo e atribui papéis como gerente e admin; só a gestão atribui papéis do card; card criado direto num funil com papel do setor deixa esse papel com o dono; ver o cliente por participar do card não dá direito de editá-lo nem de criar negócio; enviar para um funil onde o card já está devolve a passagem que existe; a passagem de origem não sai (arquive o card); papel do setor vago deixa a passagem sem responsável; ganhar em Vendas abre sozinho Financeiro, Projetos, Compras e Instalação; o calendário mostra o funil da atividade.
+  - Três testes de tela dependem da 08.1b: envio sem resposta, ligações do card e indicador de rolagem do seletor em 360 px.
 - **08.1b (Frontend):** ficha com "Onde está" e "Responsáveis", linha do tempo com filtros, kanban por passagem, telas de sequência e papéis em Configurações. 360 px e computador.
 - **08.1c (QA):** conferência rápida do que mudou; o completo fica para a bateria noturna.
 - Depois volta a 08d/08e (outras seções de Configurações).
