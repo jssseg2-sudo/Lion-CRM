@@ -114,6 +114,9 @@ test("administrador: menu com as 15 seções, 4 delas \"Em breve\", abre em Minh
     assert.equal(await nav(page).getByRole("link", { name: "Minha conta" }).count(), 1);
     assert.equal(await page.getByRole("heading", { name: "Seus dados" }).count(), 1);
     await shot(page, "08d-menu-15-secoes");
+    await page.goto(`${BASE}/configuracoes/fluxos`);
+    await page.getByRole("heading", { name: "Fluxos do funil" }).waitFor();
+    await shot(page, "08d-fluxos-desktop");
   });
 });
 
@@ -143,6 +146,10 @@ test("celular 360 px: a seção se troca pelo seletor, sem rolagem lateral", asy
     await page.getByRole("heading", { name: "Logo" }).waitFor();
     await fitsWidth(page);
     await shot(page, "08d-celular-empresa");
+    await select.selectOption({ label: "Fluxos do funil" });
+    await page.getByRole("heading", { name: "Fluxos do funil" }).waitFor();
+    await fitsWidth(page);
+    await shot(page, "08d-celular-fluxos");
   });
 });
 

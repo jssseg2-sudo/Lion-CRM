@@ -422,7 +422,9 @@ describe("G4: casos que o teste do Frontend não cobre", () => {
       await page.getByRole("alert").filter({ hasText: OFFLINE_MESSAGE }).first().waitFor({ timeout: 40_000 });
       await page.locator("[data-stale-notice]").first().waitFor({ timeout: 40_000 });
       await page.getByRole("link", { name: "Voltar ao funil" }).click();
-      await page.getByRole("link", { name: /Regras/ }).first().click();
+      // As regras agora ficam em Configurações, no menu do funil (o Resumo começa fechado).
+      await page.getByRole("button", { name: /^Funil:/ }).click();
+      await page.getByRole("menuitem", { name: "Regras do funil" }).click();
       await page.locator("#cfg-days").waitFor();
       await page.waitForTimeout(6000);
       t.diagnostic(`ao voltar: campo=${await page.locator("#cfg-days").inputValue()} salvarBloqueado=${await save(page).isDisabled()} avisoSemInternet=${await page.locator("[data-stale-notice]").count()} banco=${await saved()}`);
