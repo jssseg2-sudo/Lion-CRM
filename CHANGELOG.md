@@ -11,8 +11,14 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 - **Fase 08b — telas dos vários funis:** aba "Funil" com seletor de funil, "Enviar para outro funil" com "veio de"/"enviado para", tela "Funis e colunas" (admin; gerente ajusta os dias para parado), nome do funil no Calendário e na ficha do cliente e filtro de funil nos Relatórios. Corrige os achados B1 a B3 do QA da 07d e avisa que atividades em negócios de colegas não entram nos totais filtrados.
 - **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, aplicada só no dev).
 
+### Alterado
+
+- **Funil com o quadro maior:** o quadro ocupa a altura da tela e as colunas rolam por dentro. O cabeçalho reúne o título, o botão "Funil: …" (lista os funis, marca o atual e os desativados), "Resumo", "Nova oportunidade", a pesquisa, o foco rápido e "Filtros": duas faixas no computador e uma só em telas a partir de 1800 px. "Oportunidades em andamento", os indicadores e os atalhos de configuração ficam no "Resumo", fechado por padrão e lembrado no navegador.
+- **Menu do usuário** saiu do cabeçalho e foi para o rodapé da barra lateral (no celular, para o rodapé do menu).
+
 ### Corrigido
 
+- **Seletor de funil:** a lista de funis não fecha mais sozinha quando os cards terminam de carregar; em “Funis e colunas” no celular, o funil aberto não fica mais debaixo da seta da ponta quando há muitos funis.
 - **Login em telas baixas de computador:** a logo diminui conforme a altura e o painel compacta; não encosta mais no selo "Gestão comercial" nem cria rolagem em 1024×600, 1280×650 e 1366×657.
 - **Testes E2E antigos (funil, clientes e membros):** passam a arquivar no fim os clientes e cards `[E2E]` que criam, mesmo quando um teste falha; antes sobravam 2 clientes ativos no banco de dev por rodada.
 - **Fase 08c.1 — correções do QA dos vários funis (telas):** envio sem resposta confere se o card chegou antes de enviar de novo; coluna ou funil só com card arquivado oferece "Desativar" em vez de "Apagar"; Regras do funil mostra o que está marcado em funis ou colunas desativados; no celular, o seletor de funis avisa que há mais nomes para o lado; desarquivar card repetido tem frase própria.

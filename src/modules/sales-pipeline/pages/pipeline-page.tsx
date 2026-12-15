@@ -1,23 +1,26 @@
-import { Columns3, KanbanSquare, Plus, Settings2, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Columns3, KanbanSquare, Plus, Settings2, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { StaleData, StaleNotice } from "@/components/feedback/stale-data";
 import { EmptyState, ErrorState, Skeleton } from "@/components/feedback/states";
 import { notify } from "@/components/feedback/toaster";
+import { HeaderContent } from "@/components/layout/header-slot";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/core/auth/auth-provider";
 import { useCompany } from "@/core/auth/company-context";
+import { useUiStore } from "@/core/shared/ui-store";
+import { cn } from "@/lib/utils";
 import { canConfigureFunnel, seesAllRecords } from "@/modules/members";
+import { FunnelMenu } from "../components/funnel-menu";
 import { KanbanBoard } from "../components/kanban-board";
 import { MoveDialog, type MoveRequest } from "../components/move-dialog";
 import { NewOpportunityDialog } from "../components/new-opportunity-dialog";
 import type { CardContext } from "../components/opportunity-card";
 import { OpportunitySheet } from "../components/opportunity-sheet";
-import { PipelineFiltersBar } from "../components/pipeline-filters";
-import { PipelinePicker } from "../components/pipeline-picker";
+import { PipelineFiltersPanel, PipelineFiltersRow } from "../components/pipeline-filters";
 import { PipelineStatsBar } from "../components/pipeline-stats";
-import { EMPTY_FILTERS, computeStats, filterOpportunities, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
+import { EMPTY_FILTERS, computeStats, filterOpportunities, focusOf, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
 import { useSelectedPipeline } from "../hooks/use-funnels";
 import {
   pipelineKeys, useDirectory, useFindOpportunity, useLeadSources, useMoveOpportunity, useOpportunities, usePipelineRules, useStages,
@@ -49,6 +52,8 @@ export function PipelinePage() {
   const move = useMoveOpportunity(funnelId);
   const { rules, failed: rulesFailed } = usePipelineRules(funnelId);
   const now = useNow();
+  const summaryOpen = useUiStore((s) => s.funnelSummaryOpen);
+  const toggleSummary = useUiStore((s) => s.toggleFunnelSummary);
 
   const [filters, setFilters] = useState<PipelineFilters>(EMPTY_FILTERS);
   // ?oportunidade=<id> abre o painel direto (links da ficha do cliente).
@@ -64,6 +69,7 @@ export function PipelinePage() {
   };
   const [moveRequest, setMoveRequest] = useState<MoveRequest>(null);
   const [creating, setCreating] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false);
 
   const stageList = stages.data ?? [];
   const stagesById = useMemo(() => stageIndex(stageList), [stageList]);
@@ -115,7 +121,12 @@ export function PipelinePage() {
     return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
   }
 
-  const picker = <PipelinePicker pipelines={funnels.pipelines} value={funnel.id} onChange={funnels.select} />;
+  // Vai no cabeçalho, ao lado do título.
+  const picker = (
+    <div data-header-picker className="order-2 flex min-w-0 max-sm:min-w-28 max-sm:flex-1">
+      <FunnelMenu pipelines={funnels.pipelines} current={funnel} onChange={funnels.select} />
+    </div>
+  );
   const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
   const queries = [stages, opportunities, directory, sources];
   // Tela de erro só sem dados; com dados, uma falha na atualização vira faixa e nada se perde.
@@ -123,115 +134,141 @@ export function PipelinePage() {
   const staleError = queries.find((q) => q.error)?.error ?? funnels.query.error;
   const retry = () => { queries.forEach((q) => q.refetch()); void funnels.query.refetch(); };
 
-  if (loading) return <div className="flex flex-col gap-4">{picker}<PipelineSkeleton /></div>;
-  if (missing) {
-    return (
-      <div className="flex flex-col gap-4">
-        {picker}
-        <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
-          <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
-        </ErrorState>
-      </div>
-    );
-  }
-  if (stageList.length === 0 && funnel.is_sales) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
+  if (!loading && !missing && stageList.length === 0 && funnel.is_sales) return <NoStages canConfigure={canConfigureFunnel(current.commercial_role)} companyId={current.company_id} />;
+  const ready = !loading && !missing;
   const firstOpenName = stageList.find((s) => s.stage_type === "open")?.name;
 
   return (
-    <StaleData error={staleError} onRetry={retry}>
-    <div className="flex flex-col gap-6">
-      <StaleNotice />
-      <section className="animate-rise flex flex-col gap-4">
+    <>
+      {/* O botão de funil fica no mesmo lugar enquanto carrega: assim a lista aberta não fecha sozinha. */}
+      <HeaderContent>
         {picker}
-        {!funnel.is_active ? (
-          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
-            Este funil está desativado: dá para consultar, mas não criar nem mover cards.
-          </p>
+        {ready ? (
+          <>
+            {/* No celular os botões entram soltos na linha do funil; no computador, juntos à direita. */}
+            <div data-header-actions className="contents sm:order-4 sm:ml-auto sm:flex sm:items-center sm:gap-2">
+              <Button variant="secondary" className="aria-expanded:bg-muted max-sm:order-4 max-sm:h-11 max-sm:px-3"
+                aria-expanded={summaryOpen} aria-controls={summaryOpen ? "resumo-funil" : undefined} onClick={toggleSummary}>
+                Resumo <ChevronDown className={cn("transition-transform max-sm:hidden", summaryOpen && "rotate-180")} aria-hidden />
+              </Button>
+              {funnel.is_active ? (
+                <Button variant="accent" className="max-sm:order-4 max-sm:h-11 max-sm:gap-1 max-sm:px-3" aria-label="Nova oportunidade" onClick={() => setCreating(true)}>
+                  <Plus /> <span className="sm:hidden">Nova</span><span className="max-sm:hidden">Nova oportunidade</span>
+                </Button>
+              ) : null}
+            </div>
+            <PipelineFiltersRow value={filters} onChange={setFilters} rules={rules}
+              leading={!summaryOpen && filters.focus !== "all" ? (
+                // Com o resumo fechado, o selo diz qual indicador está em foco. No celular ocupa uma linha própria.
+                // Na faixa única (tela bem larga) a aba marcada fica ao lado e o selo só espremeria a busca.
+                <div className="max-sm:basis-full min-[112.5rem]:hidden">
+                  <button
+                    type="button"
+                    aria-label={`Tirar o foco: ${focusOf(filters.focus, rules).label}`}
+                    onClick={() => setFilters((f) => ({ ...f, focus: "all" }))}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-highlight px-3 text-xs font-semibold whitespace-nowrap text-highlight-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {focusOf(filters.focus, rules).label} <X className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+              ) : null}
+              showMore={moreFilters} onToggleMore={() => setMoreFilters((v) => !v)}
+              className="order-7 w-full min-[112.5rem]:order-3 min-[112.5rem]:w-auto min-[112.5rem]:min-w-0 min-[112.5rem]:flex-1 min-[112.5rem]:basis-0 min-[112.5rem]:flex-nowrap" />
+          </>
         ) : null}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="font-heading text-xl font-semibold">Oportunidades em andamento</h2>
-            <p className="text-sm text-muted-foreground">
-              {seesAllRecords(current.commercial_role) ? "Negócios de toda a equipe." : "Os seus negócios."} Arraste os cards entre as etapas; tudo fica no histórico.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row">
-            {canConfigureFunnel(current.commercial_role) ? (
-              <>
-                <Link to="/funil/configuracoes/funis" className={buttonVariants({ variant: "secondary" })}><Columns3 /> Funis e colunas</Link>
-                <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary" })}><SlidersHorizontal /> Regras do funil</Link>
-              </>
+      </HeaderContent>
+      {loading ? <PipelineSkeleton /> : missing ? (
+        <ErrorState title="Não foi possível carregar o funil" description={missing.error?.message}>
+          <Button variant="secondary" onClick={retry}>Tentar de novo</Button>
+        </ErrorState>
+      ) : (
+        <StaleData error={staleError} onRetry={retry}>
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <StaleNotice />
+            {!funnel.is_active ? (
+              <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2 text-sm text-warning">
+                Este funil está desativado: dá para consultar, mas não criar nem mover cards.
+              </p>
             ) : null}
-            {funnel.is_active ? (
-              <Button variant="accent" className="col-span-2 max-sm:h-11" onClick={() => setCreating(true)}><Plus /> Nova oportunidade</Button>
+            {rulesFailed ? (
+              <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2 text-sm text-warning">
+                Não foi possível ler as regras da empresa. Enquanto isso, o funil usa o padrão ({rules.stalledDays} dias para “parada”).
+              </p>
             ) : null}
+
+            {summaryOpen ? (
+              <section id="resumo-funil" aria-labelledby="resumo-funil-titulo" className="animate-rise flex flex-col gap-3">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+                  <div>
+                    <h2 id="resumo-funil-titulo" className="font-heading text-lg font-semibold">Oportunidades em andamento</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {seesAllRecords(current.commercial_role) ? "Negócios de toda a equipe." : "Os seus negócios."} Arraste os cards entre as etapas; tudo fica no histórico.
+                    </p>
+                  </div>
+                  {canConfigureFunnel(current.commercial_role) ? (
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                      <Link to="/funil/configuracoes/funis" className={buttonVariants({ variant: "secondary", size: "sm" })}><Columns3 /> Funis e colunas</Link>
+                      <Link to="/funil/configuracoes" className={buttonVariants({ variant: "secondary", size: "sm" })}><SlidersHorizontal /> Regras do funil</Link>
+                    </div>
+                  ) : null}
+                </div>
+                <PipelineStatsBar stats={stats} focus={filters.focus} stalledDays={rules.stalledDays}
+                  onFocus={(focus) => setFilters((f) => ({ ...f, focus }))} />
+              </section>
+            ) : null}
+
+            <PipelineFiltersPanel value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} showMore={moreFilters} />
+            {all.length === 0 && funnel.is_active ? (
+              <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-5"
+                description={`Cadastre a primeira oportunidade para começar a acompanhar o funil.${firstOpenName ? ` Ela entra em “${firstOpenName}”.` : ""}`}>
+                <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
+              </EmptyState>
+            ) : null}
+            {all.length >= OPPORTUNITY_LIMIT ? (
+              <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2 text-sm text-warning">
+                Mostrando as {OPPORTUNITY_LIMIT} oportunidades movimentadas mais recentemente. Use os filtros para refinar; os indicadores consideram só estas.
+              </p>
+            ) : null}
+            <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
+
+            <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} funnelName={funnel.name} />
+            <MoveDialog
+              request={moveRequest}
+              stages={stageList}
+              pending={move.isPending}
+              sales={funnel.is_sales}
+              onCancel={() => setMoveRequest(null)}
+              onConfirm={({ opp, toStageId, lostReason, note }) =>
+                move.mutate(
+                  { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, note },
+                  {
+                    onSuccess: () => setMoveRequest(null),
+                    // Conflito: o card já está em outra etapa; o diálogo ficaria com a etapa antiga.
+                    onError: (e) => { if (e instanceof PipelineError && e.isStageConflict) setMoveRequest(null); },
+                  },
+                )}
+            />
+            <OpportunitySheet
+              opp={openOpp}
+              ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules, pipelines: funnels.pipelines, onOpenCard: setOpenId }}
+              onClose={() => setOpenId(null)}
+              onMove={(o) => {
+                const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);
+                if (next) setMoveRequest({ opp: o, toStageId: next.id });
+              }}
+            />
           </div>
-        </div>
-        {rulesFailed ? (
-          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
-            Não foi possível ler as regras da empresa. Enquanto isso, o funil usa o padrão ({rules.stalledDays} dias para “parada”).
-          </p>
-        ) : null}
-        <PipelineStatsBar stats={stats} focus={filters.focus} stalledDays={rules.stalledDays}
-          onFocus={(focus) => setFilters((f) => ({ ...f, focus }))} />
-      </section>
-
-      <section className="animate-rise flex flex-col gap-4 [animation-delay:80ms]">
-        <PipelineFiltersBar value={filters} onChange={setFilters} members={members} sources={sourceList} resultCount={visible.length} rules={rules} />
-        {all.length === 0 && funnel.is_active ? (
-          <EmptyState icon={KanbanSquare} title="Nenhuma oportunidade ainda" className="py-8"
-            description={`Cadastre a primeira oportunidade para começar a acompanhar o funil.${firstOpenName ? ` Ela entra em “${firstOpenName}”.` : ""}`}>
-            <Button onClick={() => setCreating(true)}><Plus /> Cadastrar a primeira</Button>
-          </EmptyState>
-        ) : null}
-        {all.length >= OPPORTUNITY_LIMIT ? (
-          <p role="status" className="rounded-xl border border-warning/40 bg-warning/8 px-4 py-2.5 text-sm text-warning">
-            Mostrando as {OPPORTUNITY_LIMIT} oportunidades movimentadas mais recentemente. Use os filtros para refinar; os indicadores consideram só estas.
-          </p>
-        ) : null}
-        <KanbanBoard stages={stageList} groups={groups} ctx={ctx} onDrop={handleDrop} />
-      </section>
-
-      <NewOpportunityDialog open={creating} onOpenChange={setCreating} stages={stageList} sources={sourceList} members={members} funnelName={funnel.name} />
-      <MoveDialog
-        request={moveRequest}
-        stages={stageList}
-        pending={move.isPending}
-        sales={funnel.is_sales}
-        onCancel={() => setMoveRequest(null)}
-        onConfirm={({ opp, toStageId, lostReason, note }) =>
-          move.mutate(
-            { opportunityId: opp.id, toStageId, expectedStageId: opp.stage_id, lostReason, note },
-            {
-              onSuccess: () => setMoveRequest(null),
-              // Conflito: o card já está em outra etapa; o diálogo ficaria com a etapa antiga.
-              onError: (e) => { if (e instanceof PipelineError && e.isStageConflict) setMoveRequest(null); },
-            },
-          )}
-      />
-      <OpportunitySheet
-        opp={openOpp}
-        ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules, pipelines: funnels.pipelines, onOpenCard: setOpenId }}
-        onClose={() => setOpenId(null)}
-        onMove={(o) => {
-          const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);
-          if (next) setMoveRequest({ opp: o, toStageId: next.id });
-        }}
-      />
-    </div>
-    </StaleData>
+        </StaleData>
+      )}
+    </>
   );
 }
 
 function PipelineSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando o funil">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[4.5rem] rounded-xl" />)}
-      </div>
-      <Skeleton className="h-10 rounded-lg" />
-      <div className="flex gap-3 overflow-hidden">
-        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-96 w-[18.5rem] shrink-0 rounded-2xl" />)}
+    <div className="flex min-h-0 flex-1 flex-col gap-3" aria-busy="true" aria-label="Carregando o funil">
+      <div className="flex min-h-[18rem] flex-1 gap-3 overflow-hidden flat:h-72 flat:flex-none">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-full w-[18.5rem] shrink-0 rounded-2xl" />)}
       </div>
     </div>
   );

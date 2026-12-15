@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/field";
 import { useCompany } from "@/core/auth/company-context";
@@ -10,57 +10,75 @@ import { EMPTY_FILTERS, focusOptions, hasActiveFilters, type PipelineFilters, ty
 import { memberName } from "../domain/labels";
 import type { DirectoryMember, LeadSource } from "../types";
 
-export function PipelineFiltersBar({ value, onChange, members, sources, resultCount, rules }: {
+/** Linha de cima: busca, foco rápido e o botão "Filtros" (vai no cabeçalho do Funil). */
+export function PipelineFiltersRow({ value, onChange, rules, showMore, onToggleMore, leading, className }: {
+  value: PipelineFilters;
+  onChange: (f: PipelineFilters) => void;
+  rules: PipelineRules;
+  showMore: boolean;
+  onToggleMore: () => void;
+  /** Vem antes da busca (ex.: o selo do foco). */
+  leading?: ReactNode;
+  className?: string;
+}) {
+  const set = <K extends keyof PipelineFilters>(k: K, v: PipelineFilters[K]) => onChange({ ...value, [k]: v });
+  const extraActive = value.owner !== "all" || value.sourceId !== "all" || Boolean(value.from) || Boolean(value.to);
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      {leading}
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input
+          type="search"
+          aria-label="Pesquisar oportunidades"
+          placeholder="Pesquisar cliente, telefone, cidade ou tipo de projeto"
+          className="pl-9"
+          value={value.search}
+          onChange={(e) => set("search", e.currentTarget.value)}
+        />
+      </div>
+      <div role="radiogroup" aria-label="Foco rápido" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 max-xl:order-last max-xl:basis-full">
+        {focusOptions(rules).map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            role="radio"
+            aria-checked={value.focus === f.value}
+            title={f.hint}
+            onClick={() => set("focus", f.value)}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              value.focus === f.value && "bg-surface text-foreground shadow-card",
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <Button variant="secondary" onClick={onToggleMore} aria-expanded={showMore} aria-controls={showMore ? "filtros-avancados" : undefined}>
+        <SlidersHorizontal /> Filtros{extraActive ? <span className="size-1.5 rounded-full bg-primary dark:bg-accent" aria-label="(ativos)" /> : null}
+      </Button>
+    </div>
+  );
+}
+
+/** Parte que fica na tela, acima do quadro: filtros avançados e a contagem com "Limpar filtros". */
+export function PipelineFiltersPanel({ value, onChange, members, sources, resultCount, showMore }: {
   value: PipelineFilters;
   onChange: (f: PipelineFilters) => void;
   members: DirectoryMember[];
   sources: LeadSource[];
   resultCount: number;
-  rules: PipelineRules;
+  showMore: boolean;
 }) {
-  const [showMore, setShowMore] = useState(false);
   // Vendedor só tem os próprios negócios: filtrar por responsável não faz sentido.
   const seesAll = seesAllRecords(useCompany().current.commercial_role);
   const set = <K extends keyof PipelineFilters>(k: K, v: PipelineFilters[K]) => onChange({ ...value, [k]: v });
-  const extraActive = value.owner !== "all" || value.sourceId !== "all" || Boolean(value.from) || Boolean(value.to);
+  if (!showMore && !hasActiveFilters(value)) return null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            type="search"
-            aria-label="Pesquisar oportunidades"
-            placeholder="Pesquisar cliente, telefone, cidade ou tipo de projeto"
-            className="pl-9"
-            value={value.search}
-            onChange={(e) => set("search", e.currentTarget.value)}
-          />
-        </div>
-        <div role="radiogroup" aria-label="Foco rápido" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
-          {focusOptions(rules).map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              role="radio"
-              aria-checked={value.focus === f.value}
-              title={f.hint}
-              onClick={() => set("focus", f.value)}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                value.focus === f.value && "bg-surface text-foreground shadow-card",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <Button variant="secondary" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} aria-controls="filtros-avancados">
-          <SlidersHorizontal /> Filtros{extraActive ? <span className="size-1.5 rounded-full bg-primary dark:bg-accent" aria-label="(ativos)" /> : null}
-        </Button>
-      </div>
-
+    <div className="flex flex-col gap-2">
       {showMore ? (
         <div id="filtros-avancados" className={cn("grid gap-3 rounded-xl border border-border/70 bg-surface p-4 shadow-card sm:grid-cols-2", seesAll ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
           {seesAll ? (

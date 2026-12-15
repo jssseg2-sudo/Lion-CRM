@@ -10,6 +10,9 @@ type UiState = {
   /** Último funil escolhido em cada empresa. */
   lastPipeline: Record<string, string>;
   setLastPipeline: (companyId: string, pipelineId: string) => void;
+  /** Bloco "Oportunidades em andamento" do Funil (fechado por padrão). */
+  funnelSummaryOpen: boolean;
+  toggleFunnelSummary: () => void;
 };
 
 export const useUiStore = create<UiState>()(
@@ -21,7 +24,14 @@ export const useUiStore = create<UiState>()(
       setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
       lastPipeline: {},
       setLastPipeline: (companyId, pipelineId) => set((s) => ({ lastPipeline: { ...s.lastPipeline, [companyId]: pipelineId } })),
+      funnelSummaryOpen: false,
+      toggleFunnelSummary: () => set((s) => ({ funnelSummaryOpen: !s.funnelSummaryOpen })),
     }),
-    { name: "lion-crm-ui", partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, lastPipeline: s.lastPipeline }) },
+    {
+      name: "lion-crm-ui",
+      partialize: (s) => ({
+        sidebarCollapsed: s.sidebarCollapsed, lastPipeline: s.lastPipeline, funnelSummaryOpen: s.funnelSummaryOpen,
+      }),
+    },
   ),
 );

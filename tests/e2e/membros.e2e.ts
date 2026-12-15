@@ -31,6 +31,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { abrirResumo } from "./funil-tela.ts";
 import { arquivarDaExecucao } from "./limpeza";
 
 const env = process.env;
@@ -120,7 +121,8 @@ const statNumber = async (page: Page, label: string) => {
 /** Faz a API devolver as oportunidades [E2E] desta execução com a última movimentação `ageDays` dias atrás. */
 async function fakeAging(page: Page) {
   const state = { ageDays: 0, patched: 0 };
-  await page.route(/\/rest\/v1\/opportunities\?/, async (route) => {
+  // Um funil lê a visão card_board (card único); "todos os funis" lê opportunities.
+  await page.route(/\/rest\/v1\/(opportunities|card_board)\?/, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);
@@ -137,7 +139,7 @@ async function fakeAging(page: Page) {
 
 async function openFunil(page: Page) {
   await page.goto(`${BASE}/funil`);
-  await page.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+  await abrirResumo(page);
   await page.locator('[data-testid="opportunity-card"]', { hasText: RUN }).first().waitFor();
 }
 const card = (page: Page) => page.locator('[data-testid="opportunity-card"]', { hasText: RUN });
@@ -591,7 +593,7 @@ describe("4. regras do funil e cards parados", () => {
     aging.ageDays = 3;
     // Volta ao funil pela própria tela (sem recarregar a página): a regra nova já vale.
     await admin.getByRole("link", { name: "Voltar ao funil" }).click();
-    await admin.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+    await abrirResumo(admin);
     await card(admin).first().waitFor();
     await admin.getByText("3+ dias sem mover").waitFor();
     await card(admin).getByText(/Parada/).waitFor();
@@ -621,7 +623,7 @@ describe("4. regras do funil e cards parados", () => {
     const s = await fakeAging(seller);
     s.ageDays = 3;
     await seller.goto(`${BASE}/funil`);
-    await seller.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+    await abrirResumo(seller);
     await seller.locator('[data-testid="opportunity-card"]', { hasText: RUN }).first().waitFor();
     await seller.getByText("3+ dias sem mover").waitFor();
     await card(seller).getByText(/Parada/).waitFor();

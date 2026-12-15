@@ -60,6 +60,7 @@ src/modules/sales-pipeline/
 ├── services/pipeline-settings-service.ts  regras por empresa (company_settings)
 ├── hooks/use-pipeline.ts          React Query (consultas, mutações otimistas, atualização automática, regras)
 ├── components/
+│   ├── funnel-menu.tsx            botão "Funil: …" do quadro, com a lista de funis
 │   ├── kanban-board.tsx           DndContext, colunas, overlay, acessibilidade
 │   ├── opportunity-card.tsx       card e menu "Mover para"
 │   ├── pipeline-stats.tsx         indicadores
@@ -73,6 +74,16 @@ src/modules/sales-pipeline/
 ```
 
 Componentes do design system usados: `Card`, `Badge`, `Button`, `Dialog`, `Sheet`, `Tabs`, `Menu`, `Input/Select/Textarea/FormField`, `Avatar`, `EmptyState/ErrorState/Skeleton`.
+
+## Tela do funil
+
+Os controles ficam no cabeçalho do app (`layout/header-slot.tsx`), e o quadro ocupa o resto da altura:
+
+- **Computador:** faixa 1 com o título "Funil", o botão "Funil: …", "Resumo", "Nova oportunidade" e a empresa; faixa 2 com pesquisa, foco rápido e "Filtros". Abaixo de 1280 px o foco rápido desce para uma linha própria; a partir de 1800 px tudo cabe em uma faixa.
+- **Celular:** o botão "Funil: …" faz o papel do título, ao lado de "Resumo" e "Nova"; abaixo, pesquisa e "Filtros", depois o foco rápido.
+- **Celular deitado (até 500 px de altura):** a página rola inteira e o quadro tem 18rem.
+
+"Resumo" abre o título "Oportunidades em andamento", os indicadores e os atalhos de configuração; começa fechado e a escolha fica no navegador (`lion-crm-ui`). Com um foco ativo e o resumo fechado, um selo com o nome do foco aparece antes da pesquisa (na faixa única ele some, porque a aba marcada fica ao lado). Os filtros avançados abrem acima do quadro. Avisos (funil desativado, regras não carregadas, limite de cards, dados desatualizados) ficam sempre visíveis.
 
 ## Rotas
 

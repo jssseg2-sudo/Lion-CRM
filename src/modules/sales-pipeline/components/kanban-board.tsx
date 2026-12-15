@@ -80,7 +80,7 @@ export function KanbanBoard({ stages, groups, ctx, onDrop }: {
       <div
         role="list"
         aria-label="Etapas do funil"
-        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:snap-none"
+        className="relative -mx-4 flex min-h-[18rem] flat:h-72 flat:flex-none flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:snap-none"
       >
         {stages.map((stage) => (
           <KanbanColumn key={stage.id} stage={stage} items={groups.get(stage.id) ?? []} ctx={ctx} />
@@ -107,7 +107,7 @@ function KanbanColumn({ stage, items, ctx }: { stage: PipelineStage; items: Oppo
       data-testid="kanban-column"
       data-stage-id={stage.id}
       className={cn(
-        "flex w-[85vw] max-w-[19rem] shrink-0 snap-start flex-col rounded-2xl border border-border/70 bg-muted/50 sm:w-[18.5rem]",
+        "flex min-h-0 w-[85vw] max-w-[19rem] shrink-0 snap-start flex-col rounded-2xl border border-border/70 bg-muted/50 sm:w-[18.5rem]",
         isOver && "border-primary/40 bg-highlight/60 dark:border-accent/40",
       )}
     >
@@ -119,7 +119,7 @@ function KanbanColumn({ stage, items, ctx }: { stage: PipelineStage; items: Oppo
         </div>
         {total > 0 ? <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">{formatBRLCompact(total)}</span> : null}
       </header>
-      <ul ref={setNodeRef} className="flex min-h-32 flex-1 flex-col gap-2.5 overflow-y-auto px-2.5 pb-3 lg:max-h-[calc(100dvh-22rem)]">
+      <ul ref={setNodeRef} className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-2.5 pb-3 *:shrink-0">
         {items.map((o) => <DraggableOpportunityCard key={o.id} opp={o} ctx={ctx} />)}
         {items.length === 0 ? (
           <li className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border px-3 py-8 text-center text-xs text-muted-foreground">

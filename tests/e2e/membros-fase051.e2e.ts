@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import { account, adminA, COMPANY_A as A, crm, deactivate, listMembers, strongPassword, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { abrirResumo } from "./funil-tela.ts";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -80,7 +81,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name }
 
 async function funnel(page: Page) {
   await page.goto(`${BASE}/funil`);
-  await heading(page, "Oportunidades em andamento").waitFor();
+  await abrirResumo(page);
   await page.waitForLoadState("networkidle");
 }
 

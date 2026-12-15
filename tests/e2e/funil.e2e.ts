@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { abrirResumo, botaoFunil } from "./funil-tela.ts";
 import { arquivarDaExecucao } from "./limpeza";
 
 const env = process.env;
@@ -68,12 +69,20 @@ after(async () => {
 
 test("funil abre com as 9 etapas na ordem e indicadores reais", async () => {
   await page.goto(`${BASE}/funil`);
-  await page.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+  await botaoFunil(page, "Vendas").waitFor();
+  await page.locator('[data-testid="kanban-column"]').first().waitFor();
+  // O resumo começa fechado e a página não rola: quem rola são as colunas.
+  assert.equal(await page.getByRole("heading", { name: "Oportunidades em andamento" }).count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight), "a página do funil rola para baixo");
   const names = await page.locator('[data-testid="kanban-column"] h3').allTextContents();
   assert.deepEqual(names, [
     "Lead recebido", "Primeiro contato", "Qualificação", "Visita técnica / Levantamento",
     "Proposta em elaboração", "Proposta enviada", "Negociação", "Venda ganha", "Venda perdida",
   ]);
+  await abrirResumo(page);
+  await page.getByRole("list", { name: "Indicadores do funil" }).waitFor();
+  // A escolha de abrir o resumo fica guardada no navegador.
+  await page.reload();
   await page.getByRole("list", { name: "Indicadores do funil" }).waitFor();
 });
 
@@ -165,13 +174,14 @@ test("celular (390 px) e tema escuro", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "pt-BR", timezoneId: "America/Fortaleza", storageState: await page.context().storageState() });
   const mobile = await ctx.newPage();
   await mobile.goto(`${BASE}/funil`);
-  await mobile.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+  await mobile.locator('[data-testid="kanban-column"]').first().waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight), "a página do funil rola para baixo no celular");
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `página não pode rolar na horizontal (sobra ${overflow}px)`);
   await shot("06-celular", mobile);
   await mobile.evaluate(() => { localStorage.setItem("lion-crm-theme", "dark"); });
   await mobile.reload();
-  await mobile.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
+  await mobile.locator('[data-testid="kanban-column"]').first().waitFor();
   await shot("07-celular-escuro", mobile);
   await ctx.close();
 });

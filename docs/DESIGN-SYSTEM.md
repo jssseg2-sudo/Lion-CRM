@@ -58,9 +58,10 @@ Tokens em [`src/styles/tokens.css`](../src/styles/tokens.css), expostos ao Tailw
 
 ## Layout
 
-- **Barra lateral** (`layout/sidebar.tsx`): fundo `--sidebar`, logo no topo com divisória, itens agrupados por status ("Geral" para módulos disponíveis, "Em breve" para planejados), item ativo amarelo com sombra amarela suave, selo da fase em `font-mono` (`F03`). Recolhível (Zustand). O menu mobile (`layout/mobile-nav.tsx`) usa a mesma navegação e o mesmo visual.
-- **Cabeçalho** (`layout/header.tsx`): translúcido (`bg-background/80 backdrop-blur-md`), rótulo "Lion CRM" acima do título da página, empresa em pílula, avatar com anel no hover.
+- **Barra lateral** (`layout/sidebar.tsx`): fundo `--sidebar`, logo no topo com divisória, itens agrupados por status ("Geral" para módulos disponíveis, "Em breve" para planejados), item ativo amarelo com sombra amarela suave, selo da fase em `font-mono` (`F03`). Recolhível (Zustand). O menu mobile (`layout/mobile-nav.tsx`) usa a mesma navegação e o mesmo visual. No rodapé dos dois fica o menu do usuário (`layout/user-menu.tsx`): avatar, nome e cargo (só o avatar com a barra recolhida), abrindo para cima com tema e "Sair".
+- **Cabeçalho** (`layout/header.tsx`): translúcido (`bg-background/80 backdrop-blur-md`), rótulo "Lion CRM" acima do título da página, empresa em pílula.
 - **Conteúdo**: `max-w-7xl`, blocos espaçados com `gap-8`, cada bloco com `animate-rise` (atraso de 80 ms entre blocos: `[animation-delay:80ms]`).
+- **Exceção, Funil** (`/funil`): o cabeçalho recebe o seletor, os botões e os filtros da tela (`layout/header-slot.tsx`, sem o rótulo "Lion CRM"); a tela tem a altura da janela (`h-dvh` no `AppLayout`, menos em telas com até 500 px de altura, variante `flat`), com margens menores; a página não rola, as colunas do quadro rolam por dentro. Se o resumo estiver aberto ou a tela for muito baixa, rola só a área de conteúdo (o quadro mantém no mínimo 18rem).
 - **Banner de marca**: `bg-brand` + `bg-grid` mascarado + círculo amarelo; pílulas `bg-white/10`; destaque em pílula amarela com texto azul.
 - **Grade de cards clicáveis**: `Link` envolvendo `Card` com `group`; no hover sobe 0,5 (`-translate-y-0.5`), borda `primary/30` e `shadow-elevated`; ícone em quadrado `rounded-xl bg-primary/8`; rodapé com divisória e seta que desliza.
 

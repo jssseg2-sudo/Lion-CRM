@@ -18,6 +18,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { abrirResumo, botaoFunil, escolherFunil } from "./funil-tela.ts";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -78,8 +79,8 @@ const columnRows = (page: Page, funnel: string) =>
 
 async function openKanban(page: Page) {
   await page.goto(`${BASE}/funil`);
-  await page.getByRole("heading", { name: "Oportunidades em andamento" }).waitFor();
-  await picker(page).getByRole("radio", { name: "Vendas", exact: true }).waitFor();
+  await botaoFunil(page).waitFor();
+  await page.locator('[data-testid="kanban-column"]').first().waitFor();
 }
 
 async function openColumns(page: Page) {
@@ -209,6 +210,7 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
   await withPage(seller, "computador", async (page) => {
     await openKanban(page);
     await shot(page, "08b-kanban-seletor-computador");
+    await abrirResumo(page);
     assert.equal(await page.getByRole("link", { name: "Funis e colunas" }).count(), 0, "vendedor não vê a configuração");
 
     await page.goto(`${BASE}/funil?oportunidade=${id}`);
@@ -252,10 +254,10 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
 
     // O funil escolhido é lembrado.
     await page.goto(`${BASE}/funil`);
-    await pick(page, "Instalação");
+    await escolherFunil(page, "Instalação");
     await page.locator('[data-testid="opportunity-card"]', { hasText: RUN }).waitFor();
     await page.reload();
-    await picker(page).getByRole("radio", { name: "Instalação", exact: true, checked: true }).waitFor();
+    await botaoFunil(page, "Instalação").waitFor();
   });
 });
 
