@@ -718,6 +718,50 @@ Detalhes do modelo atual para o José revisar:
   - **Frontend:** botão "Excluir" no membro, com confirmação e escolha de quem recebe, e o filtro "Mostrar inativos".
   - **QA:** conferência rápida.
 
+### Menu de Configurações completo (pedido do José, 14/12/2026): RASCUNHO, aguardando aprovação
+
+**Pedido:** "próximo passo vai ser o menu de configuração: empresa, propostas (em andamento), contratos (em andamento), fluxos do funil, lojas (em andamento). Dê uma geral no site e veja o que mais precisa de configuração, quero o máximo lá."
+
+**Varredura do Arquiteto (14/12):** o que hoje está fixo no código ou espalhado:
+- tipos de atividade fixos (Ligação, WhatsApp, Reunião, Visita técnica, Entrega de proposta, Negociação, Retorno, Outro);
+- tipo de projeto e motivo de perda em texto livre, o que espalha os Relatórios;
+- origens de lead sem tela;
+- regras do funil escondidas dentro do Funil;
+- fuso fixo em America/Fortaleza;
+- tamanho mínimo da senha fixo em 8;
+- nenhuma tela para os dados da empresa;
+- nenhuma tela para o `audit_log`;
+- sem metas, sem avisos e sem importação.
+
+**Menu proposto** (`/configuracoes`, no menu lateral; o vendedor só vê "Minha conta"):
+
+| # | Seção | O que tem | Quem mexe | Situação |
+|---|---|---|---|---|
+| 1 | Minha conta | nome, foto, troca de senha, tema | cada um | novo |
+| 2 | Empresa | razão social, CNPJ, endereço, telefone, e-mail, site, redes, logo, fuso horário | admin | novo |
+| 3 | Fluxos do funil | funis e colunas; regras (dias "parado", colunas de proposta); sequência entre funis; papéis do card; papel do setor | admin (regras: gerente também) | já existe espalhado; junta aqui |
+| 4 | Listas do funil | origens de lead, motivos de perda (lista fixa), tipos de projeto (lista fixa) | gerente e admin | novo |
+| 5 | Atividades e calendário | tipos de atividade (criar, renomear, desativar), duração padrão | gerente e admin | novo |
+| 6 | Membros e permissões | membros (atalho), o que cada cargo pode fazer (tabela só para ler na 1ª versão) | admin | parte existe |
+| 7 | Clientes | campos obrigatórios do cadastro, regra de cliente repetido (telefone, CPF/CNPJ, e-mail) | admin | novo |
+| 8 | Metas | meta mensal de vendas por vendedor e da empresa, que aparece nos Relatórios | gerente e admin | novo |
+| 9 | Avisos | lembrete de atividade atrasada e de card parado, dentro do CRM (e-mail pelo Resend depois) | admin | novo |
+| 10 | Registro de alterações | quem mudou o quê e quando (lê o `audit_log`) | admin | novo |
+| 11 | Importar e exportar | importar clientes por planilha; baixar cópia dos dados | admin | novo |
+| 12 | Propostas | kits e equipamentos, tarifas da Cosern e premissas, textos fixos, validade, numeração | admin | "em andamento" (Fase 09) |
+| 13 | Contratos | modelos, cláusulas, numeração | admin | "em andamento" |
+| 14 | Lojas | a definir com o José | admin | "em andamento" |
+| 15 | Integrações | WhatsApp, planilhas | admin | "em andamento" |
+
+- Seções "em andamento" aparecem no menu com o selo "Em breve", sem tela ainda.
+- **Ordem sugerida das entregas:**
+  1. **08d:** casca do menu, Minha conta, Empresa, Fluxos do funil (juntar o que existe) e Listas do funil.
+  2. **08e:** Atividades, Clientes, Membros e permissões, Registro de alterações.
+  3. **08f:** Metas e Avisos.
+  4. **08g:** Importar e exportar.
+  Cada uma passa por Backend, Frontend e QA rápido, e depois vai para o site de teste.
+- **Custo:** nenhum serviço novo. O e-mail dos avisos usa o Resend que o José já tem, e só depois.
+
 ### Restante da Fase 08
 
 **Objetivo:** um lugar só, "Configurações", no menu lateral, para ajustar o CRM sem programador. Hoje os ajustes estão espalhados (Regras do funil dentro do Funil, Membros no menu) ou nem existem na tela (etapas e origens só mudam pelo banco).
