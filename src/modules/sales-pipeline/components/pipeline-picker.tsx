@@ -36,7 +36,7 @@ export function PipelinePicker({ pipelines, value, onChange, showInactive = fals
 
   return (
     <div className="relative min-w-0">
-      <div ref={list} onScroll={measure} role="radiogroup" aria-label="Funil" className="flex gap-1.5 overflow-x-auto pb-1">
+      <div ref={list} onScroll={measure} role="radiogroup" aria-label="Funil" className="flex scroll-px-12 gap-1.5 overflow-x-auto pb-1">
         {shown.map((p) => (
           <button
             key={p.id}

@@ -121,7 +121,8 @@ const statNumber = async (page: Page, label: string) => {
 /** Faz a API devolver as oportunidades [E2E] desta execução com a última movimentação `ageDays` dias atrás. */
 async function fakeAging(page: Page) {
   const state = { ageDays: 0, patched: 0 };
-  await page.route(/\/rest\/v1\/opportunities\?/, async (route) => {
+  // Um funil lê a visão card_board (card único); "todos os funis" lê opportunities.
+  await page.route(/\/rest\/v1\/(opportunities|card_board)\?/, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const res = await route.fetch();
     const body = await res.json().catch(() => null);

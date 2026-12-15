@@ -18,6 +18,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 
 ### Corrigido
 
+- **Seletor de funil:** a lista de funis não fecha mais sozinha quando os cards terminam de carregar; em “Funis e colunas” no celular, o funil aberto não fica mais debaixo da seta da ponta quando há muitos funis.
 - **Login em telas baixas de computador:** a logo diminui conforme a altura e o painel compacta; não encosta mais no selo "Gestão comercial" nem cria rolagem em 1024×600, 1280×650 e 1366×657.
 - **Testes E2E antigos (funil, clientes e membros):** passam a arquivar no fim os clientes e cards `[E2E]` que criam, mesmo quando um teste falha; antes sobravam 2 clientes ativos no banco de dev por rodada.
 - **Fase 08c.1 — correções do QA dos vários funis (telas):** envio sem resposta confere se o card chegou antes de enviar de novo; coluna ou funil só com card arquivado oferece "Desativar" em vez de "Apagar"; Regras do funil mostra o que está marcado em funis ou colunas desativados; no celular, o seletor de funis avisa que há mais nomes para o lado; desarquivar card repetido tem frase própria.
