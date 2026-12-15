@@ -7,6 +7,7 @@ Todas as alterações notáveis do Lion CRM. Formato [Keep a Changelog](https://
 ### Adicionado
 
 - **Logo oficial da Lion Engenharia** no lugar do símbolo provisório: barra lateral, menu do celular, login, telas de senha, favicon e ícone de atalho no celular, com versão clara para fundo escuro.
+- **Fase 08.1a — card único em vários funis (banco e serviços):** o mesmo negócio passa a ter uma passagem por funil, com etapa e responsável próprios, no lugar da cópia; sequência entre funis e papéis do card configuráveis; quem tem papel vê o card inteiro; linha do tempo geral; funis Financeiro e Pós-venda; cópias existentes convertidas (migration 021, só no dev). As telas chegam na 08.1b; até lá, "Enviar para outro funil" na tela antiga não mostra o resultado como antes.
 - **Fase 08b — telas dos vários funis:** aba "Funil" com seletor de funil, "Enviar para outro funil" com "veio de"/"enviado para", tela "Funis e colunas" (admin; gerente ajusta os dias para parado), nome do funil no Calendário e na ficha do cliente e filtro de funil nos Relatórios. Corrige os achados B1 a B3 do QA da 07d e avisa que atividades em negócios de colegas não entram nos totais filtrados.
 - **Fase 08a — vários funis (banco e serviços):** funis SDR, Projetos, Compras e Instalação ao lado de Vendas, com colunas próprias editáveis pelo admin, "Enviar para outro funil" com ligação entre os cards, filtro de funil nos relatórios e nos CSV (coluna "Funil") e nome do funil no Calendário (migration 019, aplicada só no dev).
 

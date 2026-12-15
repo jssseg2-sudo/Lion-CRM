@@ -26,6 +26,10 @@ import { fetchExportActivities, fetchExportDeals } from "../../../src/modules/re
 import { fetchReport, ReportError } from "../../../src/modules/reports/services/report-service.ts";
 import { fetchOpportunities, fetchStages } from "../../../src/modules/sales-pipeline/services/pipeline-service.ts";
 import { fetchCardLinks, fetchPipelines, sendToPipeline } from "../../../src/modules/sales-pipeline/services/pipelines-service.ts";
+import {
+  createSequenceRule, fetchCardPassages, fetchCardRoles, fetchCardRoleTypes, fetchCardTimeline, fetchSequenceRules,
+  removePassage, setCardRole, setPassageResponsible,
+} from "../../../src/modules/sales-pipeline/services/card-service.ts";
 
 const env = process.env;
 const URL = env.VITE_SUPABASE_URL ?? "";
@@ -706,6 +710,11 @@ test("fase06d: datas fora da faixa são recusadas e a tarefa concluída de negó
   await rescheduleCalendarActivity(A, done, "2019-06-03T10:00:00-03:00", cal(users.sellerA));
 });
 
+type Deal = {
+  client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
+  won_at: string | null; lost_at: string | null; last_movement_at: string;
+};
+
 /**
  * Conferência da Fase 07a: os mesmos números somados aqui, a partir das linhas
  * que o RLS entrega a quem está logado, sem usar as funções de relatório.
@@ -723,33 +732,47 @@ async function handCount(u: U, company: string, from: string, to: string) {
       if (r.data!.length < 1000) return rows;
     }
   };
-  type Deal = {
-    id: string; pipeline_id: string; client_id: string; stage_id: string; estimated_value: number | null; created_at: string;
-    won_at: string | null; lost_at: string | null; last_movement_at: string; archived_at: string | null;
+  type Card = {
+    id: string; client_id: string; estimated_value: number | null; archived_at: string | null;
   };
-  const deals = await all<Deal>("opportunities",
-    "id, pipeline_id, client_id, stage_id, estimated_value, created_at, won_at, lost_at, last_movement_at, archived_at");
+  type Passage = {
+    opportunity_id: string; pipeline_id: string; stage_id: string; responsible_id: string | null; entered_at: string;
+    won_at: string | null; lost_at: string | null; last_movement_at: string; removed_at: string | null;
+  };
+  const cards = new Map((await all<Card>("opportunities", "id, client_id, estimated_value, archived_at")).map((x) => [x.id, x]));
+  const inSales = (await all<Passage>("card_passages",
+    "opportunity_id, pipeline_id, stage_id, responsible_id, entered_at, won_at, lost_at, last_movement_at, removed_at"))
+    .filter((p) => p.pipeline_id === sales[company] && !p.removed_at);
   const stages = new Map((await all<{ id: string; stage_type: string; stage_key: string | null }>(
     "pipeline_stages", "id, stage_type, stage_key")).map((x) => [x.id, x]));
-  const tasks = await all<{ opportunity_id: string | null; client_id: string | null; due_at: string; completed_at: string | null }>(
-    "activities", "opportunity_id, client_id, due_at, completed_at");
+  const tasks = await all<{
+    opportunity_id: string | null; pipeline_id: string | null; client_id: string | null; owner_id: string | null;
+    due_at: string; completed_at: string | null;
+  }>("activities", "opportunity_id, pipeline_id, client_id, owner_id, due_at, completed_at");
   const gone = new Set((await all<{ id: string; archived_at: string | null }>("clients", "id, archived_at"))
     .filter((x) => x.archived_at).map((x) => x.id));
-  const hidden = new Set(deals.filter((d) => d.archived_at || gone.has(d.client_id)).map((d) => d.id));
   const settings = await db(u).from("company_settings").select("stalled_days, proposal_stage_keys").eq("company_id", company).maybeSingle();
   assert.equal(settings.error, null, settings.error?.message);
   const days = settings.data?.stalled_days ?? 7;
   const keys: string[] = settings.data?.proposal_stage_keys ?? ["proposal_drafting", "proposal_sent"];
 
-  const live = deals.filter((d) => !d.archived_at && d.pipeline_id === sales[company]);
-  // Tarefa de card de outro funil não entra nos números de "Vendas".
-  for (const d of deals) if (d.pipeline_id !== sales[company]) hidden.add(d.id);
+  // Vendedor vê cards em que só participa, mas soma apenas as passagens e tarefas dele.
+  const seesAll = u !== users.sellerA;
+  const live: Deal[] = inSales.flatMap((p) => {
+    const card = cards.get(p.opportunity_id);
+    if (!card || card.archived_at || (!seesAll && p.responsible_id !== u.id)) return [];
+    return [{ ...p, client_id: card.client_id, estimated_value: card.estimated_value, created_at: p.entered_at }];
+  });
   const type = (d: Deal) => stages.get(d.stage_id)!.stage_type;
   const open = live.filter((d) => type(d) === "open");
   const won = live.filter((d) => type(d) === "won" && inPeriod(d.won_at));
   const lost = live.filter((d) => type(d) === "lost" && inPeriod(d.lost_at));
   const sum = (list: Deal[]) => Math.round(list.reduce((t, d) => t + Number(d.estimated_value ?? 0), 0) * 100) / 100;
-  const visible = tasks.filter((t) => !hidden.has(t.opportunity_id!) && !gone.has(t.client_id!));
+  // Tarefa de card só entra se for de "Vendas", com o card ainda no funil e não arquivado.
+  const salesCards = new Set(inSales.map((p) => p.opportunity_id).filter((id) => !cards.get(id)?.archived_at
+    && !gone.has(cards.get(id)?.client_id ?? "")));
+  const visible = tasks.filter((t) => (seesAll || t.owner_id === u.id) && !gone.has(t.client_id!)
+    && (t.opportunity_id === null || (t.pipeline_id === sales[company] && salesCards.has(t.opportunity_id))));
   return {
     now: {
       open_count: open.length,
@@ -835,42 +858,78 @@ test("fase07a: relatório bate com a conferência e o vendedor só soma o que é
     (e) => e instanceof ReportError && /anterior ao início/.test(e.message));
 });
 
-/** Fase 08a: os serviços de vários funis contra a API de verdade (nomes dos relacionamentos incluídos). */
-test("fase08a: enviar para outro funil, ligação entre os cards, filtros e nome do funil", async () => {
-  const api = (u: U) => db(u) as NonNullable<Parameters<typeof fetchReport>[1]>;
+// ---------------- Fases 08 e 08.1: vários funis e card único, contra a API de verdade ----------------
+type ServiceDb = NonNullable<Parameters<typeof fetchReport>[1]>;
+const api = (u: U) => db(u) as ServiceDb;
+/** Cria um card (e o cliente dele) em "Vendas" pela função que a tela usa. */
+async function newCard(u: U, name: string) {
+  const made = await db(u).rpc("create_opportunity", {
+    p_company_id: A, p_client_id: null, p_client: { name: `${name} ${RUN}`, client_type: "pf" },
+    p_opportunity: { title: `${name} ${RUN}` },
+  });
+  assert.equal(made.error, null, made.error?.message);
+  return made.data as { id: string; company_id: string; client_id: string; stage_id: string; origin_opportunity_id: string | null };
+}
+async function funnels() {
+  const list = await fetchPipelines(A, api(users.adminA));
+  const get = (name: string) => {
+    const found = list.find((p) => p.name === name);
+    assert.ok(found, `o funil ${name} deveria existir (se foi renomeado no dev, ajuste o teste)`);
+    return found;
+  };
+  return { vendas: get("Vendas"), sdr: get("SDR"), projetos: get("Projetos"), financeiro: get("Financeiro"),
+    compras: get("Compras"), instalacao: get("Instalação"), posVenda: get("Pós-venda") };
+}
+const stagesOf = async (pipelineId: string) => {
+  const all = await fetchStages(A, pipelineId, {}, api(users.adminA));
+  return { open: all.filter((x) => x.stage_type === "open"), won: all.find((x) => x.stage_type === "won")! };
+};
+const move = (u: U, card: string, to: string, expected: string, note: string | null = null) => db(u).rpc("move_opportunity", {
+  p_opportunity_id: card, p_to_stage_id: to, p_expected_stage_id: expected, p_lost_reason: null, p_note: note,
+});
+const roleId = async (name: string) => {
+  const found = (await fetchCardRoleTypes(A, api(users.adminA))).find((r) => r.name === name);
+  assert.ok(found, `o papel ${name} deveria existir`);
+  return found.id;
+};
+const sees = async (u: U, card: string) =>
+  (await db(u).from("opportunities").select("id").eq("id", card)).data!.length === 1;
+
+test("fase081: enviar abre passagem no mesmo card; serviços, filtros e nome do funil", async () => {
   const seller = api(users.sellerA);
-  const pipelines = await fetchPipelines(A, seller);
-  const vendas = pipelines.find((p) => p.is_sales)!;
-  const sdr = pipelines.find((p) => p.name === "SDR")!;
+  const { vendas, sdr, compras } = await funnels();
   assert.equal(vendas.id, sales[A]);
-  assert.ok(sdr, "o funil SDR deveria existir (se foi renomeado no dev, ajuste o teste)");
   assert.equal((await fetchStages(A, undefined, {}, seller)).length, 9);
   assert.ok((await fetchStages(A, sdr.id, {}, seller)).every((s) => s.pipeline_id === sdr.id));
 
-  const made = await db(users.sellerA).rpc("create_opportunity", {
-    p_company_id: A, p_client_id: null, p_client: { name: `Funis ${RUN}`, client_type: "pf" },
-    p_opportunity: { title: `Funis ${RUN}` },
-  });
-  assert.equal(made.error, null, made.error?.message);
-  const original = made.data as { id: string; company_id: string; origin_opportunity_id: string | null };
-  const sent = await sendToPipeline(original.id, sdr.id, null, seller);
-  await assert.rejects(sendToPipeline(original.id, sdr.id, users.adminA.id, seller), /passar um negócio para outra pessoa/);
+  const card = await newCard(users.sellerA, "Funis");
+  const sent = await sendToPipeline(card.id, sdr.id, null, seller);
+  assert.equal((await sendToPipeline(card.id, sdr.id, null, seller)).id, sent.id, "repetir devolve a mesma passagem");
+  await assert.rejects(sendToPipeline(card.id, compras.id, users.adminA.id, seller), /responsável de outro setor/);
 
-  const links = await fetchCardLinks(original, seller);
-  assert.deepEqual([links.origin, links.sent.map((c) => c.id), links.sent[0].pipeline?.name], [null, [sent.id], "SDR"]);
-  const back = await fetchCardLinks({ ...original, id: sent.id, origin_opportunity_id: original.id }, seller);
-  assert.equal(back.origin?.pipeline?.name, vendas.name);
-  assert.ok((await fetchOpportunities(A, undefined, seller)).every((o) => o.pipeline_id === vendas.id));
-  assert.ok((await fetchOpportunities(A, sdr.id, seller)).some((o) => o.id === sent.id));
+  const passages = await fetchCardPassages(card.id, seller);
+  assert.deepEqual(passages.map((p) => [p.pipeline?.name, p.responsible_id]),
+    [["Vendas", users.sellerA.id], ["SDR", null]], "papel SDR vazio: passagem sem responsável");
+  assert.equal(passages[1].id, sent.id);
+  const links = await fetchCardLinks(card, seller);
+  assert.deepEqual([links.origin, links.sent], [null, []], "não existe mais cópia");
+
+  const inSales = (await fetchOpportunities(A, undefined, seller)).find((o) => o.id === card.id)!;
+  const inSdr = (await fetchOpportunities(A, sdr.id, seller)).find((o) => o.id === card.id)!;
+  assert.deepEqual([inSales.pipeline_id, inSdr.pipeline_id, inSdr.passage_id], [vendas.id, sdr.id, sent.id]);
+  assert.equal(inSdr.client?.name, `Funis ${RUN}`);
+  assert.deepEqual(inSdr.other_pipeline_ids, [vendas.id]);
 
   const today = fortalezaDay(new Date().toISOString());
   const query = { companyId: A, from: today, to: today };
-  const deals = await fetchExportDeals({ ...query, pipelineId: sdr.id }, seller);
-  assert.ok(deals.some((d) => d.title === `Funis ${RUN}` && d.pipeline?.name === "SDR"));
-  assert.ok((await fetchReport({ ...query, pipelineId: sdr.id }, seller)).now.open_count >= 1);
+  const inExport = async (u: ServiceDb) => (await fetchExportDeals({ ...query, pipelineId: sdr.id }, u))
+    .find((d) => d.title === `Funis ${RUN}`);
+  assert.equal((await inExport(api(users.adminA)))?.pipeline?.name, "SDR");
+  assert.equal(await inExport(seller), undefined, "passagem sem responsável não é número do vendedor");
+  assert.ok((await fetchReport({ ...query, pipelineId: sdr.id }, api(users.adminA))).now.open_count >= 1);
 
   const added = await db(users.sellerA).from("activities").insert({
-    company_id: A, opportunity_id: sent.id, client_id: (made.data as { client_id: string }).client_id,
+    company_id: A, opportunity_id: card.id, client_id: card.client_id, pipeline_id: sdr.id,
     activity_type: "call", title: `No SDR ${RUN}`, due_at: new Date().toISOString(),
   });
   assert.equal(added.error, null, added.error?.message);
@@ -878,4 +937,129 @@ test("fase08a: enviar para outro funil, ligação entre os cards, filtros e nome
   assert.equal(calendar.find((a) => a.title === `No SDR ${RUN}`)?.pipeline_name, "SDR");
   assert.ok((await fetchExportActivities({ ...query, pipelineId: sdr.id }, seller)).some((a) => a.title === `No SDR ${RUN}`));
   assert.ok(!(await fetchExportActivities(query, seller)).some((a) => a.title === `No SDR ${RUN}`));
+
+  // Só a gestão troca o responsável e tira o card de um funil; o de origem não sai.
+  await assert.rejects(setPassageResponsible(sent.id, users.adminA.id!, seller), /gerente|permissão/);
+  await assert.rejects(removePassage(sent.id, seller), /gerente|permissão/);
+  await assert.rejects(removePassage(passages[0].id, api(users.adminA)), /funil de origem|Arquive/i);
+  await removePassage(sent.id, api(users.adminA));
+  assert.equal((await fetchCardPassages(card.id, seller)).length, 1);
+});
+
+test("fase081: ganhar em Vendas abre os próximos funis e o banco bloqueia o laço", async () => {
+  const admin = api(users.adminA);
+  const { vendas, financeiro, projetos, compras, instalacao } = await funnels();
+  const card = await newCard(users.sellerA, "Sequência");
+  const won = (await fetchStages(A, undefined, {}, admin)).find((x) => x.stage_type === "won")!;
+  const moved = await move(users.sellerA, card.id, won.id, card.stage_id);
+  assert.equal(moved.error, null, moved.error?.message);
+
+  const passages = await fetchCardPassages(card.id, admin);
+  assert.deepEqual(passages.map((p) => p.pipeline!.name).sort(),
+    ["Compras", "Financeiro", "Instalação", "Projetos", "Vendas"]);
+  assert.equal(passages.find((p) => p.pipeline_id === projetos.id)!.responsible_id, null, "papel Projetista vazio");
+
+  const rules = await fetchSequenceRules(A, admin);
+  for (const to of [financeiro, projetos, compras, instalacao]) {
+    assert.ok(rules.some((r) => r.from_pipeline_id === vendas.id && r.to_pipeline_id === to.id), to.name);
+  }
+  await assert.rejects(createSequenceRule(instalacao.id, vendas.id, null, admin), /volta|laço|círculo/i);
+  await assert.rejects(createSequenceRule(compras.id, financeiro.id, null, api(users.sellerA)), /administrador|permissão/);
+  assert.equal((await fetchSequenceRules(A, admin)).length, rules.length, "nada foi gravado");
+});
+
+test("fase081: quem tem papel vê o card inteiro e a linha do tempo; sem o papel deixa de ver", async () => {
+  const admin = api(users.adminA);
+  const seller = api(users.sellerA);
+  const { sdr, projetos } = await funnels();
+  const card = await newCard(users.adminA, "Papéis");
+  await sendToPipeline(card.id, sdr.id, null, admin);
+  await sendToPipeline(card.id, projetos.id, null, admin);
+  const note = await db(users.adminA).from("notes").insert({
+    company_id: A, opportunity_id: card.id, client_id: card.client_id, pipeline_id: sdr.id, body: `Obs SDR ${RUN}`,
+  });
+  assert.equal(note.error, null, note.error?.message);
+  const { open: [first, second], won } = await stagesOf(sdr.id);
+  const moved = await move(users.adminA, card.id, second.id, first.id);
+  assert.equal(moved.error, null, moved.error?.message);
+
+  assert.equal(await sees(users.sellerA, card.id), false);
+  assert.deepEqual(await fetchCardPassages(card.id, seller), []);
+  assert.deepEqual(await fetchCardTimeline(card.id, {}, seller), []);
+  const tecnico = await roleId("Técnico");
+  await assert.rejects(setCardRole(card.id, tecnico, users.sellerA.id!, seller), /não encontrad|gerente|permissão/i);
+
+  await setCardRole(card.id, tecnico, users.sellerA.id!, admin);
+  assert.equal(await sees(users.sellerA, card.id), true);
+  assert.equal((await fetchCardPassages(card.id, seller)).length, 3);
+  assert.deepEqual(await fetchCardRoles(card.id, seller), [{ role_id: tecnico, user_id: users.sellerA.id }]);
+  assert.equal((await db(users.sellerA).from("clients").select("id").eq("id", card.client_id)).data!.length, 1);
+  const timeline = await fetchCardTimeline(card.id, {}, seller);
+  assert.ok(timeline.some((i) => i.body === `Obs SDR ${RUN}` && i.pipeline_name === "SDR" && i.author_id === users.adminA.id));
+  assert.ok(timeline.some((i) => i.kind === "movement" && i.pipeline_id === sdr.id));
+  assert.deepEqual((await fetchCardTimeline(card.id, { types: ["note"], pipelineId: sdr.id }, seller)).map((i) => i.body),
+    [`Obs SDR ${RUN}`]);
+  // Ver não é mover: a passagem do SDR não é dele.
+  assert.equal((await move(users.sellerA, card.id, won.id, second.id)).error?.hint, "not_responsible");
+
+  // Papel do setor: quem vira Projetista passa a ser o responsável da passagem de Projetos.
+  const projetista = await roleId("Projetista");
+  await setCardRole(card.id, projetista, users.sellerA.id!, admin);
+  const project = (await fetchCardPassages(card.id, seller)).find((p) => p.pipeline_id === projetos.id)!;
+  assert.equal(project.responsible_id, users.sellerA.id);
+  const { open: [p1, p2] } = await stagesOf(projetos.id);
+  const own = await move(users.sellerA, card.id, p2.id, p1.id);
+  assert.equal(own.error, null, own.error?.message);
+
+  await setCardRole(card.id, projetista, null, admin);
+  await setCardRole(card.id, tecnico, null, admin);
+  assert.equal(await sees(users.sellerA, card.id), false);
+  assert.equal(await sees(users.adminB, card.id), false);
+});
+
+test("fase081 disputa: chamadas ao mesmo tempo não duplicam nem se atropelam", async () => {
+  const admin = api(users.adminA);
+  const seller = api(users.sellerA);
+  const { vendas, sdr, projetos } = await funnels();
+
+  // Enviar 6 vezes juntas: uma passagem só.
+  const card = await newCard(users.sellerA, "Disputa envio");
+  const sent = await Promise.all(Array.from({ length: 6 }, () => sendToPipeline(card.id, sdr.id, null, seller)));
+  assert.equal(new Set(sent.map((x) => x.id)).size, 1);
+  assert.equal((await fetchCardPassages(card.id, seller)).filter((p) => p.pipeline_id === sdr.id).length, 1);
+
+  // Duas pessoas movendo a mesma passagem (origem e outro funil): uma ganha, a outra é avisada.
+  await setPassageResponsible(sent[0].id, users.sellerA.id!, admin);
+  const inSales = await stagesOf(vendas.id);
+  const inSdr = await stagesOf(sdr.id);
+  for (const [funnel, from, one, two] of [
+    [vendas, inSales.open[0], inSales.open[1], inSales.open[2]],
+    [sdr, inSdr.open[0], inSdr.open[1], inSdr.won],
+  ] as const) {
+    const results = await Promise.all([
+      move(users.sellerA, card.id, one.id, from.id, `Disputa ${RUN}`),
+      move(users.adminA, card.id, two.id, from.id, `Disputa ${RUN}`),
+    ]);
+    assert.deepEqual(results.map((r) => r.error?.hint ?? "ok").sort(), ["ok", "stage_conflict"], funnel.name);
+    const now = (await fetchCardPassages(card.id, admin)).find((p) => p.pipeline_id === funnel.id)!;
+    assert.equal(now.stage_id, results[0].error ? two.id : one.id, funnel.name);
+  }
+  const notes = await db(users.adminA).from("notes").select("id").eq("opportunity_id", card.id);
+  assert.equal(notes.data!.length, 2, "só quem moveu gravou a observação");
+
+  // O mesmo ganho disparado duas vezes: a sequência abre cada funil uma vez.
+  const second = await newCard(users.sellerA, "Disputa ganho");
+  const won = (await fetchStages(A, undefined, {}, admin)).find((x) => x.stage_type === "won")!;
+  await Promise.all([1, 2, 3].map(() => move(users.sellerA, second.id, won.id, second.stage_id)));
+  const names = (await fetchCardPassages(second.id, admin)).map((p) => p.pipeline_id);
+  assert.equal(names.length, 5);
+  assert.equal(new Set(names).size, 5);
+
+  // Dois gestos no mesmo papel: fica uma pessoa só.
+  const projetista = await roleId("Projetista");
+  await Promise.all([users.sellerA.id!, users.adminA.id!].map((id) => setCardRole(second.id, projetista, id, admin)));
+  const held = (await fetchCardRoles(second.id, admin)).filter((r) => r.role_id === projetista);
+  assert.equal(held.length, 1);
+  const project = (await fetchCardPassages(second.id, admin)).find((p) => p.pipeline_id === projetos.id)!;
+  assert.equal(project.responsible_id, held[0].user_id, "a passagem acompanha quem ficou no papel");
 });

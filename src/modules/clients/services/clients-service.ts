@@ -58,6 +58,7 @@ export async function fetchClients(companyId: string, f: ClientListFilters): Pro
   let q = crmDb()
     .from("clients")
     .select(`${CLIENT_COLUMNS}, opportunities!opportunities_client_fk(count)`, { count: "exact" })
+    .is("opportunities.merged_into_id", null) // cópia unida (migration 021) não é outro negócio
     .eq("company_id", companyId);
 
   q = f.status === "archived" ? q.not("archived_at", "is", null) : q.is("archived_at", null);
@@ -98,6 +99,7 @@ export async function fetchClientOpportunities(companyId: string, clientId: stri
       "pipeline_id, pipeline:pipelines!opportunities_pipeline_fk(name)")
     .eq("company_id", companyId)
     .eq("client_id", clientId)
+    .is("merged_into_id", null)
     .order("created_at", { ascending: false });
   if (error) fail(error);
   return ((data ?? []) as unknown as ClientOpportunity[]).map((o) => ({

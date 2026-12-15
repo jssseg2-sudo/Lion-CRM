@@ -140,7 +140,7 @@ describe("migration 019 sobre um banco com dados", () => {
     assert.deepEqual((depois.stages as { id: string }[]).filter((s) => ids.has(s.id)), antes.stages);
   });
 
-  test("tudo o que existia está em Vendas e os quatro funis novos nascem vazios", async () => {
+  test("tudo o que existia está em Vendas e os funis novos nascem vazios", async () => {
     const list = await rows<{ name: string; stages: number; deals: number }>(
       `select p.name,
               (select count(*)::int from crm.pipeline_stages s where s.pipeline_id = p.id) as stages,
@@ -148,7 +148,7 @@ describe("migration 019 sobre um banco com dados", () => {
          from crm.pipelines p where p.company_id = $1 order by p.position`, [A]);
     assert.deepEqual(list, [
       { name: "Vendas", stages: 9, deals: 8 }, { name: "SDR", stages: 4, deals: 0 }, { name: "Projetos", stages: 4, deals: 0 },
-      { name: "Compras", stages: 4, deals: 0 }, { name: "Instalação", stages: 4, deals: 0 },
+      { name: "Compras", stages: 4, deals: 0 }, { name: "Instalação", stages: 4, deals: 0 }, { name: "Financeiro", stages: 4, deals: 0 }, { name: "Pós-venda", stages: 4, deals: 0 },
     ]);
   });
 });

@@ -18,7 +18,7 @@ async function call<T = void>(db: CrmDb, name: string, args: Record<string, unkn
 /** Todos os funis da empresa, inclusive os desativados (o seletor mostra só os ativos). */
 export async function fetchPipelines(companyId: string, db: CrmDb = crmDb()): Promise<Pipeline[]> {
   const { data, error } = await db.from("pipelines")
-    .select("id, name, position, is_active, is_sales, stalled_days")
+    .select("id, name, position, is_active, is_sales, stalled_days, sector_role_id")
     .eq("company_id", companyId)
     .order("position");
   if (error) fail(error);
@@ -71,8 +71,9 @@ export const deleteStage = (stageId: string, db: CrmDb = crmDb()) => call(db, "d
 
 // --- Cards entre funis -------------------------------------------------------------
 /**
- * "Enviar para outro funil": cria um card na 1ª coluna aberta do destino, do mesmo
- * cliente, ligado a este. Sem `ownerId`, mantém o responsável; vendedor não troca.
+ * "Enviar para outro funil": abre uma passagem do MESMO card na 1ª coluna aberta do
+ * destino (repetir não duplica). O `id` devolvido é o da passagem. Sem `ownerId`,
+ * fica com quem tem o papel do setor; só a gestão escolhe outra pessoa.
  */
 export const sendToPipeline = (opportunityId: string, pipelineId: string, ownerId: string | null = null, db: CrmDb = crmDb()) =>
   call<{ id: string; pipeline_id: string; stage_id: string }>(db, "enviar_para_outro_funil",
@@ -80,8 +81,8 @@ export const sendToPipeline = (opportunityId: string, pipelineId: string, ownerI
 
 /** Colunas do funil com card arquivado (uma linha por card): o banco não deixa apagá-las. */
 export async function fetchArchivedStageIds(companyId: string, pipelineId: string, db: CrmDb = crmDb()): Promise<string[]> {
-  const { data, error } = await db.from("opportunities").select("stage_id")
-    .eq("company_id", companyId).eq("pipeline_id", pipelineId).not("archived_at", "is", null);
+  const { data, error } = await db.from("card_board").select("stage_id")
+    .eq("company_id", companyId).eq("pipeline_id", pipelineId).or("archived_at.not.is.null,removed_at.not.is.null");
   if (error) fail(error);
   return ((data ?? []) as { stage_id: string }[]).map((r) => r.stage_id);
 }
@@ -103,7 +104,8 @@ const LINK_COLUMNS = "id, title, pipeline_id, archived_at, pipeline:pipelines!op
 export async function fetchCardLinks(
   card: { id: string; company_id: string; origin_opportunity_id: string | null }, db: CrmDb = crmDb(),
 ): Promise<{ origin: CardLink | null; sent: CardLink[] }> {
-  const links = () => db.from("opportunities").select(LINK_COLUMNS).eq("company_id", card.company_id);
+  // Cópias que viraram passagem (migration 021) não são mais outro card.
+  const links = () => db.from("opportunities").select(LINK_COLUMNS).eq("company_id", card.company_id).is("merged_into_id", null);
   const [origin, sent] = await Promise.all([
     card.origin_opportunity_id ? links().eq("id", card.origin_opportunity_id).maybeSingle() : { data: null, error: null },
     links().eq("origin_opportunity_id", card.id).order("created_at"),

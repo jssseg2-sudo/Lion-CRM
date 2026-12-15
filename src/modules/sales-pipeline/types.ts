@@ -11,6 +11,8 @@ export type Pipeline = {
   is_sales: boolean;
   /** Dias para "parada" só deste funil; null = o padrão da empresa. */
   stalled_days: number | null;
+  /** Papel do setor: quem o ocupa no card é o responsável neste funil. */
+  sector_role_id?: string | null;
 };
 
 export type PipelineStage = {
@@ -78,6 +80,14 @@ export type Opportunity = {
   updated_at: string;
   archived_at: string | null;
   client: OpportunityClient;
+  /** Só nos cards de um funil (crm.card_board): a passagem mostrada. */
+  passage_id?: string;
+  /** Funil em que o card nasceu. */
+  home_pipeline_id?: string;
+  /** Responsável neste funil; null = sem responsável. */
+  responsible_id?: string | null;
+  /** Outros funis em que o card está. */
+  other_pipeline_ids?: string[];
 };
 
 import type { ActivityType } from "../../core/shared/activities.ts";
@@ -86,6 +96,8 @@ export type { ActivityType };
 export type Activity = {
   id: string;
   opportunity_id: string | null;
+  /** Funil em que foi criada. */
+  pipeline_id?: string | null;
   activity_type: ActivityType;
   title: string;
   description: string | null;
@@ -99,6 +111,7 @@ export type Activity = {
 export type Note = {
   id: string;
   opportunity_id: string | null;
+  pipeline_id?: string | null;
   body: string;
   created_by: string | null;
   created_at: string;
@@ -113,6 +126,51 @@ export type AuditEntry = {
   changes: Record<string, { old: unknown; new: unknown }>;
   actor_id: string | null;
   occurred_at: string;
+};
+
+// --- Card único em vários funis (Fase 08.1) ----------------------------------
+
+/** Papel do card ("Vendedor", "Projetista"...). O de `is_owner` é o dono do negócio. */
+export type CardRoleType = { id: string; name: string; position: number; is_active: boolean; is_owner: boolean };
+
+/** Quem ocupa um papel no card (o dono vem de opportunities.owner_id, não daqui). */
+export type CardRole = { role_id: string; user_id: string };
+
+/** O card em um funil. */
+export type CardPassage = {
+  id: string;
+  opportunity_id: string;
+  pipeline_id: string;
+  stage_id: string;
+  responsible_id: string | null;
+  entered_at: string;
+  last_movement_at: string;
+  won_at: string | null;
+  lost_at: string | null;
+  lost_reason: string | null;
+  removed_at: string | null;
+  pipeline?: { name: string } | null;
+  stage?: { name: string; stage_type: StageType } | null;
+};
+
+/** "Ao chegar na coluna de A, abrir em B". `from_stage_id` null = qualquer coluna de ganho. */
+export type SequenceRule = { id: string; from_pipeline_id: string; from_stage_id: string | null; to_pipeline_id: string };
+
+export type TimelineType = ActivityType | "note" | "movement";
+
+/** Linha de crm.card_timeline(): atividade, observação ou movimentação. */
+export type TimelineItem = {
+  kind: "activity" | "note" | "movement";
+  type: TimelineType;
+  id: string;
+  pipeline_id: string | null;
+  pipeline_name: string | null;
+  author_id: string | null;
+  occurred_at: string;
+  title: string | null;
+  body: string | null;
+  due_at: string | null;
+  completed_at: string | null;
 };
 
 /** Cliente encontrado na busca do formulário de nova oportunidade. */

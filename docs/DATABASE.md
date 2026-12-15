@@ -17,10 +17,14 @@ O Lion CRM usa o **mesmo projeto Supabase** do Lion Systems (identidade comparti
 | `members` | `company_id`, `user_id`, `full_name`, `commercial_role` (`admin`/`manager`/`supervisor`/`seller`), `job_title`, `is_active`, `must_change_password` | Único por (empresa, usuário). Não exige vínculo em `public.user_companies` (Fase 05.1). Desde a migration 013, ninguém inclui por `INSERT` direto e `must_change_password` não é legível nem gravável pela API |
 | `member_accounts` | `user_id`, `company_id` que criou a conta, `password_fingerprint` | Fase 05.1. Interna: sem políticas e sem acesso para usuários logados. Marca as contas criadas pelo CRM. A impressão é um SHA-256 do hash do Auth, nunca a senha |
 | `pipeline_stages` | nome, posição, `stage_type` (`open`/`won`/`lost`), `stage_key`, cor, ativo | `pipeline_id`; nome único por funil (sem diferenciar maiúsculas); `stage_key` estável nas 9 padrão (`lead_received` … `lost`) |
-| `pipelines` | nome, posição, ativo, `is_sales` (funil "Vendas"), `stalled_days` (opcional) | Fase 08a. Nome único por empresa; um só `is_sales`. Membro lê, só admin grava |
+| `pipelines` | nome, posição, ativo, `is_sales` (funil "Vendas"), `stalled_days` (opcional), `sector_role_id` (papel do setor) | Fase 08a. Nome único por empresa; um só `is_sales`. Membro lê, só admin grava |
+| `card_passages` | card, funil, etapa, responsável (pode ser vazio), entrada, último movimento, ganho/perda, motivo, `removed_at` | Fase 08.1. O card em cada funil. No máximo 1 ativa por card e funil. A do funil de origem espelha o card (gatilho) |
+| `card_role_types` | nome, posição, ativo, `is_owner` | Fase 08.1. Lista de papéis da empresa. "Vendedor" (`is_owner`) é o dono do card |
+| `card_roles` | card, papel, pessoa, quem atribuiu | Fase 08.1. 1 pessoa por papel em cada card |
+| `pipeline_sequences` | funil de origem, coluna (vazio = qualquer ganho), funil de destino | Fase 08.1. Regras "ao chegar aqui, abrir lá" |
 | `lead_sources` | nome, ativo | Nome único por empresa |
 | `clients` | tipo (pf/pj), nome, CPF/CNPJ (só dígitos), telefones, e-mail, endereço, origem, observações, `archived_at` | CPF/CNPJ único por empresa entre não arquivados |
-| `opportunities` | cliente, funil (`pipeline_id`), etapa, card de origem (`origin_opportunity_id`), responsável, título, tipo de projeto, valor, origem, datas de movimento/ganho/perda, motivo de perda | `won_at`/`lost_at`/`last_movement_at`/`next_activity_at` mantidos por gatilho; perda exige motivo; etapa de destino precisa estar ativa |
+| `opportunities` | cliente, funil (`pipeline_id`), etapa, `origin_opportunity_id` (histórico da 08), `merged_into_id` (cópia unida), responsável (dono), título, tipo de projeto, valor, origem, datas de movimento/ganho/perda, motivo de perda | `won_at`/`lost_at`/`last_movement_at`/`next_activity_at` mantidos por gatilho; perda exige motivo; etapa de destino precisa estar ativa |
 | `activities` | tipo (ligação, WhatsApp, reunião, visita técnica, entrega de proposta, negociação, retorno, outro), vencimento, conclusão, responsável | Liga a oportunidade e/ou cliente |
 | `notes` | texto, autor | Só o autor edita; só admin exclui |
 | `audit_log` | entidade, ação, descrição, diferenças (`changes`), autor, data/hora | Somente leitura para usuários |
@@ -48,7 +52,10 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 | `crm.report_overview(empresa, de, até, vendedor?, origem?, etapa?, funil?)` | Tela de Relatórios numa chamada: números de agora, do período, por vendedor e motivos de perda; sem funil = "Vendas" (junta `report_summary`, `report_sellers` e `report_loss_reasons`) | authenticated membro ativo; soma só o que o RLS deixa ver (INVOKER) |
 | `crm.create_pipeline`, `rename_pipeline`, `reorder_pipelines`, `set_pipeline_active`, `delete_pipeline`; `create_stage`, `rename_stage`, `set_stage_color`, `reorder_stages`, `set_stage_active`, `delete_stage` | Fase 08a: administração dos funis e das colunas | authenticated; só admin da empresa |
 | `crm.set_pipeline_stalled_days(funil, dias)` | "Dias para parada" do funil (nulo = padrão da empresa) | authenticated; gerente ou admin |
-| `crm.enviar_para_outro_funil(card, funil, responsável?)` | Cria um card ligado na 1ª coluna aberta do outro funil | authenticated; quem enxerga o card (INVOKER). Vendedor não troca o responsável |
+| `crm.enviar_para_outro_funil(card, funil, responsável?)` | Fase 08.1: abre uma **passagem no mesmo card** (repetir devolve a mesma e ignora o responsável informado). Devolve a passagem | dono, responsável de uma passagem ou gestão. Só a gestão escolhe o responsável (DEFINER) |
+| `crm.set_card_role(card, papel, pessoa?)`, `crm.set_passage_responsible(passagem, pessoa?)`, `crm.remove_passage(passagem)` | Fase 08.1: quem ocupa cada papel, responsável de um funil, tirar o card de um funil | supervisor, gerente ou admin (DEFINER) |
+| `crm.create_card_role`, `rename_card_role`, `set_card_role_active`, `set_pipeline_sector_role`, `create_sequence_rule`, `update_sequence_rule`, `delete_sequence_rule` | Fase 08.1: configuração de papéis, papel do setor e sequência entre funis | só admin (DEFINER) |
+| `crm.card_timeline(card, tipos?, funil?)` | Fase 08.1: atividades, observações (`note`) e movimentações (`movement`) do card, da mais nova para a mais antiga | authenticated; o RLS vale (INVOKER) |
 | `crm.countable_activity_ids(empresa, origem?, etapa?)` | Ids das atividades que valem, pelo negócio e cliente reais (arquivados ficam de fora); origem e etapa só pelo negócio que o responsável enxerga; só devolve as que quem chama pode ver | authenticated membro ativo (DEFINER) |
 | `crm.countable_activities(empresa, origem?, etapa?)` | As mesmas, em linhas: é o que o Calendário e o CSV de atividades leem | authenticated membro ativo (INVOKER, com o RLS) |
 | `crm.list_company_members(empresa)` | Membros (ativos e inativos): `member_id`, `user_id`, `full_name`, `email`, `commercial_role`, `job_title`, `is_active`, `has_access`, datas, `must_change_password`, `can_manage`, `can_reset_password`. E-mail e flag de senha só para quem pode gerenciar aquele cargo | membro ativo da empresa (DEFINER) |
@@ -64,6 +71,8 @@ Datas: sempre `timestamptz` (UTC no banco; exibição em America/Fortaleza no ap
 ## Políticas RLS (resumo, desde as migrations 012 e 013)
 
 Vale sempre: só membro ativo, sem troca de senha pendente. "Próprio" para o vendedor: negócio e tarefa com `owner_id` dele; cliente cadastrado por ele (`created_by`) ou com negócio dele.
+
+**Fase 08.1:** o vendedor também vê o card inteiro (negócio, passagens, papéis, atividades, observações, histórico e o cadastro do cliente, este só para leitura) quando tem um papel no card ou é responsável por uma passagem. Perdeu o papel, deixou de ver. Mover uma passagem: o responsável dela ou supervisor para cima. `card_passages`, `card_roles`, `card_role_types` e `pipeline_sequences` não aceitam gravação direta: só pelas funções.
 
 | Tabela | Vendedor | Supervisor | Gerente | Administrador |
 |---|---|---|---|---|
@@ -128,8 +137,9 @@ Erros em `{ error: { code, message } }`: `invalid_request` (400; 405 se não for
 | `20261214160000_crm_reports_same_for_everyone.sql` | Fase 07d (R1, D42): `crm.countable_activity_ids`, `crm.countable_activities` e nova `crm.report_tasks`, para o número de uma pessoa ser o mesmo visto por ela e pelo supervisor, no relatório, no Calendário e no CSV. Aplicada só no dev. Precisa estar no banco antes de publicar o app |
 | `20261214200000_crm_pipelines.sql` | Fase 08a: vários funis (`crm.pipelines`), ligação entre cards, funções de administração e de envio, relatórios por funil. Aplicada só no dev. Atenção: o código de antes da 08a, ligado a este banco, mistura as colunas dos cinco funis. Precisa estar no banco antes de publicar o app |
 | `20261214230000_crm_funis_qa_fixes.sql` | Fase 08c.1 (020): índice que impede o mesmo card duas vezes no mesmo funil de destino, travas contra pedidos simultâneos em colunas e nome de coluna sem espaços nas pontas. Aplicada só no dev |
+| `20261215090000_crm_card_unico.sql` | Fase 08.1a (021): card único em vários funis (passagens, papéis, sequência, linha do tempo), visibilidade por papel, conversão das cópias em passagens, funis Financeiro e Pós-venda. Aplicada só no dev. **Não publicar em produção antes das telas da 08.1b** |
 
-Estado no `lion-crm-dev`: migrations 001–020 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 020 em 13 e 14/12/2026, pelo SQL Editor). Produção: nenhuma.
+Estado no `lion-crm-dev`: migrations 001–021 aplicadas (001–008 em 11/12/2026; 009 a 013 em 12/12/2026; 014 a 020 em 13 e 14/12/2026, pelo SQL Editor; 021 em 14/12/2026 pela API do Supabase, em 4 partes: `crm_card_unico_1_estrutura` a `_4_fecha_consulta_interna`). Produção: nenhuma.
 
 A 013 não refaz o passado: tarefas que já tinham ficado com o vendedor antigo e linhas antigas do histórico não foram alteradas.
 

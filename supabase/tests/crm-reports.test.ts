@@ -109,12 +109,13 @@ async function deal(owner: string | null, stage: string, value: number | null, e
 
 async function task(owner: string, target: { id?: string; client: string }, due: string, done: string | null = null) {
   await db.query(
-    `insert into crm.activities (company_id, opportunity_id, client_id, activity_type, title, due_at, completed_at, owner_id, created_by)
-     values ($1, $2, $3, 'call', 'Tarefa', $4, $5, $6, $6)`,
+    `insert into crm.activities (company_id, opportunity_id, client_id, activity_type, title, due_at, completed_at, owner_id, created_by,
+       pipeline_id)
+     values ($1, $2, $3, 'call', 'Tarefa', $4, $5, $6, $6, (select pipeline_id from crm.opportunities where id = $2))`,
     [A, target.id ?? null, target.client, due, done, owner]);
 }
 
-const TABLES = ["clients", "opportunities", "activities"];
+const TABLES = ["clients", "opportunities", "activities", "card_passages"];
 const triggers = (action: "enable" | "disable") =>
   db.exec(TABLES.map((t) => `alter table crm.${t} ${action} trigger user;`).join("\n"));
 
@@ -173,6 +174,12 @@ before(async () => {
   await task(bruno, { client: sumido }, "2026-01-13T09:00:00-03:00");                      // cliente arquivado
   await task(beto, doBeto, "2026-02-01T09:00:00-03:00");                                   // atrasada
   await task(beto, doBeto, "2026-11-20T09:00:00-03:00", "2026-11-30T23:00:00-03:00");      // concluída no período
+  // Sem gatilhos, a passagem de cada card (migration 021) é montada aqui.
+  await db.exec(`
+    insert into crm.card_passages (company_id, opportunity_id, pipeline_id, stage_id, responsible_id,
+      entered_at, last_movement_at, won_at, lost_at, lost_reason)
+    select company_id, id, pipeline_id, stage_id, owner_id, created_at, last_movement_at, won_at, lost_at, lost_reason
+      from crm.opportunities;`);
   await triggers("enable");
 });
 

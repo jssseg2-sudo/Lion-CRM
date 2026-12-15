@@ -3,7 +3,8 @@
  *
  * Confere as regras da seção 6d do PLANO (quem pode o quê, colunas obrigatórias,
  * card preso ao seu funil, envio para outro funil, histórico) e disputas entre
- * dois pedidos ao mesmo tempo. M1, B1, B2 e B5 do relatório (docs/relatorios/FASE-08.md)
+ * dois pedidos ao mesmo tempo. Desde a 08.1a (migration 021) enviar não copia:
+ * abre uma passagem do mesmo negócio no outro funil. M1, B1, B2 e B5 do relatório (docs/relatorios/FASE-08.md)
  * foram corrigidos na migration 020.
  *
  *   node --env-file=.env.e2e.local --import tsx --test --test-concurrency=1 tests/e2e/fase08c-qa.e2e.ts
@@ -49,8 +50,10 @@ const card = async (id: string) =>
   ok<Row>(await crm(admin).from("opportunities")
     .select("id,client_id,pipeline_id,stage_id,owner_id,title,estimated_value,origin_opportunity_id,updated_at,last_movement_at,archived_at")
     .eq("id", id).single());
-const sentFrom = async (id: string) =>
-  ok<Row[]>(await crm(admin).from("opportunities").select("id,pipeline_id,owner_id").eq("origin_opportunity_id", id));
+/** Funis em que o negócio está (passagens ativas), incluindo o de origem. */
+const passages = async (id: string) =>
+  ok<Row[]>(await crm(admin).from("card_passages").select("id,pipeline_id,stage_id,responsible_id")
+    .eq("opportunity_id", id).is("removed_at", null));
 
 async function deal(owner: Session, label: string, extra: Row = {}) {
   const made = ok(await crm(owner).rpc("create_opportunity", {
@@ -168,7 +171,7 @@ describe("quem mexe em funis e colunas (pela API)", () => {
     assert.ok((await send(adminB, id, named("SDR").id)).error);
     const bSales = ok<Row[]>(await crm(adminB).from("pipelines").select("id").eq("company_id", B).eq("is_sales", true));
     if (bSales.length) assert.ok((await send(admin, id, bSales[0].id)).error, "enviou para funil de outra empresa");
-    assert.equal((await sentFrom(id)).length, 0);
+    assert.equal((await passages(id)).length, 1, "só o funil de origem");
   });
 });
 
@@ -298,22 +301,27 @@ describe("cards e envio para outro funil", () => {
     assert.deepEqual(await card(id), before);
   });
 
-  test("vendedor envia o próprio; nasce ligado, na 1ª coluna, sem mexer no original", async () => {
+  test("vendedor envia o próprio: mesmo negócio, 1ª coluna do outro funil, sem mexer no original", async () => {
     const id = await deal(seller, "Envio do vendedor");
     const before = await card(id);
     const sdr = named("SDR").id as string;
     const made = ok(await send(seller, id, sdr));
-    const next = await card(made.id as string);
-    assert.equal(next.pipeline_id, sdr);
-    assert.equal(next.stage_id, (await stages(sdr))[0].id);
-    assert.deepEqual([next.client_id, next.owner_id, next.title, next.estimated_value, next.origin_opportunity_id],
-      [before.client_id, seller.id, before.title, before.estimated_value, id]);
+    const sector = ok(await crm(admin).from("pipelines").select("sector_role_id").eq("id", sdr).single()).sector_role_id;
+    assert.deepEqual([made.opportunity_id, made.pipeline_id, made.stage_id, made.responsible_id],
+      [id, sdr, (await stages(sdr))[0].id, sector ? null : seller.id]); // papel do setor vago = sem responsável
+    assert.equal((await passages(id)).length, 2);
     assert.deepEqual(await card(id), before);
-    const log = ok<Row[]>(await crm(seller).from("audit_log").select("action,actor_id,description").eq("entity_id", id).eq("action", "sent_to_pipeline"));
+    const log = ok<Row[]>(await crm(seller).from("audit_log").select("action,actor_id,description").eq("entity_id", id).eq("action", "passage_opened"));
     assert.equal(log.length, 1);
     assert.equal(log[0].actor_id, seller.id);
-    refused(await crm(seller).from("opportunities").update({ origin_opportunity_id: null }).eq("id", next.id as string).select("id"), "apagou a ligação");
-    refused(await crm(admin).from("opportunities").update({ origin_opportunity_id: null }).eq("id", next.id as string).select("id"), "admin apagou a ligação");
+    // Passagem só se mexe pelas funções, nem o admin escreve direto.
+    for (const s of [seller, admin]) {
+      const t = () => crm(s).from("card_passages");
+      refused(await t().update({ responsible_id: s.id }).eq("id", made.id as string).select("id"), "update direto");
+      refused(await t().delete().eq("id", made.id as string).select("id"), "delete direto");
+      refused(await crm(s).from("opportunities").update({ origin_opportunity_id: id }).eq("id", id).select("id"), "criou ligação de cópia");
+    }
+    assert.equal((await passages(id)).length, 2);
   });
 
   test("vendedor não envia card de colega nem troca o responsável", async () => {
@@ -328,7 +336,10 @@ describe("cards e envio para outro funil", () => {
       company_id: A, client_id: c.client_id, stage_id: (await stages(sdr))[0].id, title: `[E2E] forjado ${RUN}`,
       owner_id: seller.id, origin_opportunity_id: theirs,
     }).select("id"), "ligou a card de colega");
-    assert.equal((await sentFrom(mine)).length + (await sentFrom(theirs)).length, 0);
+    refused(await crm(seller).from("card_passages").insert({
+      company_id: A, opportunity_id: theirs, pipeline_id: sdr, stage_id: (await stages(sdr))[0].id, responsible_id: seller.id,
+    }).select("id"), "entrou no card de colega");
+    assert.equal((await passages(mine)).length + (await passages(theirs)).length, 2);
   });
 
   test("supervisor, gerente e admin enviam trocando o responsável, só para membro ativo da empresa", async () => {
@@ -336,47 +347,57 @@ describe("cards e envio para outro funil", () => {
     const id = await deal(seller, "Troca de responsável");
     for (const [n, s] of [supervisor, manager, admin].entries()) {
       const made = ok(await send(s, id, [sdr, named("Projetos").id, named("Instalação").id][n], seller2.id));
-      assert.equal((await card(made.id as string)).owner_id, seller2.id);
+      assert.equal(made.responsible_id, seller2.id);
     }
     assert.equal((await card(id)).owner_id, seller.id);
     ok(await crm(admin).rpc("set_member_active", { p_company_id: A, p_user_id: seller2.id, p_is_active: false }));
-    const toInactive = await send(supervisor, id, sdr, seller2.id);
+    const toInactive = await send(supervisor, id, named("Compras").id, seller2.id);
     ok(await crm(admin).rpc("set_member_active", { p_company_id: A, p_user_id: seller2.id, p_is_active: true }));
     assert.ok(toInactive.error, "passou para membro desativado");
-    assert.ok((await send(supervisor, id, sdr, adminB.id)).error, "passou para gente de outra empresa");
+    assert.ok((await send(supervisor, id, named("Financeiro").id, adminB.id)).error, "passou para gente de outra empresa");
+    assert.equal((await passages(id)).length, 4);
   });
 
-  test("destino inválido e card arquivado são recusados", async () => {
+  test("destino inválido e card arquivado são recusados; o funil de origem devolve a passagem", async () => {
     const id = await deal(admin, "Destino inválido");
-    assert.ok((await send(admin, id, sales().id)).error, "mesmo funil");
+    const [home] = await passages(id);
+    assert.equal(ok(await send(admin, id, sales().id)).id, home.id);
     assert.ok((await send(admin, id, "00000000-0000-4000-8000-000000000000")).error, "funil que não existe");
     ok(await crm(admin).from("opportunities").update({ archived_at: new Date().toISOString() }).eq("id", id).select("id"));
     assert.ok((await send(admin, id, named("SDR").id)).error, "card arquivado");
-    assert.equal((await sentFrom(id)).length, 0);
+    assert.equal((await passages(id)).length, 1);
   });
 
-  test("o mesmo card não é enviado duas vezes ao mesmo funil", async () => {
+  test("o mesmo card não entra duas vezes no mesmo funil", async () => {
+    const install = named("Instalação").id;
     const one = await deal(admin, "Envio repetido");
-    ok(await send(admin, one, named("Instalação").id));
-    await send(admin, one, named("Instalação").id);
+    const first = ok(await send(admin, one, install));
+    assert.equal(ok(await send(admin, one, install)).id, first.id);
     const two = await deal(admin, "Envio simultâneo");
-    await Promise.all([1, 2, 3].map(() => send(admin, two, named("Projetos").id)));
-    assert.deepEqual([(await sentFrom(one)).length, (await sentFrom(two)).length], [1, 1]);
+    const answers = await Promise.all([1, 2, 3].map(() => send(admin, two, named("Projetos").id)));
+    assert.equal(new Set(answers.map((r) => ok(r).id)).size, 1);
+    assert.deepEqual([(await passages(one)).length, (await passages(two)).length], [2, 2]);
   });
 
-  test("Vendas é o padrão dos Relatórios e enviar para outro funil não muda seus números", async () => {
+  test("Vendas é o padrão dos Relatórios e outro funil não muda seus números", async () => {
     const id = await deal(seller, "Venda que segue");
-    const won = (await stages(sales().id as string)).find((c) => c.stage_type === "won")!.id;
-    ok(await crm(seller).rpc("move_opportunity", { p_opportunity_id: id, p_to_stage_id: won, p_expected_stage_id: (await card(id)).stage_id }));
     const overview = async (extra: Row = {}) => ok(await crm(admin).rpc("report_overview",
       { p_company_id: A, p_from: "2026-12-01", p_to: "2026-12-31", p_owner_id: seller.id, ...extra }));
-    const install = named("Instalação").id;
+    const install = named("Instalação").id as string;
     const before = await overview();
     assert.deepEqual(await overview({ p_pipeline_id: sales().id }), before);
     const installBefore = JSON.stringify(await overview({ p_pipeline_id: install }));
-    ok(await send(seller, id, install));
+    ok(await send(admin, id, install, seller.id));
     assert.deepEqual(await overview(), before);
-    assert.notEqual(JSON.stringify(await overview({ p_pipeline_id: install })), installBefore);
+    const installAfter = JSON.stringify(await overview({ p_pipeline_id: install }));
+    assert.notEqual(installAfter, installBefore);
+    // Ganhar em Vendas soma só em Vendas e abre os funis seguintes, sem repetir Instalação.
+    const won = (await stages(sales().id as string)).find((c) => c.stage_type === "won")!.id;
+    ok(await crm(seller).rpc("move_opportunity", { p_opportunity_id: id, p_to_stage_id: won, p_expected_stage_id: (await card(id)).stage_id }));
+    assert.notDeepEqual(await overview(), before);
+    assert.equal(JSON.stringify(await overview({ p_pipeline_id: install })), installAfter);
+    const funnels = (await passages(id)).map((p) => pipes.find((x) => x.id === p.pipeline_id)!.name).sort();
+    assert.deepEqual(funnels, ["Compras", "Financeiro", "Instalação", "Projetos", "Vendas"]);
   });
 });
 

@@ -10,10 +10,14 @@ import type {
   Activity, ActivityType, AuditEntry, ClientMatch, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage,
 } from "../types";
 
-const OPPORTUNITY_COLUMNS =
+const DEAL_FIELDS =
   "id, company_id, client_id, pipeline_id, stage_id, origin_opportunity_id, owner_id, title, project_type, estimated_value, lead_source_id, " +
-  "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, created_at, updated_at, archived_at, " +
-  "client:clients!opportunities_client_fk(id, name, phone, whatsapp, city, state, client_type)";
+  "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, created_at, updated_at, archived_at, ";
+const CLIENT_EMBED = "(id, name, phone, whatsapp, city, state, client_type)";
+const OPPORTUNITY_COLUMNS = DEAL_FIELDS + "client:clients!opportunities_client_fk" + CLIENT_EMBED;
+/** Visão crm.card_board: uma linha por passagem do card em um funil. */
+const BOARD_COLUMNS = DEAL_FIELDS + "passage_id, home_pipeline_id, responsible_id, other_pipeline_ids, " +
+  "client:board_client" + CLIENT_EMBED;
 
 /** Erro com mensagem amigável em português (as mensagens do banco já são em pt-BR). */
 export class PipelineError extends Error {
@@ -41,16 +45,12 @@ export function fail(error: PgError): never {
     "42501": "Você não tem permissão para esta ação.",
     "23505": "Já existe um registro com esses dados.",
   };
-  // Regras com texto próprio do banco: documento de cliente de outro vendedor, repasse de negócio e nome repetido.
-  const fromDatabase = ["duplicate_document", "transfer_not_allowed", "duplicate_name"].includes(error.hint ?? "");
+  // Regras com texto próprio do banco: documento de cliente de outro vendedor, repasse, responsável do funil e nome repetido.
+  const fromDatabase = ["duplicate_document", "transfer_not_allowed", "not_responsible", "duplicate_name"].includes(error.hint ?? "");
   const isRule = RULE_CODES.includes(error.code ?? "") && !RAW_DATABASE_TEXT.test(error.message);
   let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? (isRule ? error.message : UNKNOWN_ERROR_MESSAGE);
   if (error.code === "PGRST301") message = "Sua sessão expirou. Entre de novo.";
   if (error.message.includes("_date_range")) message = DATE_RANGE_MESSAGE; // restrições da migration 015
-  // Desarquivar quando já há outro card ativo no destino (índice da migration 020). O envio tem frase própria.
-  if (error.message.includes("opportunities_sent_once_key")) {
-    message = "Já existe um card ativo deste negócio nesse funil. Arquive aquele antes de desarquivar este.";
-  }
   throw new PipelineError(message, error.code, error.hint ?? undefined);
 }
 
@@ -106,16 +106,20 @@ export async function fetchDirectory(companyId: string): Promise<DirectoryMember
 /** Máximo de oportunidades carregadas no Kanban (as movimentadas mais recentemente). */
 export const OPPORTUNITY_LIMIT = 2000;
 
-/** Cards de um funil (padrão: "Vendas"; ALL_PIPELINES traz os de todos). */
+/**
+ * Cards de um funil (padrão: "Vendas"): a etapa, as datas e o responsável são os
+ * da passagem do card nesse funil. ALL_PIPELINES traz um por card (funil de origem).
+ */
 export async function fetchOpportunities(companyId: string, pipelineId?: string, db = crmDb()): Promise<Opportunity[]> {
   const pipeline = await pipelineOrSales(companyId, pipelineId, db);
   if (!pipeline) return [];
+  const all = pipeline === ALL_PIPELINES;
   let q = db
-    .from("opportunities")
-    .select(OPPORTUNITY_COLUMNS)
+    .from(all ? "opportunities" : "card_board")
+    .select(all ? OPPORTUNITY_COLUMNS : BOARD_COLUMNS)
     .eq("company_id", companyId)
     .is("archived_at", null);
-  if (pipeline !== ALL_PIPELINES) q = q.eq("pipeline_id", pipeline);
+  if (!all) q = q.eq("pipeline_id", pipeline).is("removed_at", null);
   const { data, error } = await q.order("last_movement_at", { ascending: false }).limit(OPPORTUNITY_LIMIT);
   if (error) fail(error);
   return ((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeOpportunity);
@@ -211,22 +215,26 @@ export async function archiveOpportunity(id: string) {
 export async function fetchNotes(opportunityId: string): Promise<Note[]> {
   const { data, error } = await crmDb()
     .from("notes")
-    .select("id, opportunity_id, body, created_by, created_at")
+    .select("id, opportunity_id, pipeline_id, body, created_by, created_at")
     .eq("opportunity_id", opportunityId)
     .order("created_at", { ascending: false });
   if (error) fail(error);
   return (data ?? []) as Note[];
 }
 
-export async function addNote(companyId: string, opportunityId: string, clientId: string, body: string) {
-  const { error } = await crmDb().from("notes").insert({ company_id: companyId, opportunity_id: opportunityId, client_id: clientId, body: body.trim() });
+/** Sem `pipelineId`, o banco marca o funil de origem do card. */
+export async function addNote(companyId: string, opportunityId: string, clientId: string, body: string, pipelineId?: string) {
+  const { error } = await crmDb().from("notes").insert({
+    company_id: companyId, opportunity_id: opportunityId, client_id: clientId, body: body.trim(),
+    ...(pipelineId ? { pipeline_id: pipelineId } : {}),
+  });
   if (error) fail(error);
 }
 
 export async function fetchActivities(opportunityId: string): Promise<Activity[]> {
   const { data, error } = await crmDb()
     .from("activities")
-    .select("id, opportunity_id, activity_type, title, description, due_at, completed_at, owner_id, created_by, created_at")
+    .select("id, opportunity_id, pipeline_id, activity_type, title, description, due_at, completed_at, owner_id, created_by, created_at")
     .eq("opportunity_id", opportunityId)
     .order("due_at", { ascending: false });
   if (error) fail(error);
@@ -244,6 +252,8 @@ export type NewActivityInput = {
   ownerId: string | null;
   /** true = contato já realizado (registrado como concluído agora). */
   completed: boolean;
+  /** Funil em que foi criada; sem ele, o banco marca o funil de origem do card. */
+  pipelineId?: string;
 };
 
 export async function addActivity(input: NewActivityInput) {
@@ -258,6 +268,7 @@ export async function addActivity(input: NewActivityInput) {
     due_at: input.dueAt,
     owner_id: input.ownerId,
     completed_at: input.completed ? new Date().toISOString() : null,
+    ...(input.pipelineId ? { pipeline_id: input.pipelineId } : {}),
   });
   if (error) fail(error);
 }

@@ -161,7 +161,7 @@ describe("incluir membro (crm.add_member)", () => {
   });
 
   test("quem entrou passa a ter acesso e sai da lista de incluíveis", async () => {
-    assert.equal(await as("davi", () => count("select 1 from crm.pipeline_stages")), 25);
+    assert.equal(await as("davi", () => count("select 1 from crm.pipeline_stages")), 33);
     const r = await as("alice", () => rows<{ full_name: string }>("select full_name from crm.list_addable_users($1)", [A]));
     assert.deepEqual(r.map((x) => x.full_name), ["Eva"]);
   });
@@ -273,7 +273,7 @@ describe("editar cargo e ativar/desativar", () => {
       "select is_active, has_access from crm.list_company_members($1) where full_name = 'Bruno'", [A]));
     assert.deepEqual(r[0], { is_active: false, has_access: false });
     await as("alice", () => db.query("select crm.set_member_active($1, $2, true)", [A, U.bruno]));
-    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 25);
+    assert.equal(await as("bruno", () => count("select 1 from crm.pipeline_stages")), 33);
     const err = await as("alice", () => errorOf(db.query("update crm.members set user_id = $1 where user_id = $2", [U.hugo, U.bruno])));
     assert.match(err ?? "", /user_id de um membro/);
   });
@@ -285,7 +285,7 @@ describe("editar cargo e ativar/desativar", () => {
     assert.equal(off.rows.length, 1);
     const on = await as("alice", () => db.query("select crm.set_member_active($1, $2, true)", [A, U.eva]));
     assert.equal(on.rows.length, 1);
-    assert.equal(await as("eva", () => count("select 1 from crm.pipeline_stages")), 25);
+    assert.equal(await as("eva", () => count("select 1 from crm.pipeline_stages")), 33);
     await as("alice", () => db.query("select crm.set_member_active($1, $2, false)", [A, U.eva]));
     await db.exec(`insert into public.user_companies (user_id, company_id, role, is_active) values ('${U.eva}', '${A}', 'viewer', true)`);
   });
