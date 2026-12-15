@@ -699,7 +699,7 @@ Detalhes do modelo atual para o José revisar:
   - Os achados baixos 1 e 2 da 08.1a foram resolvidos na tela: a nota sai com o funil certo e o Calendário mostra o funil.
   - Merge na `main` (1e72fac e ae3dfab), GitHub e **site de teste em 14/12**. Conferido: páginas 200, `.htaccess` 403, JS igual ao build, 0 referência à produção.
   - **Médio (decisão do José):** sem a antiga aba Histórico, nenhuma tela mostra quem mudou valor, campos, vendedor, responsável ou papel; isso só fica no `audit_log`. Se o José quiser ver na tela, o Backend inclui esses eventos no `card_timeline`.
-  - **Baixo:** o menu do card (e talvez o arrastar) oferece "Mover para" a quem não é responsável da passagem. O banco recusa e a tela explica; o certo é esconder a opção.
+  - **Baixo:** o menu do card (e talvez o arrastar) oferece "Mover para" a quem não é responsável da passagem. O banco recusa e a tela explica; o certo é esconder a opção. ✅ Corrigido em fa3b3dc: o QA aprovou, o merge entrou na main 7fb9f32 e foi publicado no site de teste em 14/12.
   - Ficam para a bateria completa: fase06f-qa (modo avião e pendurado), calendario-fase06 inteiro, e o arrastar por quem não é responsável.
 - Depois volta a 08d/08e (outras seções de Configurações).
 - **Custo:** nenhum serviço novo.
