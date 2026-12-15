@@ -49,6 +49,16 @@ export type MemberRow = {
   updated_at: string;
 };
 
+/** Resultado de excluir um membro: quanto passou para quem recebeu. */
+export type DeleteMemberResult = {
+  deals: number;
+  passages: number;
+  cardRoles: number;
+  activities: number;
+  /** false: a conta também é usada no Lion Systems (ou não foi criada pelo CRM) e continua existindo. */
+  loginDeleted: boolean;
+};
+
 export type AddMemberInput = {
   companyId: string;
   userId: string;

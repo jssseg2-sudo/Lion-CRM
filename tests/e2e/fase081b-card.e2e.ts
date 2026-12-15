@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, excluir, type Account, type Row, type Session } from "./fase051-contas.ts";
 
 const env = process.env;
 const BASE = env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -115,7 +115,7 @@ after(async () => {
     }
   }
   for (const { id } of temp) ok(await crm(admin).rpc("delete_pipeline", { p_pipeline_id: id }));
-  if (seller) await deactivate(admin, [seller.id]);
+  if (seller) await excluir(admin, [seller.id]);
 });
 
 const adminUser = (): Who => ({ email: env.E2E_ADMIN_EMAIL!, password: env.E2E_ADMIN_PASSWORD! });

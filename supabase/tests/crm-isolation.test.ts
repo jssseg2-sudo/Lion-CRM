@@ -111,7 +111,10 @@ describe("8. nenhuma estrutura do Lion-systems foi alterada", () => {
     const forbidden = /\b(alter|drop|create|comment\s+on)\s+(table|view|function|trigger|policy|index|column)\s+(if\s+(not\s+)?exists\s+)?(public|auth|storage)\./i;
     const onForbidden = /\bon\s+(public|auth|storage)\.\w+\s+(for|using|to)\b/i;
     for (const file of crmMigrationFiles()) {
-      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "");
+      // Única exceção, pedida pelo José (022, "excluir membro de vez"): apagar o
+      // login que o próprio CRM criou. É dado, não estrutura.
+      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "")
+        .replace("DELETE FROM auth.users WHERE id = v_user;", "");
       assert.doesNotMatch(sql, forbidden, file);
       assert.doesNotMatch(sql, onForbidden, file);
       assert.doesNotMatch(sql, /\b(insert\s+into|update|delete\s+from)\s+(public|auth)\./i, file);

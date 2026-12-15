@@ -55,7 +55,7 @@ const NEW_NAME = "QA Membro Incluído F051";
 
 type Row = Record<string, unknown>;
 type Role = "admin" | "manager" | "supervisor" | "seller";
-type Member = { user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
+type Member = { member_id: string; user_id: string; full_name: string | null; email: string | null; commercial_role: Role; job_title: string | null; is_active: boolean; has_access: boolean };
 
 let browser: Browser;
 const contexts: BrowserContext[] = [];
@@ -78,6 +78,11 @@ async function listMembers(): Promise<Member[]> {
   return data as Member[];
 }
 const byId = async (id: string) => (await listMembers()).find((m) => m.user_id === id)!;
+/** Exclui de vez quem o teste incluiu (o que for dele passa para o admin). */
+async function excluirDaEquipe(memberId: string) {
+  const r = await crm().rpc("delete_member", { p_member_id: memberId, p_transfer_to_user_id: adminId });
+  assert.equal(r.error, null, r.error?.message);
+}
 const setRole = async (id: string, role: Role, job?: string | null) => {
   const m = await byId(id);
   const r = await crm().rpc("update_member", { p_company_id: A, p_user_id: id, p_commercial_role: role, p_job_title: job === undefined ? m.job_title : job });
@@ -172,7 +177,7 @@ before(async () => {
   // e os cargos escritos por este teste são limpos, para a restauração nunca gravar sujeira como se fosse original.
   for (const m of await listMembers()) {
     if (m.email === NEW_EMAIL) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m.member_id);
     } else if (/^\[E2E\] cargo|^<img src=x/.test(m.job_title ?? "")) {
       await crm().rpc("update_member", { p_company_id: A, p_user_id: m.user_id, p_commercial_role: m.commercial_role, p_job_title: null });
     }
@@ -188,9 +193,9 @@ after(async () => {
   // Restaura a equipe e as regras exatamente como estavam.
   try {
     const now = await listMembers();
-    // 1) Quem foi incluído pelo teste sai (exclusão direta é só de admin).
+    // 1) Quem foi incluído pelo teste é excluído (só o admin consegue).
     for (const m of now.filter((x) => !original.some((o) => o.user_id === x.user_id))) {
-      await crm().from("members").delete().eq("company_id", A).eq("user_id", m.user_id);
+      await excluirDaEquipe(m.member_id);
     }
     // 2) Administradores primeiro (nunca ficar sem admin), depois o resto.
     const ordered = [...original].sort((a, b) => Number(b.commercial_role === "admin") - Number(a.commercial_role === "admin"));

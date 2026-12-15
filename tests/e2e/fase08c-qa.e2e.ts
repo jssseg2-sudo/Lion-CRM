@@ -16,7 +16,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, deactivate, mk, signIn, type Account, type Row, type Session,
+  account, adminA, COMPANY_A as A, COMPANY_B as B, crm, excluir, mk, signIn, type Account, type Row, type Session,
 } from "./fase051-contas.ts";
 
 const RUN = `f08c-${Date.now().toString(36)}`;
@@ -101,7 +101,7 @@ after(async () => {
   }
   if (order.length) ok(await crm(admin).rpc("reorder_pipelines", { p_company_id: A, p_pipeline_ids: order }));
   for (const f of [temp, temp2]) if (f) ok(await crm(admin).rpc("delete_pipeline", { p_pipeline_id: f.id }));
-  await deactivate(admin, [seller, seller2, manager, supervisor].filter(Boolean).map((a) => a.id));
+  await excluir(admin, [seller, seller2, manager, supervisor].filter(Boolean).map((a) => a.id));
 });
 
 describe("quem mexe em funis e colunas (pela API)", () => {

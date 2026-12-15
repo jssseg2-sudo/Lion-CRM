@@ -20,7 +20,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { account, adminA as signAdminA, deactivate } from "./fase051-contas.ts";
+import { account, adminA as signAdminA, deactivate, excluir } from "./fase051-contas.ts";
 
 const env = process.env;
 const URL = env.VITE_SUPABASE_URL ?? "";
@@ -84,7 +84,11 @@ before(async () => {
 after(async () => {
   const now = await stateOf();
   for (const u of Object.values(users)) await u.c?.auth.signOut();
-  assert.deepEqual(now, before_, "a segurança de teste deixou rastro na equipe/configurações da empresa A");
+  try {
+    assert.deepEqual(now, before_, "a segurança de teste deixou rastro na equipe/configurações da empresa A");
+  } finally {
+    if (disabled) await excluir(await signAdminA(), [disabled.id!]); // a conta de QA não fica acumulada
+  }
 });
 
 /** Erro de permissão do Postgres/PostgREST (42501) ou violação de política (RLS). */

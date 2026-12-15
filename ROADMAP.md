@@ -11,6 +11,7 @@
 | 06 Calendário | Atividades, visões mês/semana/dia, cores, arrastar data | Atrasadas aparecem no funil | ◐ 06a Dados e 06b Telas prontas na branch (13/12/2026); falta 06c QA |
 | 07 Relatórios | Dashboard com dados reais, CSV, relatórios semanais/mensais | Números batem com SQL de conferência | ◐ 07a Dados (13/12/2026, migration 017 só no dev) e 07b Telas (14/12/2026) prontas na branch; falta 07c QA |
 | 08.1 Card único | Um negócio em vários funis, sequência entre funis, papéis do card, linha do tempo | Sem cópia; visibilidade por papel; Relatórios de Vendas iguais; QA aprova | ◐ 08.1a banco e serviços prontos na branch (14/12/2026, migration 021 só no dev); telas da 08.1b prontas em branch, em teste; falta o QA 08.1c |
+| Excluir membro de vez | O admin exclui o membro, o trabalho passa para outro e o histórico fica | Tudo ou nada; login do Lion Systems preservado; QA aprova | ◐ Banco e serviços prontos na branch (14/12/2026); faltam aplicar a 022 no dev, o botão na tela e o QA |
 | 08 Homologação | Testes, responsividade, revisão de banco, docs | Aprovação do responsável | ○ |
 
 ## Fase 02 — checklist de conclusão

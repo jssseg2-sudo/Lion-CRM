@@ -45,6 +45,17 @@ Criar membro e gerar senha **não usam `useMutation`** (o React Query guardaria 
 
 Na tela, `email_not_confirmed` tem texto próprio em `FUNCTION_ERROR_MESSAGES` (`hooks/member-messages.ts`).
 
+## Excluir membro de vez (backend, migration 022)
+
+Só o administrador. Serviço `deleteMember(memberId, transferToUserId)` ou hook `useDeleteMember()`; devolve quantos negócios, passagens, papéis e tarefas passaram e `loginDeleted`.
+
+- Passam para quem recebe (membro ativo da empresa): negócios (inclusive ganhos, perdidos e arquivados), passagens, papéis do card e atividades não concluídas.
+- Ficam como estão: atividades concluídas, observações e movimentações. O nome vira "Membro excluído" (`company_directory`, com `is_deleted = true`).
+- Listas de escolha de pessoa devem ignorar quem tem `is_deleted`.
+- O login só é apagado se a conta foi criada pelo CRM e não é usada em outra empresa nem no Lion Systems.
+- Recusas (`hint`): `admin_only`, `self_delete`, `invalid_receiver`, `last_admin`, `member_not_found`.
+- Clientes que a pessoa cadastrou sem nenhum negócio continuam cadastrados, visíveis para supervisor para cima.
+
 ## Regras de negócio
 
 - E-mail vem de `auth.users` e foto de `public.profiles`; o **nome** do membro fica em `crm.members`
@@ -90,7 +101,7 @@ Componentes do design system usados: `Card`, `Badge`, `Avatar`, `Button`, `Dialo
 
 ## Integrações
 
-Lê `public.profiles` e `public.user_companies` (somente leitura). Edge Function `crm-members` (`supabase/functions/`).
+Lê `public.profiles` e `public.user_companies` (somente leitura). `delete_member` apaga de `auth.users` o login criado pelo CRM. Edge Function `crm-members` (`supabase/functions/`).
 
 ## Dependências
 
@@ -124,3 +135,4 @@ Supabase Auth compartilhado com o Lion Systems. O usuário **não** precisa exis
 | 2026-12-12 | Fase 05.1 (Backend): membros independentes, 4 cargos no RLS, senha provisória e Edge Function `crm-members`. Migrations 011 e 012 no dev. |
 | 2026-12-12 | Fase 05.1 (Frontend): novo membro com senha provisória, nova senha, edição do nome, 4 cargos no resumo, tela "Troque sua senha" e telas respeitando o cargo. Conferida no dev em desktop e 360 px, claro e escuro. |
 | 2026-12-12 | Fase 05.1 (Backend): correções do QA (M1, B3 a B6). Migration 013 e função `crm-members` republicada, só no dev. |
+| 2026-12-14 | Excluir membro de vez (Backend): migration 022 (`delete_member`, `deleted_members`), serviço e hook. Testes em `supabase/tests/crm-excluir-membro.test.ts`. |

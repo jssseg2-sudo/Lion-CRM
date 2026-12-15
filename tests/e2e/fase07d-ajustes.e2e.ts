@@ -12,7 +12,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
-import { account, adminA, COMPANY_A as A, crm, deactivate, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
+import { account, adminA, COMPANY_A as A, crm, deactivate, excluir, URL_, type Account, type Row, type Session } from "./fase051-contas.ts";
 import { OFFLINE_MESSAGE } from "../../src/core/shared/network-error.ts";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3100";
@@ -71,7 +71,7 @@ after(async () => {
   // As regras do funil voltam a ser o que eram antes do teste.
   if (original) await crm(admin).from("company_settings").upsert(original, { onConflict: "company_id" });
   else await crm(admin).from("company_settings").delete().eq("company_id", A);
-  if (manager) await deactivate(admin, [manager.id]);
+  await excluir(admin, [manager?.id, gone?.id].filter(Boolean) as string[]);
 });
 
 async function withPage(path: string, width: number, run: (page: Page) => Promise<void>) {
