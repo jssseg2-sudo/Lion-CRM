@@ -5,7 +5,6 @@ import { useUiStore } from "@/core/shared/ui-store";
 import { funnelErrorMessage, pickPipeline, type FunnelSubject } from "../domain/funnels";
 import { fetchStages } from "../services/pipeline-service";
 import * as svc from "../services/pipelines-service";
-import type { Opportunity } from "../types";
 import { pipelineKeys, useCompanyId } from "./use-pipeline";
 
 /** Todos os funis da empresa, inclusive os desativados. */
@@ -53,15 +52,6 @@ export function useArchivedStageIds(pipelineId: string | undefined) {
     queryKey: [...pipelineKeys.all(companyId), "archived", pipelineId],
     queryFn: () => svc.fetchArchivedStageIds(companyId, pipelineId!),
     enabled: Boolean(pipelineId),
-  });
-}
-
-/** "Veio de" e "enviado para" de um card. */
-export function useCardLinks(opp: Opportunity) {
-  const companyId = useCompanyId();
-  return useQuery({
-    queryKey: [...pipelineKeys.detail(companyId, opp.id), "links"],
-    queryFn: () => svc.fetchCardLinks(opp),
   });
 }
 

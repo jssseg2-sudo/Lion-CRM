@@ -13,25 +13,3 @@ export function memberName(m: Pick<DirectoryMember, "full_name" | "email"> | und
   if (!m) return "Sem responsável";
   return m.full_name?.trim() || m.email || "Membro";
 }
-
-const FIELD_LABEL: Record<string, string> = {
-  title: "título",
-  project_type: "tipo de projeto",
-  estimated_value: "valor estimado",
-  lead_source_id: "origem",
-  owner_id: "responsável",
-  expected_close_date: "previsão de fechamento",
-  lost_reason: "motivo da perda",
-  archived_at: "arquivamento",
-  completed_at: "conclusão",
-  due_at: "data",
-  body: "texto",
-};
-
-/** Lista legível dos campos alterados num registro do histórico. */
-export function changedFieldsLabel(changes: Record<string, unknown>) {
-  const names = Object.keys(changes)
-    .filter((k) => k in FIELD_LABEL)
-    .map((k) => FIELD_LABEL[k]);
-  return names.join(", ");
-}

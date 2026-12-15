@@ -1,5 +1,5 @@
 import { CircleDot, FileText, Handshake, HardHat, MessageCircle, Phone, PhoneForwarded, Users, type LucideIcon } from "lucide-react";
-import type { ActivityType } from "@/core/shared/activities";
+import type { ActivityType } from "./activities";
 
 /**
  * Ícone e cor de cada tipo (tokens `--activity-*`). O vermelho fica reservado

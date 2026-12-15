@@ -104,7 +104,7 @@ export function PipelinePage() {
   };
 
   const ctx: CardContext = {
-    stages: stageList, stagesById, membersById, sourcesById, now, rules,
+    stages: stageList, stagesById, membersById, sourcesById, now, rules, pipelines: funnels.pipelines,
     onOpen: (o) => setOpenId(o.id),
     onMoveRequest: (o, toStageId) => setMoveRequest({ opp: o, toStageId }),
   };
@@ -124,7 +124,7 @@ export function PipelinePage() {
   // Vai no cabeçalho, ao lado do título.
   const picker = (
     <div data-header-picker className="order-2 flex min-w-0 max-sm:min-w-28 max-sm:flex-1">
-      <FunnelMenu pipelines={funnels.pipelines} current={funnel} onChange={funnels.select} />
+      <FunnelMenu pipelines={funnels.pipelines} current={funnel} onChange={funnels.select} canConfigure={canConfigureFunnel(current.commercial_role)} />
     </div>
   );
   const loading = stages.isPending || opportunities.isPending || directory.isPending || sources.isPending;
@@ -250,7 +250,7 @@ export function PipelinePage() {
             />
             <OpportunitySheet
               opp={openOpp}
-              ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules, pipelines: funnels.pipelines, onOpenCard: setOpenId }}
+              ctx={{ stages: stageList, stagesById, membersById, members, sources: sourceList, now, rules, pipelines: funnels.pipelines, onOpenPipeline: funnels.show }}
               onClose={() => setOpenId(null)}
               onMove={(o) => {
                 const next = stageList.find((s) => s.position > (stagesById.get(o.stage_id)?.position ?? 0)) ?? stageList.find((s) => s.id !== o.stage_id);

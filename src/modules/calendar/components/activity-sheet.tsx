@@ -15,7 +15,7 @@ import { isActivityOverdue } from "../domain/calendar";
 import { useEditCalendarActivity } from "../hooks/use-calendar";
 import type { CalendarActivity } from "../types";
 import type { ItemContext } from "./activity-item";
-import { ACTIVITY_STYLE } from "./activity-style";
+import { ACTIVITY_STYLE } from "@/core/shared/activity-style";
 import { HIDDEN_CLIENT, HIDDEN_OPPORTUNITY, ownerLabel, taskActions } from "./view-logic";
 
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline dark:text-accent";

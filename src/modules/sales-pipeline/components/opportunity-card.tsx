@@ -1,5 +1,5 @@
 import { useDraggable } from "@dnd-kit/core";
-import { AlertTriangle, CalendarClock, CornerUpLeft, Hourglass, MapPin, MoreHorizontal, Phone, ArrowRightLeft } from "lucide-react";
+import { AlertTriangle, CalendarClock, Hourglass, Layers, MapPin, MoreHorizontal, Phone, ArrowRightLeft } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -7,14 +7,16 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/component
 import { INVALID_DATE, formatDateTime, toDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { daysSince, formatBRL, formatPhone, isOverdue, isStalled, telHref, type PipelineRules } from "../domain/pipeline";
+import { otherFunnelsLabel, responsibleOf } from "../domain/card";
 import { memberName } from "../domain/labels";
-import type { DirectoryMember, LeadSource, Opportunity, PipelineStage } from "../types";
+import type { DirectoryMember, LeadSource, Opportunity, Pipeline, PipelineStage } from "../types";
 
 export type CardContext = {
   stagesById: Map<string, PipelineStage>;
   stages: PipelineStage[];
   membersById: Map<string, DirectoryMember>;
   sourcesById: Map<string, LeadSource>;
+  pipelines: Pipeline[];
   now: Date;
   rules: PipelineRules;
   onOpen: (o: Opportunity) => void;
@@ -35,7 +37,9 @@ export function OpportunityCardView({ opp, ctx, dragging = false, overlay = fals
   opp: Opportunity; ctx: CardContext; dragging?: boolean; overlay?: boolean;
 }) {
   const stage = ctx.stagesById.get(opp.stage_id);
-  const owner = opp.owner_id ? ctx.membersById.get(opp.owner_id) : undefined;
+  // Quem cuida do card neste funil (no de origem, o vendedor).
+  const responsible = ctx.membersById.get(responsibleOf(opp) ?? "");
+  const also = otherFunnelsLabel(opp.other_pipeline_ids, ctx.pipelines);
   const source = opp.lead_source_id ? ctx.sourcesById.get(opp.lead_source_id) : undefined;
   const overdue = isOverdue(opp, ctx.stagesById, ctx.now);
   const stalled = isStalled(opp, ctx.stagesById, ctx.now, ctx.rules);
@@ -84,15 +88,15 @@ export function OpportunityCardView({ opp, ctx, dragging = false, overlay = fals
       ) : null}
 
       <div className="flex flex-wrap gap-1.5">
-        {opp.origin_opportunity_id ? <Badge><CornerUpLeft className="size-3" aria-hidden /> Veio de outro funil</Badge> : null}
+        {also ? <Badge className="max-w-full"><Layers className="size-3 shrink-0" aria-hidden /> <span className="truncate">{also}</span></Badge> : null}
         {overdue ? <Badge variant="danger"><AlertTriangle className="size-3" aria-hidden /> Atividade atrasada</Badge> : null}
         {stalled ? <Badge variant="warning"><Hourglass className="size-3" aria-hidden /> Parada {relativeDays(opp.last_movement_at, ctx.now).replace("há ", "")}</Badge> : null}
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11px] text-muted-foreground">
         <span className="flex min-w-0 items-center gap-1.5">
-          <Avatar name={memberName(owner)} src={owner?.avatar_url} className="size-6 text-[10px]" />
-          <span className="truncate">{owner ? memberName(owner) : "Sem responsável"}</span>
+          <Avatar name={memberName(responsible)} src={responsible?.avatar_url} className="size-6 text-[10px]" />
+          <span className="truncate">{memberName(responsible)}</span>
         </span>
         <span className="shrink-0" title={`Entrada em ${shortDate(opp.created_at)}`}>Mov. {relativeDays(opp.last_movement_at, ctx.now)}</span>
       </div>

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { isActivityOverdue } from "../domain/calendar";
 import type { CalendarActivity } from "../types";
 import { ActivityCard, ActivityPill, ActivityPillView, type ItemContext } from "./activity-item";
-import { ACTIVITY_STYLE } from "./activity-style";
+import { ACTIVITY_STYLE } from "@/core/shared/activity-style";
 import {
   agendaDayLabel, agendaGroups, groupByDay, longDayLabel, monthWeeks, shortDayLabel, weekDays, weekdayShort,
 } from "./view-logic";

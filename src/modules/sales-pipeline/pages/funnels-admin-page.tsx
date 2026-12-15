@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormField, Input } from "@/components/ui/field";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { useCompany } from "@/core/auth/company-context";
 import { cn } from "@/lib/utils";
 import { canConfigureFunnel } from "@/modules/members";
+import { CardRoleTypes, SectorRole, SequenceRules } from "../components/card-settings";
 import { FunnelColumns } from "../components/funnel-columns";
 import { ConfirmDialog, NameDialog } from "../components/funnel-dialogs";
 import { PipelinePicker } from "../components/pipeline-picker";
@@ -100,79 +102,98 @@ function Funnels({ back, isAdmin, companyId }: { back: React.ReactNode; isAdmin:
   const total = cards.data?.length ?? 0;
   const onlyArchived = total === 0 && Boolean(archived.data?.length);
 
+  const funnelSettings = (
+    <div className="flex min-w-0 flex-col gap-4">
+          <PipelinePicker pipelines={pipelines} value={funnel.id} onChange={show} showInactive />
+
+          {isAdmin ? (
+            <Card className="flex flex-col gap-3 p-3 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="truncate font-heading font-semibold">Funil {funnel.name}</h3>
+                  {funnel.is_sales ? <Badge>Fixo</Badge> : null}
+                  {!funnel.is_active ? <Badge variant="warning">Desativado</Badge> : null}
+                </div>
+                <Button variant="accent" className="max-sm:h-11" onClick={() => setOpen("new")}><Plus /> Novo funil</Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" className="max-sm:h-11" onClick={() => setOpen("rename")}><Pencil /> Renomear</Button>
+                <Button variant="secondary" size="icon" className="max-sm:size-11" aria-label="Mover funil para a esquerda"
+                  disabled={index <= 0 || reorder.isPending} onClick={() => move(index - 1)}><ArrowLeft /></Button>
+                <Button variant="secondary" size="icon" className="max-sm:size-11" aria-label="Mover funil para a direita"
+                  disabled={index >= pipelines.length - 1 || reorder.isPending} onClick={() => move(index + 1)}><ArrowRight /></Button>
+                {!funnel.is_sales ? (
+                  <>
+                    <Button variant="secondary" className="max-sm:h-11" disabled={activate.isPending}
+                      onClick={() => activate.mutate({ id: funnel.id, active: !funnel.is_active })}>
+                      {funnel.is_active ? <><EyeOff /> Desativar funil</> : <><Eye /> Reativar funil</>}
+                    </Button>
+                    <Button variant="ghost" className="max-sm:h-11" onClick={() => setOpen("delete")}><Trash2 /> Apagar funil</Button>
+                  </>
+                ) : null}
+              </div>
+              {funnel.is_sales ? (
+                <p className="text-xs text-muted-foreground">O funil Vendas não pode ser apagado nem desativado: os Relatórios dependem dele.</p>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {isAdmin ? <FunnelColumns key={funnel.id} funnel={funnel} /> : null}
+
+          {isAdmin ? <SectorRole key={`setor:${funnel.id}`} funnel={funnel} /> : null}
+
+          <StalledDays key={`${funnel.id}:${funnel.stalled_days}`} funnel={funnel} />
+
+          {open === "new" ? (
+            <NameDialog title="Novo funil" label="Nome do funil" submitLabel="Criar funil" pending={create.isPending} onClose={close}
+              description="Ele começa com as colunas A fazer, Em andamento, Concluído e Perdido/Cancelado."
+              onSubmit={(name) => create.mutate(name, { onSuccess: (created) => { close(); show((created as Pipeline).id); } })} />
+          ) : null}
+          {open === "rename" ? (
+            <NameDialog title="Renomear funil" label="Nome do funil" initial={funnel.name} submitLabel="Salvar nome" pending={rename.isPending}
+              onClose={close} onSubmit={(name) => rename.mutate({ id: funnel.id, name }, { onSuccess: close })} />
+          ) : null}
+          {open === "delete" && total > 0 ? (
+            <ConfirmDialog title={`O funil ${funnel.name} tem cards`} onClose={close}>
+              Funil com cards não pode ser apagado. Use “Desativar funil”: ele sai do quadro e os cards ficam guardados.
+            </ConfirmDialog>
+          ) : null}
+          {open === "delete" && onlyArchived ? (
+            <ConfirmDialog title={`O funil ${funnel.name} tem card arquivado`} onClose={close}
+              confirmLabel="Desativar funil" pending={activate.isPending} pendingLabel="Desativando…" danger={false}
+              onConfirm={funnel.is_active ? () => activate.mutate({ id: funnel.id, active: false }, { onSettled: close }) : undefined}>
+              O card arquivado continua guardado nele, por isso não dá para apagar. {funnel.is_active
+                ? "Desative o funil: ele sai do quadro e o card fica guardado."
+                : "Ele já está desativado e pode ficar assim."}
+            </ConfirmDialog>
+          ) : null}
+          {open === "delete" && total === 0 && !onlyArchived ? (
+            <ConfirmDialog title={`Apagar o funil ${funnel.name}?`} confirmLabel="Apagar funil" onClose={close}
+              pending={remove.isPending || archived.isLoading} pendingLabel={archived.isLoading ? "Conferindo…" : undefined}
+              onConfirm={() => remove.mutate(funnel.id, { onSettled: close })}>
+              O funil e as colunas dele são apagados. Não dá para desfazer.
+            </ConfirmDialog>
+          ) : null}
+    </div>
+  );
+
   return (
     <StaleData error={query.error} onRetry={() => query.refetch()}>
       <div className="flex max-w-2xl flex-col gap-4">
         <StaleNotice />
         {header}
-        <PipelinePicker pipelines={pipelines} value={funnel.id} onChange={show} showInactive />
-
         {isAdmin ? (
-          <Card className="flex flex-col gap-3 p-3 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h3 className="truncate font-heading font-semibold">Funil {funnel.name}</h3>
-                {funnel.is_sales ? <Badge>Fixo</Badge> : null}
-                {!funnel.is_active ? <Badge variant="warning">Desativado</Badge> : null}
-              </div>
-              <Button variant="accent" className="max-sm:h-11" onClick={() => setOpen("new")}><Plus /> Novo funil</Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" className="max-sm:h-11" onClick={() => setOpen("rename")}><Pencil /> Renomear</Button>
-              <Button variant="secondary" size="icon" className="max-sm:size-11" aria-label="Mover funil para a esquerda"
-                disabled={index <= 0 || reorder.isPending} onClick={() => move(index - 1)}><ArrowLeft /></Button>
-              <Button variant="secondary" size="icon" className="max-sm:size-11" aria-label="Mover funil para a direita"
-                disabled={index >= pipelines.length - 1 || reorder.isPending} onClick={() => move(index + 1)}><ArrowRight /></Button>
-              {!funnel.is_sales ? (
-                <>
-                  <Button variant="secondary" className="max-sm:h-11" disabled={activate.isPending}
-                    onClick={() => activate.mutate({ id: funnel.id, active: !funnel.is_active })}>
-                    {funnel.is_active ? <><EyeOff /> Desativar funil</> : <><Eye /> Reativar funil</>}
-                  </Button>
-                  <Button variant="ghost" className="max-sm:h-11" onClick={() => setOpen("delete")}><Trash2 /> Apagar funil</Button>
-                </>
-              ) : null}
-            </div>
-            {funnel.is_sales ? (
-              <p className="text-xs text-muted-foreground">O funil Vendas não pode ser apagado nem desativado: os Relatórios dependem dele.</p>
-            ) : null}
-          </Card>
-        ) : null}
-
-        {isAdmin ? <FunnelColumns key={funnel.id} funnel={funnel} /> : null}
-
-        <StalledDays key={`${funnel.id}:${funnel.stalled_days}`} funnel={funnel} />
-
-        {open === "new" ? (
-          <NameDialog title="Novo funil" label="Nome do funil" submitLabel="Criar funil" pending={create.isPending} onClose={close}
-            description="Ele começa com as colunas A fazer, Em andamento, Concluído e Perdido/Cancelado."
-            onSubmit={(name) => create.mutate(name, { onSuccess: (created) => { close(); show((created as Pipeline).id); } })} />
-        ) : null}
-        {open === "rename" ? (
-          <NameDialog title="Renomear funil" label="Nome do funil" initial={funnel.name} submitLabel="Salvar nome" pending={rename.isPending}
-            onClose={close} onSubmit={(name) => rename.mutate({ id: funnel.id, name }, { onSuccess: close })} />
-        ) : null}
-        {open === "delete" && total > 0 ? (
-          <ConfirmDialog title={`O funil ${funnel.name} tem cards`} onClose={close}>
-            Funil com cards não pode ser apagado. Use “Desativar funil”: ele sai do quadro e os cards ficam guardados.
-          </ConfirmDialog>
-        ) : null}
-        {open === "delete" && onlyArchived ? (
-          <ConfirmDialog title={`O funil ${funnel.name} tem card arquivado`} onClose={close}
-            confirmLabel="Desativar funil" pending={activate.isPending} pendingLabel="Desativando…" danger={false}
-            onConfirm={funnel.is_active ? () => activate.mutate({ id: funnel.id, active: false }, { onSettled: close }) : undefined}>
-            O card arquivado continua guardado nele, por isso não dá para apagar. {funnel.is_active
-              ? "Desative o funil: ele sai do quadro e o card fica guardado."
-              : "Ele já está desativado e pode ficar assim."}
-          </ConfirmDialog>
-        ) : null}
-        {open === "delete" && total === 0 && !onlyArchived ? (
-          <ConfirmDialog title={`Apagar o funil ${funnel.name}?`} confirmLabel="Apagar funil" onClose={close}
-            pending={remove.isPending || archived.isLoading} pendingLabel={archived.isLoading ? "Conferindo…" : undefined}
-            onConfirm={() => remove.mutate(funnel.id, { onSettled: close })}>
-            O funil e as colunas dele são apagados. Não dá para desfazer.
-          </ConfirmDialog>
-        ) : null}
+          <Tabs defaultValue="funnels">
+            <TabsList>
+              <TabsTab value="funnels">Funis</TabsTab>
+              <TabsTab value="sequence">Sequência</TabsTab>
+              <TabsTab value="roles">Papéis do card</TabsTab>
+            </TabsList>
+            <TabsPanel value="funnels">{funnelSettings}</TabsPanel>
+            <TabsPanel value="sequence"><SequenceRules pipelines={pipelines} /></TabsPanel>
+            <TabsPanel value="roles"><CardRoleTypes companyId={companyId} /></TabsPanel>
+          </Tabs>
+        ) : funnelSettings}
       </div>
     </StaleData>
   );
