@@ -196,7 +196,9 @@ function useDetailMutation<T>(opportunityId: string, fn: (input: T) => Promise<u
     mutationFn: fn,
     onSuccess: () => notify.success(success),
     onError: (error) => notify.error("Não foi possível salvar", funnelErrorMessage(error)),
-    onSettled: () => {
+    onSettled: async () => {
+      // Uma primeira carga ainda em andamento não é refeita pela invalidação e traria a lista de antes de salvar.
+      await qc.cancelQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
       qc.invalidateQueries({ queryKey: ["crm"] });
       qc.invalidateQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
     },
