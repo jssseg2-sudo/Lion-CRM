@@ -93,6 +93,11 @@ export function wouldRemoveLastAdmin(members: CompanyMember[], userId: string) {
 export const LAST_ADMIN_MESSAGE =
   "A empresa precisa de pelo menos um administrador ativo. Promova outro membro antes de desativar ou rebaixar este.";
 
+/** Quem pode receber o trabalho de um membro excluído: ativo, com acesso e que não seja quem sai. */
+export function receiverOptions(members: CompanyMember[], leavingUserId: string) {
+  return members.filter((m) => m.has_access && m.user_id !== leavingUserId);
+}
+
 export type MemberSummary = {
   total: number;
   active: number;

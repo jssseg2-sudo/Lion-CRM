@@ -310,6 +310,8 @@ test("gerente: não mexe em admin/gerente pela tela; edita, desativa e reativa v
 
   await page.getByRole("button", { name: `Desativar ${NAME}` }).click();
   await dialog(page, "Desativar membro").getByRole("button", { name: "Desativar", exact: true }).click();
+  // Inativo some da lista até marcar "Mostrar inativos".
+  await page.getByRole("checkbox", { name: /^Mostrar inativos/ }).check();
   await row(page, NAME).getByText("Inativo").waitFor();
   await seller.reload();
   await seller.getByText("Sem acesso comercial").first().waitFor();

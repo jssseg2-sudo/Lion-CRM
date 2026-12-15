@@ -115,7 +115,10 @@ async function openMembers(page: Page) {
   await page.goto(`${BASE}/membros`);
   await page.getByRole("heading", { name: "Equipe comercial" }).waitFor();
   await page.getByRole("table", { name: "Membros" }).waitFor();
+  // Os inativos ficam escondidos por padrão; estes testes conferem a equipe toda.
+  if (await inativos(page).count()) await inativos(page).check();
 }
+const inativos = (page: Page) => page.getByRole("checkbox", { name: /^Mostrar inativos/ });
 const rowOf = (page: Page, name: string) => page.getByRole("table", { name: "Membros" }).getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 const action = (page: Page, verb: "Editar" | "Desativar" | "Reativar", name: string) => page.getByRole("button", { name: `${verb} ${name}`, exact: true });
 const statNumber = async (page: Page, label: string) => {
@@ -254,7 +257,7 @@ describe("1. visão do vendedor (somente leitura)", () => {
     for (const m of original) await table.getByText(nameOf({ ...m, email: null }) === "Sem nome" ? "Sem nome" : (m.full_name ?? "Sem nome"), { exact: true }).first().waitFor();
     await page.getByRole("note").filter({ hasText: "modo leitura" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Novo membro" }).count(), 0);
-    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar|Gerar nova senha)/ }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /^(Editar|Desativar|Reativar|Excluir|Gerar nova senha)/ }).count(), 0);
     assert.equal(await page.getByRole("link", { name: "Regras do funil" }).count(), 0);
     assert.equal(await table.getByRole("columnheader", { name: "Ações" }).count(), 0);
     const text = (await page.locator("body").innerText()) + (await page.locator("body").innerHTML());
@@ -394,6 +397,7 @@ describe("2. administrador: novo membro, editar, desativar e reativar", () => {
     await dialog.getByRole("button", { name: "Desativar", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByText("Membro desativado").first().waitFor();
+    await inativos(page).check();
     await rowOf(page, name).getByText("Inativo", { exact: true }).waitFor();
     assert.equal((await byId(victim.user_id)).is_active, false);
     assert.equal(await statNumber(page, "Inativos"), before.inactive + 1);

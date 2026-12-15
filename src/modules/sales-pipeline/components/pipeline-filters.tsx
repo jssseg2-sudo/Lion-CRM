@@ -88,7 +88,7 @@ export function PipelineFiltersPanel({ value, onChange, members, sources, result
                 <option value="all">Todos</option>
                 <option value="mine">Somente meus</option>
                 <option value="none">Sem responsável</option>
-                {members.map((m) => (
+                {members.filter((m) => !m.is_deleted).map((m) => (
                   <option key={m.user_id} value={m.user_id}>{memberName(m)}{m.is_active ? "" : " (inativo)"}</option>
                 ))}
               </Select>
