@@ -195,8 +195,10 @@ function useDetailMutation<T>(opportunityId: string, fn: (input: T) => Promise<u
   return useMutation({
     mutationFn: fn,
     onSuccess: () => notify.success(success),
-    onError: (error) => notify.error("Não foi possível salvar", error.message),
-    onSettled: () => {
+    onError: (error) => notify.error("Não foi possível salvar", funnelErrorMessage(error)),
+    onSettled: async () => {
+      // Uma primeira carga ainda em andamento não é refeita pela invalidação e traria a lista de antes de salvar.
+      await qc.cancelQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
       qc.invalidateQueries({ queryKey: ["crm"] });
       qc.invalidateQueries({ queryKey: pipelineKeys.detail(companyId, opportunityId) });
     },
@@ -212,34 +214,22 @@ export function useArchiveOpportunity(id: string) {
 }
 
 export function useAddNote(opp: Opportunity) {
-  return useDetailMutation(opp.id, (body: string) => svc.addNote(opp.company_id, opp.id, opp.client_id, body), "Observação registrada");
+  return useDetailMutation(opp.id, (body: string) =>
+    // O funil é o do quadro aberto, não o de origem.
+    svc.addNote(opp.company_id, opp.id, opp.client_id, body, opp.pipeline_id), "Observação registrada");
 }
 
 export function useAddActivity(opp: Opportunity) {
   return useDetailMutation(
     opp.id,
-    (input: Omit<svc.NewActivityInput, "companyId" | "opportunityId" | "clientId">) =>
-      svc.addActivity({ ...input, companyId: opp.company_id, opportunityId: opp.id, clientId: opp.client_id }),
+    (input: Omit<svc.NewActivityInput, "companyId" | "opportunityId" | "clientId" | "pipelineId">) =>
+      svc.addActivity({ ...input, companyId: opp.company_id, opportunityId: opp.id, clientId: opp.client_id, pipelineId: opp.pipeline_id }),
     "Atividade registrada",
   );
 }
 
 export function useCompleteActivity(opportunityId: string) {
   return useDetailMutation(opportunityId, (activityId: string) => svc.completeActivity(activityId), "Atividade concluída");
-}
-
-/** Observações, atividades e histórico de uma oportunidade (carregados juntos). */
-export function useOpportunityDetail(opp: Opportunity | null) {
-  const companyId = useCompanyId();
-  return useQuery({
-    queryKey: pipelineKeys.detail(companyId, opp?.id ?? "none"),
-    enabled: Boolean(opp),
-    queryFn: async () => {
-      const [notes, activities] = await Promise.all([svc.fetchNotes(opp!.id), svc.fetchActivities(opp!.id)]);
-      const history = await svc.fetchHistory(companyId, opp!.id, [...notes.map((n) => n.id), ...activities.map((a) => a.id)]);
-      return { notes, activities, history };
-    },
-  });
 }
 
 /** Clientes já cadastrados que batem com o nome/telefone digitado (evita duplicidade). */

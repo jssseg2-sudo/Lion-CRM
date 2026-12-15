@@ -43,7 +43,7 @@ export const STAGE_COLORS = [
   { value: "#64748B", label: "Cinza" },
 ] as const;
 
-export type FunnelSubject = "funnel" | "column";
+export type FunnelSubject = "funnel" | "column" | "role" | "rule";
 
 /** Frase para cada recusa conhecida do banco (PipelineError.hint). Sem hint conhecido, a própria mensagem. */
 export function funnelErrorMessage(error: unknown, subject: FunnelSubject = "column"): string {
@@ -62,11 +62,31 @@ export function funnelErrorMessage(error: unknown, subject: FunnelSubject = "col
     case "pipeline_inactive":
       return "Este funil está desativado. Escolha outro funil ou peça ao administrador para reativá-lo.";
     case "duplicate_name":
+      if (subject === "role") return "Já existe um papel com esse nome. Use outro nome.";
+      if (subject === "rule") return "Essa regra já existe.";
       return subject === "column"
         ? "Já existe uma coluna com esse nome neste funil. Use outro nome."
         : "Já existe um funil com esse nome. Use outro nome.";
     case "transfer_not_allowed":
       return "Só supervisor, gerente ou administrador podem trocar o responsável.";
+    case "not_responsible":
+      return "Só quem é responsável pelo card neste funil (ou a gestão) pode fazer isso.";
+    case "stage_conflict":
+      return "Outra pessoa moveu este card antes. O quadro foi atualizado: confira e tente de novo.";
+    case "not_in_pipeline":
+      return "Este card não está mais nesse funil. Atualize a tela.";
+    case "sequence_loop":
+      return "Essa regra fecharia um círculo entre os funis (um abriria o outro sem fim). Escolha outro destino.";
+    case "home_passage":
+      return "O funil de origem não pode ser retirado. Para tirar o card de lá, arquive o card.";
+    case "merged_card":
+      return "Esta cópia antiga já foi unida ao card principal. Abra o card principal.";
+    case "role_inactive":
+      return "Este papel está desativado. Peça ao administrador para reativar.";
+    case "role_in_use":
+      return "Este papel é o papel do setor de um funil. Troque o papel do setor desse funil antes de desativar.";
+    case "owner_role":
+      return "O papel do vendedor é fixo: não dá para mudar.";
     default:
       return message;
   }

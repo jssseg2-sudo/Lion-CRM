@@ -65,8 +65,8 @@ test("Funil: o aviso de data some ao trocar entre próxima atividade e contato",
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("tab", { name: "Atividades" }).click();
   const warning = sheet.getByText(RANGE);
-  const next = sheet.getByRole("radio", { name: "Criar próxima atividade" });
-  const contact = sheet.getByRole("radio", { name: "Registrar contato realizado" });
+  const next = sheet.getByRole("radio", { name: "Próxima atividade" });
+  const contact = sheet.getByRole("radio", { name: "Contato feito" });
 
   await sheet.getByLabel("Quando", { exact: true }).fill(OLD);
   await sheet.getByRole("button", { name: "Criar atividade" }).click();

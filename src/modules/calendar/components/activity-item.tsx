@@ -8,7 +8,7 @@ import { ACTIVITY_TYPE_LABEL } from "@/core/shared/activities";
 import { cn } from "@/lib/utils";
 import { isActivityOverdue } from "../domain/calendar";
 import type { CalendarActivity } from "../types";
-import { ACTIVITY_STYLE } from "./activity-style";
+import { ACTIVITY_STYLE } from "@/core/shared/activity-style";
 import { contextLine, ownerLabel, taskActions, timeOf, whenLabel } from "./view-logic";
 
 export type ItemContext = {

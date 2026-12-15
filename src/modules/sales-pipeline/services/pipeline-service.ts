@@ -7,7 +7,7 @@ import { ALL_PIPELINES, salesPipelineQuery } from "@/core/shared/pipelines";
 import { isNetworkError, OFFLINE_MESSAGE } from "@/core/shared/network-error";
 import { DATE_RANGE_MESSAGE, isDateInRange } from "@/lib/datetime";
 import type {
-  Activity, ActivityType, AuditEntry, ClientMatch, DirectoryMember, LeadSource, Note, Opportunity, PipelineStage,
+  Activity, ActivityType, ClientMatch, DirectoryMember, LeadSource, Opportunity, PipelineStage,
 } from "../types";
 
 const DEAL_FIELDS =
@@ -212,17 +212,6 @@ export async function archiveOpportunity(id: string) {
 
 // --- Detalhe: observações, atividades e histórico -------------------------
 
-export async function fetchNotes(opportunityId: string): Promise<Note[]> {
-  const { data, error } = await crmDb()
-    .from("notes")
-    .select("id, opportunity_id, pipeline_id, body, created_by, created_at")
-    .eq("opportunity_id", opportunityId)
-    .order("created_at", { ascending: false });
-  if (error) fail(error);
-  return (data ?? []) as Note[];
-}
-
-/** Sem `pipelineId`, o banco marca o funil de origem do card. */
 export async function addNote(companyId: string, opportunityId: string, clientId: string, body: string, pipelineId?: string) {
   const { error } = await crmDb().from("notes").insert({
     company_id: companyId, opportunity_id: opportunityId, client_id: clientId, body: body.trim(),
@@ -276,20 +265,6 @@ export async function addActivity(input: NewActivityInput) {
 export async function completeActivity(id: string) {
   const { error } = await crmDb().from("activities").update({ completed_at: new Date().toISOString() }).eq("id", id);
   if (error) fail(error);
-}
-
-/** Histórico da oportunidade e dos registros ligados a ela (atividades e observações). */
-export async function fetchHistory(companyId: string, opportunityId: string, relatedIds: string[]): Promise<AuditEntry[]> {
-  const ids = [opportunityId, ...relatedIds];
-  const { data, error } = await crmDb()
-    .from("audit_log")
-    .select("id, entity_type, entity_id, action, description, changes, actor_id, occurred_at")
-    .eq("company_id", companyId)
-    .in("entity_id", ids)
-    .order("occurred_at", { ascending: false })
-    .limit(200);
-  if (error) fail(error);
-  return (data ?? []) as AuditEntry[];
 }
 
 /** Cria as 9 etapas e as origens padrão (só admin comercial; o banco confere). */

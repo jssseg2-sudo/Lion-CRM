@@ -1,7 +1,7 @@
 /**
  * Fase 08b: telas dos vários funis, no Supabase de DESENVOLVIMENTO.
  *
- * O administrador monta um funil, o vendedor envia o próprio card ganho para
+ * O administrador monta um funil, o vendedor envia o próprio card para
  * "Instalação" e o gerente confere que não edita colunas. Imagens em 360 px e
  * no computador.
  *
@@ -204,7 +204,7 @@ test("coluna com card não é apagada: a tela explica o que fazer", async () => 
   });
 });
 
-test("vendedor envia o próprio card ganho para Instalação", async () => {
+test("vendedor envia o próprio card para Instalação e marca a venda como ganha", async () => {
   const id = await deal(seller, "Obra ganha");
 
   await withPage(seller, "computador", async (page) => {
@@ -212,15 +212,12 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
     await shot(page, "08b-kanban-seletor-computador");
     await abrirResumo(page);
     assert.equal(await page.getByRole("link", { name: "Funis e colunas" }).count(), 0, "vendedor não vê a configuração");
+    await botaoFunil(page).click();
+    await page.getByRole("menuitemradio", { name: "Vendas", exact: true }).waitFor();
+    assert.equal(await page.getByRole("menuitem").count(), 0, "o seletor do vendedor tem atalho de configuração");
+    await page.keyboard.press("Escape");
 
     await page.goto(`${BASE}/funil?oportunidade=${id}`);
-    const sheet = page.getByRole("dialog");
-    await sheet.getByRole("button", { name: "Mover etapa" }).click();
-    const move = page.getByRole("dialog").last();
-    await move.getByLabel("Nova etapa").selectOption({ label: "Venda ganha" });
-    await move.getByRole("button", { name: "Mover", exact: true }).click();
-    await toast(page, "Movimentação registrada");
-
     await page.getByRole("button", { name: "Enviar para outro funil" }).click();
     const send = page.getByRole("dialog", { name: "Enviar para outro funil" });
     await send.getByLabel("Funil de destino").selectOption({ label: "Instalação" });
@@ -239,18 +236,29 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
     await page.getByRole("button", { name: "Enviar para outro funil" }).click();
     const send = page.getByRole("dialog", { name: "Enviar para outro funil" });
     await send.getByLabel("Funil de destino").selectOption({ label: "Instalação" });
-    assert.equal(await send.getByLabel("Responsável no novo card").count(), 0, "vendedor não troca o responsável");
+    assert.equal(await send.getByLabel("Responsável nesse funil").count(), 0, "vendedor não troca o responsável");
     await shot(page, "08b-enviar-360");
     await send.getByRole("button", { name: "Enviar card" }).click();
     await toast(page, "Card enviado para o funil “Instalação”");
 
-    const links = page.getByRole("list", { name: "Ligações do card" });
-    await links.getByText("Enviado para:").waitFor();
-    await page.getByRole("tab", { name: "Histórico" }).click();
-    await page.getByText('Enviado para o funil "Instalação"').waitFor();
-    await links.getByRole("button", { name: /^Instalação/ }).click();
-    await links.getByText("Veio de:").waitFor();
-    await shot(page, "08b-veio-de-360");
+    // É o mesmo card: aparece nos dois funis, com um histórico só.
+    const funnels = page.getByRole("list", { name: "Funis do card" });
+    await funnels.getByText("Instalação", { exact: true }).waitFor();
+    await page.getByRole("tab", { name: "Atividades" }).click();
+    await page.getByRole("list", { name: "Linha do tempo do card" }).getByText('Aberto no funil "Instalação"').waitFor();
+    await page.getByRole("tab", { name: "Resumo" }).click();
+    await funnels.getByRole("button", { name: "Ir para o funil Instalação" }).click();
+    await funnels.getByRole("button", { name: "Ir para o funil Vendas" }).waitFor();
+    await fitsWidth(page);
+    await shot(page, "081b-mesmo-card-instalacao-360");
+
+    await funnels.getByRole("button", { name: "Ir para o funil Vendas" }).click();
+    await funnels.getByRole("button", { name: "Ir para o funil Instalação" }).waitFor();
+    await page.getByRole("button", { name: "Mover etapa" }).click();
+    const move = page.getByRole("dialog").last();
+    await move.getByLabel("Nova etapa").selectOption({ label: "Venda ganha" });
+    await move.getByRole("button", { name: "Mover", exact: true }).click();
+    await toast(page, "Movimentação registrada");
 
     // O funil escolhido é lembrado.
     await page.goto(`${BASE}/funil`);
@@ -258,6 +266,16 @@ test("vendedor envia o próprio card ganho para Instalação", async () => {
     await page.locator('[data-testid="opportunity-card"]', { hasText: RUN }).waitFor();
     await page.reload();
     await botaoFunil(page, "Instalação").waitFor();
+  });
+});
+
+test("admin abre a configuração pelo seletor, com o Resumo fechado", async () => {
+  await withPage(adminUser(), "celular", async (page) => {
+    await openKanban(page);
+    await botaoFunil(page).click();
+    await page.getByRole("menuitem", { name: "Regras do funil" }).waitFor();
+    await page.getByRole("menuitem", { name: "Funis e colunas" }).click();
+    await page.getByRole("heading", { name: "Funis e colunas" }).waitFor();
   });
 });
 

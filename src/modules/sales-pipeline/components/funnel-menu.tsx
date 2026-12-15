@@ -1,13 +1,15 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Columns3, SlidersHorizontal } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import type { Pipeline } from "../types";
 
-/** Botão do funil aberto ("Funil: Vendas"); ao tocar, lista os funis para trocar. */
-export function FunnelMenu({ pipelines, current, onChange }: {
+/** Botão do funil aberto ("Funil: Vendas"); ao tocar, lista os funis para trocar e, para a gestão, leva à configuração. */
+export function FunnelMenu({ pipelines, current, onChange, canConfigure = false }: {
   pipelines: Pipeline[];
   current: Pipeline;
   onChange: (id: string) => void;
+  canConfigure?: boolean;
 }) {
   return (
     <Menu>
@@ -29,6 +31,14 @@ export function FunnelMenu({ pipelines, current, onChange }: {
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
+        {/* Sempre à mão: o Resumo, onde também estão estes atalhos, começa fechado. */}
+        {canConfigure ? (
+          <>
+            <MenuSeparator />
+            <MenuItem className="py-2.5" render={<Link to="/funil/configuracoes/funis" />}><Columns3 aria-hidden /> Funis e colunas</MenuItem>
+            <MenuItem className="py-2.5" render={<Link to="/funil/configuracoes" />}><SlidersHorizontal aria-hidden /> Regras do funil</MenuItem>
+          </>
+        ) : null}
       </MenuContent>
     </Menu>
   );

@@ -7,6 +7,7 @@ import { fortalezaDayBoundary } from "../../../lib/datetime.ts";
 
 export { formatPhone, onlyDigits, telHref } from "../../../lib/brazil.ts";
 import type { CompanySettings, Opportunity, PipelineStage } from "../types.ts";
+import { responsibleOf } from "./card.ts";
 
 /** Dias sem movimentação para considerar a oportunidade parada (padrão confirmado em 11/12; ficará ajustável por empresa, ver FUTURE). */
 export const STALLED_DAYS = 7;
@@ -161,9 +162,11 @@ export function filterOpportunities(
 ) {
   const byId = stageIndex(stages);
   return list.filter((o) => {
-    if (f.owner === "mine" && o.owner_id !== currentUserId) return false;
-    if (f.owner === "none" && o.owner_id !== null) return false;
-    if (!["all", "mine", "none"].includes(f.owner) && o.owner_id !== f.owner) return false;
+    // "Responsável" é o do funil que está na tela.
+    const responsible = responsibleOf(o);
+    if (f.owner === "mine" && responsible !== currentUserId) return false;
+    if (f.owner === "none" && responsible !== null) return false;
+    if (!["all", "mine", "none"].includes(f.owner) && responsible !== f.owner) return false;
     if (f.sourceId !== "all" && o.lead_source_id !== f.sourceId) return false;
     if (!inPeriod(o, f.from, f.to)) return false;
     if (f.focus === "stalled" && !isStalled(o, byId, now, rules)) return false;

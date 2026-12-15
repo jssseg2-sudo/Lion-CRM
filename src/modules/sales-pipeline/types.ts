@@ -117,17 +117,6 @@ export type Note = {
   created_at: string;
 };
 
-export type AuditEntry = {
-  id: number;
-  entity_type: string;
-  entity_id: string;
-  action: string;
-  description: string | null;
-  changes: Record<string, { old: unknown; new: unknown }>;
-  actor_id: string | null;
-  occurred_at: string;
-};
-
 // --- Card único em vários funis (Fase 08.1) ----------------------------------
 
 /** Papel do card ("Vendedor", "Projetista"...). O de `is_owner` é o dono do negócio. */

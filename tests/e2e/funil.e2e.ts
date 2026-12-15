@@ -112,35 +112,34 @@ test("arrastar para Primeiro contato grava a movimentação no histórico", asyn
 
   await card().click();
   const sheet = page.getByRole("dialog");
-  await sheet.getByRole("tab", { name: "Histórico" }).click();
-  await sheet.getByText('Movida de "Lead recebido" para "Primeiro contato"').waitFor();
-  await sheet.getByText(env.E2E_AUTHOR_NAME ?? "E2E Funil (teste automatizado)").first().waitFor();
+  await sheet.getByRole("tab", { name: "Atividades" }).click();
+  const timeline = sheet.getByRole("list", { name: "Linha do tempo do card" });
+  await timeline.getByText('Etapa alterada de "Lead recebido" para "Primeiro contato"').waitFor();
+  await timeline.getByText(env.E2E_AUTHOR_NAME ?? "E2E Funil (teste automatizado)").first().waitFor();
   await shot("03-historico");
 });
 
 test("registra contato, cria próxima atividade e adiciona observação", async () => {
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("tab", { name: "Atividades" }).click();
-  await sheet.getByRole("radio", { name: "Registrar contato realizado" }).click();
+  await sheet.getByRole("radio", { name: "Contato feito" }).click();
   await sheet.getByLabel("Título", { exact: true }).fill("Primeira ligação feita");
   await sheet.getByRole("button", { name: "Registrar contato" }).click();
   await sheet.getByText("Primeira ligação feita").waitFor();
 
-  await sheet.getByRole("radio", { name: "Criar próxima atividade" }).click();
+  await sheet.getByRole("radio", { name: "Próxima atividade" }).click();
   await sheet.getByLabel("Tipo", { exact: true }).selectOption("technical_visit");
   await sheet.getByLabel("Título", { exact: true }).fill("Visita para levantamento");
   await sheet.getByRole("button", { name: "Criar atividade" }).click();
   await sheet.getByRole("region", { name: "Atividades pendentes" }).getByText("Visita para levantamento").waitFor();
 
-  await sheet.getByRole("tab", { name: "Observações" }).click();
+  await sheet.getByRole("radio", { name: "Nota" }).click();
   await sheet.getByLabel("Nova observação").fill("Cliente quer orçamento com e sem baterias.");
   await sheet.getByRole("button", { name: "Adicionar observação" }).click();
-  await sheet.getByText("Cliente quer orçamento com e sem baterias.").waitFor();
-
-  await sheet.getByRole("tab", { name: "Histórico" }).click();
-  await sheet.getByText("Contato registrado: Primeira ligação feita").waitFor();
-  await sheet.getByText("Atividade criada: Visita para levantamento").waitFor();
-  await sheet.getByText("Observação adicionada").waitFor();
+  const timeline = sheet.getByRole("list", { name: "Linha do tempo do card" });
+  await timeline.getByText("Cliente quer orçamento com e sem baterias.").waitFor();
+  await timeline.getByText("Primeira ligação feita").waitFor();
+  await timeline.getByText("Visita para levantamento").waitFor();
   await shot("04-detalhe-atividades");
   await page.keyboard.press("Escape");
   await sheet.waitFor({ state: "hidden" });
