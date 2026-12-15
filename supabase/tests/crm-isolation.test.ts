@@ -98,6 +98,8 @@ describe("integridade do ambiente de teste", () => {
   });
 });
 
+const LOGO_POLICY = /CREATE POLICY crm_logo_(insert|update|delete) ON storage\.objects FOR \1 TO authenticated[^;]*;/gi;
+
 describe("8. nenhuma estrutura do Lion-systems foi alterada", () => {
   test("schema public idêntico antes e depois das migrations do CRM", async () => {
     assert.deepEqual(await catalogSnapshot(db, "public"), publicBefore);
@@ -111,10 +113,26 @@ describe("8. nenhuma estrutura do Lion-systems foi alterada", () => {
     const forbidden = /\b(alter|drop|create|comment\s+on)\s+(table|view|function|trigger|policy|index|column)\s+(if\s+(not\s+)?exists\s+)?(public|auth|storage)\./i;
     const onForbidden = /\bon\s+(public|auth|storage)\.\w+\s+(for|using|to)\b/i;
     for (const file of crmMigrationFiles()) {
-      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "");
+      // Exceção única: as políticas de escrita do bucket da logo (migration 023).
+      const sql = readFileSync(file, "utf8").replace(/--.*$/gm, "").replace(LOGO_POLICY, "");
       assert.doesNotMatch(sql, forbidden, file);
       assert.doesNotMatch(sql, onForbidden, file);
       assert.doesNotMatch(sql, /\b(insert\s+into|update|delete\s+from)\s+(public|auth)\./i, file);
+    }
+  });
+
+  test("no Storage, o CRM só cria políticas de escrita presas ao bucket da logo", async () => {
+    const r = await db.query<{ name: string; cmd: string; roles: string; regra: string }>(
+      `select policyname as name, cmd, roles::text as roles, coalesce(qual, '') || ' ' || coalesce(with_check, '') as regra
+         from pg_policies where schemaname = 'storage' order by 1`,
+    );
+    assert.deepEqual(r.rows.map((p) => [p.name, p.cmd]), [
+      ["crm_logo_delete", "DELETE"], ["crm_logo_insert", "INSERT"], ["crm_logo_update", "UPDATE"],
+    ]);
+    for (const p of r.rows) {
+      assert.match(p.regra, /bucket_id = 'crm-company-logos'/, p.name);
+      assert.match(p.regra, /is_company_admin/, p.name);
+      assert.equal(p.roles, "{authenticated}", p.name);
     }
   });
 

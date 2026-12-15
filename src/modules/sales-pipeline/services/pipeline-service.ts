@@ -11,8 +11,8 @@ import type {
 } from "../types";
 
 const DEAL_FIELDS =
-  "id, company_id, client_id, pipeline_id, stage_id, origin_opportunity_id, owner_id, title, project_type, estimated_value, lead_source_id, " +
-  "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, created_at, updated_at, archived_at, ";
+  "id, company_id, client_id, pipeline_id, stage_id, origin_opportunity_id, owner_id, title, project_type, project_type_id, estimated_value, lead_source_id, " +
+  "expected_close_date, next_activity_at, last_movement_at, won_at, lost_at, lost_reason, lost_reason_id, created_at, updated_at, archived_at, ";
 const CLIENT_EMBED = "(id, name, phone, whatsapp, city, state, client_type)";
 const OPPORTUNITY_COLUMNS = DEAL_FIELDS + "client:clients!opportunities_client_fk" + CLIENT_EMBED;
 /** Visão crm.card_board: uma linha por passagem do card em um funil. */
@@ -46,7 +46,7 @@ export function fail(error: PgError): never {
     "23505": "Já existe um registro com esses dados.",
   };
   // Regras com texto próprio do banco: documento de cliente de outro vendedor, repasse, responsável do funil e nome repetido.
-  const fromDatabase = ["duplicate_document", "transfer_not_allowed", "not_responsible", "duplicate_name"].includes(error.hint ?? "");
+  const fromDatabase = ["duplicate_document", "transfer_not_allowed", "not_responsible", "duplicate_name", "protected_item"].includes(error.hint ?? "");
   const isRule = RULE_CODES.includes(error.code ?? "") && !RAW_DATABASE_TEXT.test(error.message);
   let message = fromDatabase ? error.message : friendly[error.code ?? ""] ?? (isRule ? error.message : UNKNOWN_ERROR_MESSAGE);
   if (error.code === "PGRST301") message = "Sua sessão expirou. Entre de novo.";
@@ -130,6 +130,8 @@ export type MoveInput = {
   toStageId: string;
   expectedStageId: string;
   lostReason?: string | null;
+  /** Item da lista de motivos; com o item "Outro", mande também lostReason. */
+  lostReasonId?: string | null;
   note?: string | null;
 };
 
@@ -140,6 +142,7 @@ export async function moveOpportunity(input: MoveInput): Promise<void> {
     p_expected_stage_id: input.expectedStageId,
     p_lost_reason: input.lostReason ?? null,
     p_note: input.note ?? null,
+    ...(input.lostReasonId ? { p_lost_reason_id: input.lostReasonId } : {}),
   });
   if (error) fail(error);
 }
@@ -158,6 +161,8 @@ export type NewClientInput = {
 export type NewOpportunityPayload = {
   title: string;
   project_type: string | null;
+  /** Item da lista de tipos; o banco preenche o texto. */
+  project_type_id?: string | null;
   estimated_value: number | null;
   lead_source_id: string | null;
   owner_id: string | null;
@@ -198,7 +203,7 @@ export async function searchClients(companyId: string, query: string): Promise<C
 }
 
 export type OpportunityPatch = Partial<Pick<Opportunity,
-  "title" | "project_type" | "estimated_value" | "lead_source_id" | "owner_id" | "expected_close_date">>;
+  "title" | "project_type" | "project_type_id" | "estimated_value" | "lead_source_id" | "owner_id" | "expected_close_date">>;
 
 export async function updateOpportunity(id: string, patch: OpportunityPatch) {
   const { error } = await crmDb().from("opportunities").update(patch).eq("id", id);
