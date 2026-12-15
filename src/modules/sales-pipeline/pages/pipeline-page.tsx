@@ -21,6 +21,7 @@ import { OpportunitySheet } from "../components/opportunity-sheet";
 import { PipelineFiltersPanel, PipelineFiltersRow } from "../components/pipeline-filters";
 import { PipelineStatsBar } from "../components/pipeline-stats";
 import { EMPTY_FILTERS, computeStats, filterOpportunities, focusOf, groupByStage, stageIndex, type PipelineFilters } from "../domain/pipeline";
+import { canMoveCard } from "../domain/card";
 import { useSelectedPipeline } from "../hooks/use-funnels";
 import {
   pipelineKeys, useDirectory, useFindOpportunity, useLeadSources, useMoveOpportunity, useOpportunities, usePipelineRules, useStages,
@@ -107,6 +108,7 @@ export function PipelinePage() {
     stages: stageList, stagesById, membersById, sourcesById, now, rules, pipelines: funnels.pipelines,
     onOpen: (o) => setOpenId(o.id),
     onMoveRequest: (o, toStageId) => setMoveRequest({ opp: o, toStageId }),
+    canMove: (o) => canMoveCard(o, user?.id, seesAllRecords(current.commercial_role)),
   };
 
   if (funnels.query.isPending) return <PipelineSkeleton />;
